@@ -1,0 +1,132 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id            String        @id @default(uuid())
+  username      String        @unique
+  password_hash String
+  ethAddress    String?       @unique
+  role          Role          @default(USER)
+  preferences   Json?         // { theme: "matrix", volume: 0.5, soundMuted: false, reducedMotion: false }
+  nanoAccounts  NanoAccount[]
+  nanoDeposits  NanoDeposit[]
+  wallets       Wallet?
+  sessions      GameSession[]
+  createdAt     DateTime      @default(now())
+}
+
+model Wallet {
+  id               String    @id @default(uuid())
+  userId           String    @unique
+  demoBalance      BigInt    @default(1000000) // 10,000.00 MXC in cents (1,000,000)
+  realBalance      BigInt    @default(0)       // Real balance in cents
+  lastDemoRefillAt DateTime?
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model CreditLedger {
+  id            String   @id @default(uuid())
+  userId        String
+  gameSessionId String?
+  eventType     String   // DEMO_INITIAL_GRANT, DEMO_DAILY_REFILL, GAME_STAKE, GAME_RESULT, DEPOSIT_CRYPTO, ADMIN_TEST_ADJUSTMENT
+  amountDelta   BigInt   // Negative for bet, positive for win/deposit
+  balanceBefore BigInt
+  balanceAfter  BigInt
+  mode          String   @default("DEMO") // DEMO, REAL
+  createdAt     DateTime @default(now())
+}
+
+model GameSession {
+  id        String      @id @default(uuid())
+  userId    String
+  gameType  String      // BLACKJACK, ROULETTE, SLOTS
+  variant   String      // e.g. classic, multihand, surrender, european, american, speed, red_pill, matrix_code, oracle, morpheus, cyber_fruits, neon_vault
+  mode      String      // DEMO, REAL
+  status    String      // ACTIVE, COMPLETED, CANCELLED
+  state     Json?       // Persisted state for resumable rounds
+  resolveAt DateTime?   // Deadline for automatic settlement
+  rounds    GameRound[]
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now())
+
+  @@index([gameType, status, resolveAt])
+}
+
+model GameRound {
+  id         String      @id @default(uuid())
+  sessionId  String
+  roundData  Json        // Snapshot of state
+  betAmount  BigInt
+  winAmount  BigInt
+  serverSeed String
+  clientSeed String?
+  session    GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  createdAt  DateTime    @default(now())
+}
+
+model CryptoInvoice {
+  id           String   @id @default(uuid())
+  userId       String
+  paymentId    String   @unique
+  currency     String   // USDT_POLYGON, LTC, BTC, ETH
+  amountMxc    BigInt   // MXC in cents
+  amountCrypto Float
+  payAddress   String
+  status       String   // PENDING, CONFIRMED, EXPIRED, FAILED
+  txHash       String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model NanoAccount {
+  index     Int    @id @default(autoincrement())
+  userId    String
+  network   String
+  wallet    String
+  address   String?
+  user      User @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  withdrawals NanoWithdrawal[]
+  @@unique([userId, network])
+  @@unique([network, address])
+}
+
+model NanoWithdrawal {
+  id          String   @id @default(uuid())
+  userId      String
+  network     String
+  requestId   String
+  source      String
+  destination String
+  amountRaw   String
+  block       String?
+  confirmed   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  account     NanoAccount @relation(fields: [userId, network], references: [userId, network], onDelete: NoAction, onUpdate: NoAction)
+  @@unique([userId, network, requestId])
+  @@unique([network, block])
+}
+
+model NanoDeposit {
+  id           String   @id @default(uuid())
+  userId       String
+  network      String
+  block        String
+  amountRaw    String
+  creditedCents BigInt
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([network, block])
+  @@index([userId])
+}

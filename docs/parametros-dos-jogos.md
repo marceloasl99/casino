@@ -1,0 +1,11 @@
+# Pagamentos dos jogos e fechamento mensal
+
+Em `/admin.html`, a seção **Pagamentos e probabilidades** apresenta as regras ativas e os limites de ajuste. O botão de salvar e o relatório mensal usam a sessão de uma conta com função ADMIN. Os valores ativos também aparecem em **Como jogar**. A configuração é comum aos modos real e demonstração.
+
+O backend lê `GAME_ODDS_FILE` ao iniciar. O caminho padrão é `game-odds.json` no diretório de trabalho do processo. Para instalar em contêiner, use um diretório persistente, gravável pelo processo, para esse arquivo. O painel também exporta um JSON que pode ser instalado diretamente nesse caminho. A ausência do arquivo seleciona os valores originais do projeto. Um arquivo inválido impede a inicialização.
+
+Salvar prepara os valores para a próxima inicialização. Agende manutenção, suspenda novas apostas, conclua as rodadas abertas (o blackjack mantém mãos em memória), arquive o JSON anterior e valide a configuração em demonstração. Comunique a nova tabela antes de reabrir o jogo. Para reverter, restaure o JSON anterior e repita a ativação em manutenção.
+
+O fechamento soma o valor integral das apostas e dos prêmios das rodadas reais liquidadas no mês UTC escolhido. O resultado bruto exclui custos operacionais, impostos, bônus externos e movimentos de carteira. O RTP observado corresponde a prêmios divididos pelas apostas. O parâmetro editado em cada jogo tem significado próprio. Por exemplo, um pleno europeu que devolve 36 vezes a aposta tem RTP de 36/37, aproximadamente 97,30%. No blackjack, o retorno depende das decisões de jogo. Nas slots, pesos, linhas, cascatas e bônus também afetam o retorno.
+
+Acompanhe a quantidade de rodadas junto com o RTP. Uma margem teórica positiva pode coexistir com perda mensal. A referência britânica recomenda avaliar desvios segundo o volume de apostas e a volatilidade do jogo, manter os resultados aleatórios e comunicar mudanças de regras. [Monitoramento do RTP](https://www.gamblingcommission.gov.uk/authorities/codes-of-practice/guide/page/how-to-calculate-return-to-player-rtp) · [Regras de aleatoriedade e mudanças nas tabelas](https://www.gamblingcommission.gov.uk/strategy/remote-gambling-and-software-technical-standards/rts-7-generation-of-random-outcomes)

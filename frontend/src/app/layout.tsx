@@ -1,0 +1,66 @@
+import Link from 'next/link';
+import type { Metadata, Viewport } from 'next';
+import './globals.css';
+import Navbar from '../components/ui/Navbar';
+import MobileBottomNav from '../components/ui/MobileBottomNav';
+import MatrixRainBackground from '../components/matrix/MatrixRainBackground';
+import CRTCanvasShader from '../components/matrix/CRTCanvasShader';
+import AppBootstrap from '../components/ui/AppBootstrap';
+import ToastContainer from '../components/ui/ToastContainer';
+
+export const metadata: Metadata = {
+  title: 'xCyber MatriX Casino',
+  description: 'Cassino cripto com Nano (XNO) e jogos Provably Fair',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#030605',
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="pt-BR" className="dark">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Orbitron:wght@700;900&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="bg-[#030605] text-[#F2F7F4] min-h-screen selection:bg-[#00FF41] selection:text-black">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#00FF41] focus:text-black focus:font-bold focus:text-sm"
+        >
+          Ir para o conteúdo principal
+        </a>
+        <MatrixRainBackground />
+        <CRTCanvasShader />
+        <AppBootstrap />
+        <ToastContainer />
+        <div className="relative min-h-screen flex flex-col">
+          <Navbar />
+          <main
+            id="main-content"
+            className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-10"
+          >
+            {children}
+          </main>
+          <footer className="site-footer">
+            <span translate="no">xCyber MatriX Casino</span>
+            <nav aria-label="Informações e atendimento"><Link href="/lgpd">LGPD</Link><Link href="/disclaimer">Aviso de risco</Link><Link href="/suporte">Suporte</Link></nav>
+          </footer>
+          <MobileBottomNav />
+        </div>
+      </body>
+    </html>
+  );
+}

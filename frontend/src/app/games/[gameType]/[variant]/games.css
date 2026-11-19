@@ -1,0 +1,574 @@
+.matrix-game {
+  --game-accent: #67ff93;
+  --game-bg: #080f0d;
+  --game-text: #eefaf1;
+  --game-muted: #a2b9aa;
+  --game-line: color-mix(in srgb, var(--game-accent) 18%, #141d18);
+  --game-wash: color-mix(in srgb, var(--game-accent) 11%, #07100c);
+  max-width: 72rem;
+  margin-inline: auto;
+  color: var(--game-text);
+  min-width: 0;
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+}
+
+.matrix-game-navigation {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-bottom: .5rem;
+}
+
+.matrix-back, .matrix-game-menu summary, .matrix-rules summary {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+  padding: 0 .55rem;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: .875rem;
+  color: var(--game-muted);
+  list-style: none;
+}
+
+.matrix-game summary::-webkit-details-marker { display: none; }
+.matrix-game summary:hover, .matrix-back:hover { color: var(--game-text); }
+.matrix-game details[open] > summary svg:last-child { transform: rotate(180deg); }
+.matrix-game-menu nav {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  width: min(14rem, 100%);
+  border: 1px solid var(--game-line);
+  border-radius: 12px;
+  padding: .35rem;
+  background: #0b1611;
+  box-shadow: 0 12px 28px #000a;
+}
+.matrix-game-menu nav a {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  padding: .5rem .7rem;
+  min-height: 44px;
+  border-radius: 7px;
+  font-size: .875rem;
+}
+.matrix-game-menu nav a:hover, .matrix-game-menu nav a[aria-current] {
+  background: var(--game-wash);
+  color: var(--game-accent);
+}
+
+.matrix-game-heading {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: .4rem 1rem;
+  padding: clamp(.8rem, 2.2vw, 1.4rem);
+  border: 1px solid var(--game-line);
+  border-radius: 18px 18px 9px 9px;
+  background: radial-gradient(ellipse at 100% 0%, var(--game-wash), transparent 72%), #0a110e;
+}
+
+.matrix-game-heading::before, .matrix-stage::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(0deg, transparent 0 5px, #91ffaa0a 5px 6px), linear-gradient(90deg, #060e0be8, #060e0b08), url('/matrix/cipher-field.webp');
+  background-size: auto, auto, cover;
+  background-position: center;
+  opacity: .5;
+}
+
+.matrix-game-title { display: flex; align-items: center; gap: .85rem; min-width: 0; }
+.matrix-game-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 3.3rem;
+  height: 3.3rem;
+  border: 1px solid var(--game-line);
+  border-radius: 13px;
+  background: var(--game-wash);
+  color: var(--game-accent);
+  box-shadow: inset 0 0 1rem color-mix(in srgb, var(--game-accent) 8%, transparent);
+}
+
+.matrix-game-heading h1 {
+  font: 700 clamp(1.1rem, 3.3vw, 1.95rem)/1.2 'Orbitron', sans-serif;
+  letter-spacing: -.025em;
+  color: var(--game-text);
+  text-wrap: balance;
+}
+
+.matrix-mode {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  margin-bottom: .3rem;
+  color: var(--game-accent);
+  font-size: .75rem;
+}
+.matrix-mode span { width: .36rem; height: .36rem; border-radius: 50%; background: currentColor; box-shadow: 0 0 9px currentColor; }
+
+.matrix-balance {
+  display: grid;
+  justify-items: end;
+  gap: .1rem;
+  max-width: 13rem;
+  min-width: 0;
+  border-radius: 10px;
+  padding: .45rem .7rem;
+  background: #06100cdb;
+  border: 1px solid var(--game-line);
+  color: var(--game-muted);
+  font-size: .75rem;
+}
+.matrix-balance strong, .matrix-metrics strong {
+  color: var(--game-text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+
+.matrix-rules { grid-column: 1/-1; }
+.matrix-rules summary { min-height: 44px; padding-inline: .2rem; }
+.matrix-rules p { max-width: 48rem; color: var(--game-muted); line-height: 1.6; font-size: .875rem; padding-bottom: .5rem; }
+
+.matrix-preview {
+  margin-top: .6rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .55rem .7rem;
+  border: 1px solid var(--game-line);
+  border-radius: 10px;
+  background: #09130f;
+  color: var(--game-muted);
+  font-size: .825rem;
+}
+
+.matrix-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 46px;
+  padding: .55rem .85rem;
+  border-radius: 9px;
+  background: var(--game-accent);
+  border: 1px solid var(--game-accent);
+  color: #07150d;
+  font: 700 .9rem/1.25 'Space Grotesk', system-ui, sans-serif;
+  text-align: center;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--game-accent) 16%, transparent);
+  transition: filter 140ms, box-shadow 140ms;
+}
+.matrix-primary:enabled:hover, a.matrix-primary:hover { filter: brightness(1.1); box-shadow: 0 0 24px color-mix(in srgb, var(--game-accent) 26%, transparent); }
+.matrix-primary:disabled { opacity: .48; cursor: not-allowed; }
+
+.matrix-game-cabinet { min-width: 0; border: 0; padding: 0; margin: .7rem 0 0; }
+
+.matrix-stage {
+  isolation: isolate;
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--game-line);
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 45%, var(--game-wash), #050b09 76%);
+  box-shadow: inset 0 1px 1px #edffed15, 0 14px 29px #0005;
+}
+.matrix-stage::before {
+  background-image: linear-gradient(180deg, #02080570, #020805e8), url('/matrix/cipher-field.webp');
+  background-size: cover;
+  opacity: .22;
+}
+.matrix-stage::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  z-index: -1;
+  border: 1px solid color-mix(in srgb, var(--game-accent) 24%, transparent);
+  border-radius: 10px;
+  pointer-events: none;
+  clip-path: polygon(0 0, 14px 0, 14px 1px, calc(100% - 14px) 1px, calc(100% - 14px) 0, 100% 0, 100% 14px, calc(100% - 1px) 14px, calc(100% - 1px) calc(100% - 14px), 100% calc(100% - 14px), 100% 100%, calc(100% - 14px) 100%, calc(100% - 14px) calc(100% - 1px), 14px calc(100% - 1px), 14px 100%, 0 100%, 0 calc(100% - 14px), 1px calc(100% - 14px), 1px 14px, 0 14px);
+}
+
+.matrix-game-columns { display: grid; align-items: stretch; gap: .75rem; min-width: 0; }
+.matrix-panel {
+  min-width: 0;
+  border: 1px solid var(--game-line);
+  border-radius: 12px;
+  background: linear-gradient(145deg, #101c17, var(--game-bg) 72%);
+  padding: clamp(.8rem, 2vw, 1.25rem);
+}
+.matrix-panel-title { font-weight: 700; font-size: 1rem; color: var(--game-text); }
+.matrix-stage-label { font: 500 .76rem 'JetBrains Mono', monospace; color: var(--game-accent); }
+.matrix-metrics { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: .4rem .8rem; font-size: .8rem; color: var(--game-muted); }
+.matrix-metrics strong { color: var(--game-accent); }
+.matrix-input, .matrix-choice {
+  min-height: 44px;
+  max-width: 100%;
+  color: var(--game-text);
+  border: 1px solid var(--game-line);
+  border-radius: 8px;
+  background: #07120d;
+  padding: .45rem .65rem;
+}
+.matrix-input { min-width: 0; width: 100%; font-size: 1rem; }
+.matrix-choice { font-weight: 600; font-size: .825rem; }
+.matrix-choice[aria-pressed=true] { color: var(--game-accent); background: var(--game-wash); border-color: var(--game-accent); }
+.matrix-choice:enabled:hover { border-color: var(--game-accent); }
+.matrix-inline-options { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+.matrix-inline-options > span { font-size: .8rem; color: var(--game-muted); margin-right: .25rem; }
+.matrix-settings summary { min-height: 44px; display: flex; align-items: center; gap: .4rem; cursor: pointer; color: var(--game-muted); font-size: .825rem; }
+
+.matrix-mines-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0,1fr));
+  gap: clamp(.35rem, 1.3vw, .65rem);
+  max-width: 28rem;
+  margin-inline: auto;
+}
+.matrix-tile {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 44px;
+  aspect-ratio: 1;
+  border: 1px solid #315640;
+  border-bottom: 2px solid #1d3b2a;
+  border-radius: 9px;
+  background: linear-gradient(150deg, #1a3125 0, #102016 72%);
+  color: #a2c9ac;
+  box-shadow: inset 0 1px 0 #d1ffde22, 0 3px 4px #0006;
+  font: 600 clamp(.74rem, 1.9vw, .92rem) 'JetBrains Mono', monospace;
+  transition: border-color 140ms, background 140ms;
+}
+.matrix-tile:enabled:hover { color: #fff; border-color: var(--game-accent); background: #214431; }
+.matrix-tile[data-state=safe] { color: #8bffad; border-color: #53d885; background: #14472b; box-shadow: inset 0 0 10px #65ff8944; }
+.matrix-tile[data-state=mine] { color: #ffb0bc; border-color: #ad4659; background: #3b1b25; }
+.matrix-tile[data-state=hit] { color: #ffe6ed; border-color: #ff819f; background: #87264a; box-shadow: 0 0 14px #ff54726b; }
+.matrix-tile[data-state=unused] { background: #0b1711; color: #759e83; }
+.matrix-crash-display { min-height: clamp(13rem, 35vw, 23rem); }
+.matrix-crash-value {
+  font: 700 clamp(2.75rem, 10vw, 6.5rem)/1 'JetBrains Mono', monospace;
+  letter-spacing: -.065em;
+  color: var(--game-accent);
+  text-shadow: 0 0 25px color-mix(in srgb, var(--game-accent) 26%, transparent);
+}
+.matrix-crash-display[data-status=CRASHED] .matrix-crash-value { color: #ffa2b4; }
+.matrix-roulette-numbers { display: grid; gap: .4rem; grid-template-columns: repeat(auto-fit, minmax(40px, 1fr)); }
+.matrix-roulette-numbers button { min-height: 44px; }
+.matrix-roulette-cell { min-height: 44px; }
+.matrix-game [data-game-action] { font-family: 'Space Grotesk', system-ui, sans-serif; }
+.matrix-game [data-game-action] :disabled { cursor: not-allowed; }
+
+@media (min-width: 850px) {
+  .matrix-game-columns { grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem); }
+  .matrix-panel--sticky { position: sticky; top: calc(4.2rem + env(safe-area-inset-top)); align-self: start; }
+  .matrix-game-heading { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .matrix-rules { grid-column: auto; justify-self: end; }
+  .matrix-rules[open] { grid-row: 2; grid-column: 1/-1; width: 100%; justify-self: start; }
+}
+
+@media (max-width: 500px) {
+  .matrix-game-heading { gap: .15rem .4rem; }
+  .matrix-game-icon { width: 2.55rem; height: 2.55rem; border-radius: 10px; }
+  .matrix-game-icon svg { width: 1.2rem; height: 1.2rem; }
+  .matrix-game-title { gap: .5rem; }
+  .matrix-balance { max-width: 8rem; padding: .35rem .4rem; }
+  .matrix-balance strong { font-size: .72rem; }
+  .matrix-preview > span { display: none; }
+  .matrix-preview > a { width: 100%; }
+  .matrix-mines-board { max-width: 22rem; }
+}
+
+.matrix-stage-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  min-height: 2.6rem;
+  margin-top: .85rem;
+  padding-top: .65rem;
+  border-top: 1px solid var(--game-line);
+}
+
+.matrix-control-heading {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding-bottom: .65rem;
+  border-bottom: 1px solid var(--game-line);
+  color: var(--game-accent);
+}
+
+.matrix-summary {
+  border: 1px solid var(--game-line);
+  background: #06110c;
+  border-radius: 10px;
+  padding: .7rem .75rem;
+}
+.matrix-summary > div + div { margin-top: .4rem; }
+.matrix-summary dd { color: var(--game-accent); font-weight: 650; }
+
+.matrix-round-state {
+  padding: .36rem .66rem;
+  min-width: 9rem;
+  border-radius: 999px;
+  border: 1px solid var(--game-line);
+  background: #081411;
+  color: var(--game-text);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+.matrix-crash-display {
+  background:
+    linear-gradient(90deg, #8dfffb12 1px, transparent 1px) 50% / 40px 40px,
+    linear-gradient(#8dfffb12 1px, transparent 1px) 50% / 40px 40px,
+    radial-gradient(ellipse at 52% 69%, #0e363c, #070e12 82%);
+}
+
+@media (max-width: 849px) {
+  .matrix-mines-layout[data-mode=setup] > .matrix-panel { grid-row: 1; }
+}
+
+.matrix-table-settings { display: grid; gap: .7rem; }
+.matrix-felt { min-height: 22rem; border-radius: 20px; }
+.matrix-felt-mark { color: #99fabb19; }
+.matrix-felt-mark span { font-size: clamp(7rem, 18vw, 13rem); color: inherit; }
+.matrix-felt > .relative { color: var(--game-text); }
+.matrix-deck { position: relative; width: 104px; height: 88px; }
+.matrix-deck i {
+  position: absolute;
+  width: 51px;
+  height: 73px;
+  top: 7px;
+  left: 26px;
+  border: 1px solid #4c9065;
+  border-radius: 7px;
+  background: repeating-linear-gradient(45deg, #193525 0 2px, #11251a 2px 5px);
+  box-shadow: inset 0 0 0 4px #10251b, 0 4px 10px #0008;
+}
+.matrix-deck i:first-child { transform: translateX(-17px) rotate(-12deg); }
+.matrix-deck i:last-child { transform: translateX(17px) rotate(12deg); }
+
+.matrix-wheel-stage {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: clamp(.7rem, 2vw, 1.45rem);
+  padding: clamp(.8rem, 2vw, 1.35rem);
+}
+.matrix-wheel { width: clamp(7rem, 29vw, 14rem); height: clamp(7rem, 29vw, 14rem); }
+.matrix-wheel-history { flex: 1 0 100%; }
+.matrix-roulette-layout { display: grid; gap: .75rem; }
+@media (min-width: 850px) {
+  .matrix-roulette-layout { grid-template-columns: minmax(0, 1fr) minmax(16rem, 19rem); }
+  .matrix-wheel-history { flex: 0 1 13rem; }
+}
+
+.matrix-slots-stage {
+  background: radial-gradient(ellipse at 50% 25%, #291c38, #0b0a12 73%);
+}
+.matrix-reels {
+  border: 1px solid #ae82d051;
+  border-radius: 12px;
+  background: #0b0b10;
+  box-shadow: inset 0 4px 16px #000c, 0 0 22px #9f64d426;
+}
+.matrix-plinko-stage {
+  background: radial-gradient(ellipse at 50% 55%, #2a2815, #0e130e 70%);
+}
+.matrix-plinko-bins {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(42px, 1fr));
+  gap: .25rem;
+}
+.matrix-plinko-bins > div { overflow-wrap: anywhere; }
+
+@media (max-width: 767px) {
+  .matrix-game-cabinet button { min-height: 44px; }
+}
+
+.matrix-card-row { min-height: 92px; }
+.matrix-roulette-submit { display: flex; flex-direction: column; gap: .55rem; }
+
+@media (max-width: 767px) {
+  .matrix-felt { min-height: 0; padding: .8rem; }
+  .matrix-felt .matrix-card-row { min-height: 70px; }
+  .matrix-felt .matrix-card-placeholder { height: 58px; }
+  .matrix-felt .matrix-deck { height: 70px; }
+  .matrix-felt .matrix-deck i { height: 59px; }
+  .matrix-blackjack-chips { order: 2; }
+  .matrix-roulette-layout:has([data-floating=true]) { padding-bottom: 4rem; }
+  html:has(.matrix-roulette-submit[data-floating=true]) {
+    scroll-padding-bottom: calc(8.5rem + env(safe-area-inset-bottom));
+  }
+  .matrix-roulette-submit[data-floating=true] {
+    position: fixed;
+    z-index: 35;
+    inset-inline: .85rem;
+    bottom: calc(3.75rem + env(safe-area-inset-bottom));
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .45rem .55rem;
+    border: 1px solid var(--game-line);
+    border-radius: 12px;
+    background: #0c1510;
+    box-shadow: 0 4px 24px #000b;
+  }
+  .matrix-roulette-submit[data-floating=true] .matrix-metrics { display: grid; gap: .1rem; }
+  .matrix-roulette-submit[data-floating=true] .matrix-primary { width: auto; min-width: min(10rem, 54%); }
+}
+
+/* Keep the play surface and action tray together at common viewport heights. */
+main:has(.matrix-game) { padding-block: .4rem max(.65rem, env(safe-area-inset-bottom)); }
+main:has(.matrix-game) ~ footer { display: none; }
+.matrix-game-navigation { align-items: center; justify-content: flex-start; margin: 0; }
+.matrix-game-menu { margin-left: auto; }
+.matrix-game-navigation .matrix-rules { margin-left: auto; }
+.matrix-game-navigation .matrix-rules[open] { width: auto; }
+.matrix-game-navigation .matrix-game-menu { margin-left: 0; }
+.matrix-rules p {
+  position: absolute; z-index: 4; top: 100%; right: 0; width: min(100%, 28rem);
+  padding: 1rem; background: #101d17; border: 1px solid var(--game-line); border-radius: .75rem;
+}
+.matrix-game-heading { grid-template-columns: 1fr auto; padding: .65rem 1rem; }
+.matrix-game-heading::before {
+  background-image: linear-gradient(90deg,#070f0d 12%,#070f0d38 64%,#070f0ded),var(--game-art);
+  background-size: cover, 52% auto; background-repeat: no-repeat; background-position: center, 77% 45%; opacity: .8;
+}
+.matrix-game-icon { overflow: hidden; width: 4.25rem; height: 4.25rem; }
+.matrix-game-icon img,.matrix-game-menu img { object-fit: cover; width: 100%; height: 100%; }
+.matrix-game-menu img { width: 2rem; height: 2rem; border-radius: .35rem; }
+.matrix-preview { border: 0; padding: 0; background: transparent; margin: 0; }
+.matrix-preview > span { display: none; }
+.matrix-stage::before { background-image: linear-gradient(105deg,#08100be5,#08100b88),var(--game-art); opacity: .52; }
+.matrix-crash-display::before { background-position: center, 70% 43%; }
+.matrix-wheel-stage { padding: .75rem 1rem; }
+.matrix-wheel { width: clamp(6rem,17vh,11rem); height: clamp(6rem,17vh,11rem); }
+.matrix-settings.matrix-panel { padding-block: .1rem; }
+.matrix-roulette-layout .matrix-panel { padding: .8rem; }
+@media (max-width:767px) {
+  main:has(.matrix-game) ~ nav { display: none; }
+  main:has(.matrix-game) { padding-inline: .55rem; padding-top: 0; }
+  .matrix-game-heading { padding: .4rem; gap: .35rem; }
+  .matrix-game-title { gap: .45rem; }
+  .matrix-game-heading h1 { font-size: clamp(.9rem,4.25vw,1.35rem); }
+  .matrix-game-icon { width: 2.8rem; height: 2.8rem; }
+  .matrix-mode { margin: 0; font-size: .68rem; }
+  .matrix-preview .matrix-primary { width: auto; font-size: .78rem; padding-inline: .55rem; }
+  .matrix-preview .matrix-primary svg { display: none; }
+  .matrix-game-columns,.matrix-roulette-layout { gap: .4rem; }
+  .matrix-game-cabinet { margin-top: .4rem; }
+  .matrix-stage,.matrix-panel { padding: .55rem; }
+  .matrix-control-heading { display: none; }
+  .matrix-stage-footer { min-height: 1.5rem; margin-top: .4rem; padding-top: .25rem; }
+  .matrix-mines-layout[data-mode=setup] > .matrix-panel { grid-row: auto; }
+  .matrix-mines-board { width: clamp(14.8rem,34dvh,18rem); max-width: 100%; gap: .25rem; }
+  .matrix-mines-stage > div:first-child { margin-bottom: .35rem; }
+  .matrix-mines-layout form fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem .6rem; }
+  .matrix-mines-layout form fieldset > * { margin: 0; }
+  .matrix-mines-layout form fieldset label:last-child { grid-column: 2; grid-row: 1; }
+  .matrix-mines-layout form fieldset .matrix-inline-options,.matrix-mines-layout form fieldset p { grid-column: 1/-1; }
+  .matrix-plinko-stage canvas { height: clamp(8rem,22dvh,13rem); }
+  .matrix-crash-display { min-height: clamp(10rem,30dvh,16rem); }
+  .matrix-panel--sticky { position: static; }
+  .matrix-panel--sticky > * + * { margin-top: .45rem; }
+  .matrix-reels .select-none { height: clamp(2.8rem,7dvh,4rem); }
+  .matrix-slots-stage > div:first-child { margin-bottom: .4rem; padding-bottom: .35rem; }
+  .matrix-blackjack-chips { order: 0; }
+  .matrix-wheel-history { flex-basis: auto; }
+  .matrix-roulette-layout:has([data-floating=true]) { padding-bottom: 0; }
+  .matrix-roulette-submit[data-floating=true] { position: static; padding: 0; border: 0; box-shadow: none; }
+}
+.slot-art,.mine-art { display: block; background: url('/matrix/art/symbols.webp') 0 0 / 600% 600%; border-radius: .35rem; mix-blend-mode: screen; }
+.slot-art--sm { width: 1.8rem; height: 1.8rem; }
+.slot-art--md { width: clamp(1.65rem,4.7vw,3.6rem); height: clamp(1.65rem,4.7vw,3.6rem); }
+.mine-art { width: 70%; aspect-ratio: 1; }
+.mine-art--hazard { background-position: 100% 60%; }
+.mine-art--gem { background-position: 60% 20%; }
+.roulette-ball { position: absolute; left: 50%; width: 5%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 30% 25%,white,#f5eccb 42%,#856e49 80%); box-shadow: 0 2px 3px #000a; transform: translate(-50%,-50%); }
+.game-options > summary { display: flex; align-items: center; justify-content: space-between; gap: .5rem; cursor: pointer; min-height: 44px; font-size: .85rem; font-weight: 600; }
+.game-options > summary::after { content: '⌄'; color: var(--game-accent); }
+.game-options[open] > summary::after { transform: rotate(180deg); }
+@media (max-width:767px) {
+  .matrix-back,.matrix-game-menu summary,.matrix-rules summary { padding-inline: .2rem; gap: .24rem; white-space: nowrap; font-size: .79rem; }
+  .matrix-game-navigation { gap: .45rem; }
+  .matrix-game-heading { border-radius: 12px; }
+  .matrix-wheel-stage .matrix-wheel { width: clamp(5rem,13dvh,7rem); height: clamp(5rem,13dvh,7rem); }
+  .matrix-roulette-layout section.matrix-panel { padding: .45rem; }
+  .matrix-roulette-layout section[aria-label="Fichas"] > div { gap: .3rem; }
+  .matrix-roulette-layout section[aria-label="Fichas"] > div > span { width: auto; flex: 1; font-size: .8rem; }
+  .matrix-roulette-layout .matrix-choice { white-space: nowrap; }
+  .matrix-roulette-submit { flex-direction: row; align-items: center; justify-content: space-between; }
+  .matrix-roulette-submit .matrix-primary { width: auto; }
+  .matrix-roulette-submit .matrix-metrics { display:grid; gap: .1rem; }
+  .matrix-game[data-game=roulette] .matrix-settings { margin-block-start: .2rem; }
+  .matrix-felt > div[aria-live]:empty { display:none; }
+  .matrix-felt > div:last-child > div { padding: .4rem; }
+  .matrix-felt .matrix-card-row { min-height: 56px; }
+  .matrix-blackjack-chips > span { width: auto; flex: 1; }
+  .matrix-game[data-game=mines] .matrix-game-columns { gap: .25rem; }
+  .matrix-mines-layout form fieldset { column-gap: .3rem; }
+  .matrix-mines-board { width: clamp(14.8rem,32dvh,18rem); }
+  .matrix-mines-layout form fieldset > label { font-size: .8rem; }
+  .matrix-game[data-game=mines] form fieldset > p { font-size: .71rem; }
+}
+@media (max-width:767px) {
+  .matrix-game-heading::before { background: linear-gradient(90deg,#07100b,#0a1a13bb),url('/matrix/cipher-field.webp') center / cover; }
+  .matrix-game[data-game=slots] .matrix-slots-stage > div:first-child { flex-wrap: nowrap; gap: .25rem; }
+  .matrix-slots-stage h2 { font-size: .94rem; line-height: 1.15; }
+}
+@media (max-width:767px) and (max-height:760px) {
+  .matrix-mines-stage > .matrix-stage-footer { margin-top: .2rem; min-height: 0; padding-top: .1rem; }
+  .matrix-mines-layout form > * + * { margin-top: .35rem; }
+  .matrix-mines-stage { padding-block: .28rem; }
+  .matrix-game[data-game=slots] .matrix-reels .select-none { height: 2.8rem; }
+}
+@media (max-width:767px) {
+  .matrix-hands:has(> :nth-child(2)) { justify-content: flex-start; align-items: stretch; flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; gap: .5rem; }
+  .matrix-hands:has(> :nth-child(2)) > div { flex: 0 0 max(9.75rem,calc(50% - .25rem)); scroll-snap-align: center; }
+}
+@media (max-width:767px) and (max-height:760px) {
+  main:has(.matrix-game) { padding-bottom: max(.2rem, env(safe-area-inset-bottom)); }
+}
+
+.game-fullscreen { min-width:44px;min-height:44px;display:grid;place-items:center;color:var(--game-accent);border-radius:.6rem; }
+.game-fullscreen:hover,.game-fullscreen[aria-pressed=true] { background:var(--game-wash); }
+.matrix-game[data-expanded=true],.matrix-game:fullscreen { position:fixed;inset:0;z-index:60;background:#080e0c;max-width:none;width:100%;height:100dvh;overflow:auto;overscroll-behavior:contain;padding:max(.5rem,env(safe-area-inset-top)) max(.6rem,env(safe-area-inset-right)) max(.6rem,env(safe-area-inset-bottom)) max(.6rem,env(safe-area-inset-left)); }
+.matrix-game[data-expanded=true] > * { max-width:82rem;margin-inline:auto; }
+body:has(.matrix-game[data-expanded=true]) { overflow:hidden; }
+.matrix-game .rule-body { position:absolute;z-index:6;top:100%;right:0;width:min(100%,29rem);padding:1rem;background:#102018;border:1px solid var(--game-line);border-radius:.75rem;box-shadow:0 .5rem 1rem #0008; }
+.matrix-rules .rule-body p { position:static;background:none;border:0;padding:0;width:auto; }
+.matrix-rules .rule-body p + p { margin-top:.6rem;color:var(--game-accent); }
+.matrix-game-heading::before { background-image:linear-gradient(90deg,#08110ef5 18%,#08110e55 70%,#08110ebd),url('/matrix/art/salon.webp');background-size:cover;background-position:center 48%; }
+.matrix-game[data-game=blackjack] .matrix-stage::before { background-image:linear-gradient(100deg,#07100de8,#07100daa),url('/matrix/art/table-noire.webp');background-position:center;background-size:cover; }
+.matrix-game button:not(:disabled):active { filter:brightness(1.16); }
+@media(prefers-reduced-motion:no-preference) {
+  .matrix-game button:not(:disabled):active { box-shadow:inset 0 0 0 2px var(--game-accent); }
+}
+@media(max-width:400px) {
+ .matrix-game-navigation { gap:.16rem;flex-wrap:wrap; }
+ .matrix-game-menu summary svg:last-child,.matrix-rules summary svg:last-child { display:none; }
+}
+.matrix-card-back { background:repeating-linear-gradient(45deg,transparent 0 5px,#d9b77322 5px 6px),linear-gradient(145deg,#233b30,#070c09);border-color:#ad955f; }
+.matrix-card-back > div { color:#f1dba4;border-color:#a98d56; }
+.matrix-game[data-motion=full] .matrix-tile[data-state=safe] .mine-art { animation:gem-reveal .19s ease-out; }
+@keyframes gem-reveal { from { transform:scale(.7);opacity:.4; } to { transform:scale(1);opacity:1; } }

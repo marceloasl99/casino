@@ -1,0 +1,233 @@
+# xCyber MatriX Casino — Master Technical Documentation (v2.5.0)
+
+[![Matrix Core Status](https://img.shields.io/badge/Matrix%20Core-OPERATIONAL%20v2.5.0-00FF41.svg?style=flat-square)](http://localhost)
+[![RNG Security](https://img.shields.io/badge/RNG-Cryptographic%20Node%20Crypto%20(No%20Math.random)-00D9FF.svg?style=flat-square)](http://localhost)
+[![Provably Fair](https://img.shields.io/badge/Fairness-SHA--256%20HMAC%20Provably%20Fair-FFB000.svg?style=flat-square)](http://localhost)
+[![Stack](https://img.shields.io/badge/Stack-Next.js%2014%20%7C%20Node.js%2022%20%7C%20Postgres%2016%20%7C%20Redis%207-00FF41.svg?style=flat-square)](http://localhost)
+
+**xCyber MatriX Casino** é uma plataforma autohospedada de apostas e entretenimento de alta performance, concebida sob uma estética rigorosa de terminal hacker cyberpunk inspirada na franquia *Matrix*. O sistema opera em arquitetura híbrida com separação estrita de camadas: todo o motor de regras, cálculo de probabilidades, resolução matemática, controle de sessões e concorrência financeira reside no **Backend**, enquanto o **Frontend** atua estritamente como uma interface visual responsiva e interativa.
+
+
+A entrega atual executa jogos em demonstração. Consulte a [jornada móvel, a homologação e o procedimento de publicação](docs/mobile-demo.md).
+
+---
+
+## 1. Princípios Inegociáveis de Arquitetura e Segurança
+
+```mermaid
+flowchart TD
+    Client["Browser / Frontend Next.js 14"]
+    Nginx["Nginx Reverse Proxy (:80)"]
+    Backend["Node.js 22 LTS API Engine (:3001)"]
+    Redis["Redis 7 (Rate Limit & Session Cache)"]
+    RNG["Cripto-RNG (node:crypto)"]
+    DB[("PostgreSQL 16 (ACID DB)")]
+    Ledger[("CreditLedger (Log Imutável)")]
+
+    Client -->|HTTP REST / WebSocket| Nginx
+    Nginx -->|Proxy Pass /api & /socket.io| Backend
+    Backend <-->|Rate Limit & Cache| Redis
+    Backend -->|Sorteio Seguro| RNG
+    Backend -->|prisma.$transaction| DB
+    DB -->|Escrita Estrita| Ledger
+```
+
+### 1.1 Zero `Math.random()`
+Todo e qualquer evento estocástico do sistema deriva exclusivamente do módulo nativo `node:crypto` (`crypto.randomInt` e `crypto.randomBytes`). O gerador genérico `Math.random()` é categoricamente banido de toda a árvore de dependências para prevenir qualquer previsibilidade temporal baseada em seed do V8.
+
+### 1.2 Transações Atômicas e Livro-Razão Imutável (`CreditLedger`)
+Nenhum saldo é alterado diretamente com `UPDATE wallets SET balance = x`. Toda operação de crédito ou débito é executada dentro de um bloco de transação serializada do PostgreSQL (`prisma.$transaction`) com validação de saldo prévio e gravação instantânea de linha contábil imutável na tabela `CreditLedger`:
+* `DEMO_INITIAL_GRANT`: Concessão cadastral (10.000,00 MXC);
+* `DEMO_DAILY_REFILL`: Recarga de emergência protegida por cooldown;
+* `GAME_STAKE`: Bloqueio atômico de aposta (delta negativo);
+* `GAME_RESULT`: Crédito de premiação apurada pelo backend (delta positivo);
+* `DEPOSIT_CRYPTO`: Depósito Nano (XNO) confirmado na blockchain, creditado uma única vez por bloco (tabela `NanoDeposit`);
+* `WITHDRAW_CRYPTO`: Saque Nano (XNO) debitado do saldo real no momento do pedido;
+* `ADMIN_TEST_ADJUSTMENT`: Ajuste manual autenticado para suporte e auditoria.
+
+### 1.3 Unidade Financeira em Centavos Inteiros (`BigInt`)
+O sistema utiliza os **MatriX Credits (MXC)**. Para blindar a plataforma contra falhas de ponto flutuante inerentes ao padrão IEEE 754 de números decimais em JavaScript, todos os valores são processados e armazenados em centavos inteiros (`1.000.000 centavos` = `10.000,00 MXC`).
+
+### 1.4 Dualidade Econômica
+O topo da interface disponibiliza uma alternância instantânea entre:
+* **Modo Demo (`demoBalance`):** Saldo virtual de treinamento; recarregável via cooldown.
+* **Modo Matrix Real (`realBalance`):** Saldo creditado por depósitos Nano (XNO) confirmados no nó próprio da casa, sem gateway de terceiros. Apostas em modo real seguem bloqueadas; o saldo real sai apenas por saque XNO.
+
+---
+
+## 2. Catálogo de Jogos e Regras Matemáticas
+
+O sistema isola a lógica matemática em submódulos dedicados em `backend/src/modules/games/`, permitindo que o frontend carregue skins temáticas variadas para o mesmo motor backend.
+
+### 2.1 Blackjack (21)
+* **Motor Backend:** Shoe de 6 baralhos com embaralhamento criptográfico Fisher-Yates (`crypto.randomInt`). O dealer obedece à regra internacional de parar em todos os 17s (hard e soft). O Blackjack natural inicial (Ás + 10/J/Q/K) paga 3:2 imediatamente.
+* **Ações Disponíveis:** `Hit`, `Stand`, `Double Down` (aposta adicional atômica + 1 carta obrigatória), `Split` (duplicação de mão para cartas de mesmo valor) e `Surrender`.
+* **Variantes de Regra:**
+  1. `Classic Cyber-21`: Blackjack tradicional de mão única.
+  2. `Multi-Hand Matrix`: O jogador aposta e controla até 3 posições simultâneas independentes contra o mesmo Dealer.
+  3. `Neo's Surrender`: Permite desistência calculada nas duas primeiras cartas, estornando 50% da aposta para a carteira.
+* **Skins Visuais da Mesa:** *Neon Matrix* (padrão HUD verde), *Classic Green Felt* (estilo cassino físico), *Cyber Gold* (luxo cyberpunk), *Glitch Arcade* (ciano/magenta synthwave) e *Minimal Terminal* (modo de telemetria pura com cartas ASCII).
+
+### 2.2 Roleta (Roulette)
+* **Motor Backend:** Resolução criptográfica com range configurável de 0 a 36 ou 37 (onde 37 representa `00`).
+* **Tipos de Aposta Suportados:**
+  * *Straight Up* (Número Único): Payout 35:1 (retorna 36x aposta);
+  * *Split* (2 Números adjacentes): Payout 17:1 (retorna 18x aposta);
+  * *Street* (3 Números em linha): Payout 11:1 (retorna 12x aposta);
+  * *Corner* (4 Números em quadrado): Payout 8:1 (retorna 9x aposta);
+  * *Six Line* (6 Números em duas linhas): Payout 5:1 (retorna 6x aposta);
+  * *Dozens / Columns* (12 Números): Payout 2:1 (retorna 3x aposta);
+  * *Outside Bets* (Red/Black, Even/Odd, Low 1-18 / High 19-36): Payout 1:1 (retorna 2x aposta).
+* **Variantes de Regra:**
+  1. `Zion European`: Apenas um zero (`0`), com retorno teórico ao jogador (RTP) de 97,30%.
+  2. `Agent American`: Zero e duplo zero (`0` e `00`), com RTP de 94,74%.
+  3. `Trinity Speed`: Ciclo de rotação acelerado com resolução instantânea.
+* **Estilos Visuais:** *Neon Grid HUD*, *Holo Table*, *Classic European*, *Retro Casino 50s*.
+
+### 2.3 Caça-Níqueis (Slot Machines — 6 Máquinas)
+* **Motor Backend:** Matrizes com pesos matemáticos configurados para RTP balanceado (~96%).
+  1. `Red Pill / Blue Pill`: Clássico de 3 colunas e 3 linhas com 5 paylines. Símbolos: Pílula Vermelha (50x), Pílula Azul (25x), Óculos Escuros (15x), Telefone Hardline (8x), Matrix 7 Jackpot (100x).
+  2. `Matrix Code`: 5 colunas e 3 linhas com 20 paylines. Símbolos de blocos Katakana japoneses e Wild do Agente Smith.
+  3. `The Oracle`: 5 colunas e 3 linhas com 25 paylines. Possui *Expanding Wild* (o Biscoito da Oráculo que se expande por toda a coluna vertical) e *Scatters* de Chave Dourada (3 ou mais ativam 10 Rodadas Grátis com multiplicador 2x gerenciadas pelo servidor).
+  4. `Morpheus MegaWays`: Sistema de colapso de símbolos premiados (*Glitch Cascading*). Os símbolos vencedores explodem em glitch, abrindo espaço para novos blocos caírem em cascata com multiplicadores progressivos: **1x → 2x → 3x → 5x → 8x**.
+  5. `Cyber Fruits`: Estética Synthwave LED com frutas de neon, cerejas fluorescentes e barras de plasma (15 paylines).
+  6. `Neon Vault`: Invasão a servidores corporativos com símbolos hexagonais, rotas de barramento e Chave Mestra de IA (pagamento de até 450x).
+
+### 2.4 Matrix Mines (Sentinels Grid)
+* **Motor Backend:** Grid de segurança 5x5 (25 nós). O jogador escolhe entre 1 e 24 sentinelas inimigos ocultos.
+* **Cálculo de Multiplicador Justo (97% RTP):**
+  $$\text{Multiplicador}(k) = \left\lfloor \frac{0{,}97}{\prod_{i=0}^{k-1} \frac{25 - m - i}{25 - i}} \times 100 \right\rfloor \div 100$$
+* **Mecânica:** A cada nó seguro decifrado, o multiplicador e o valor de resgate sobem. O jogador pode optar por realizar `Cashout` a qualquer instante ou continuar até limpar todos os nós seguros.
+
+---
+
+## 3. Arquitetura Provably Fair (Criptografia Verificável)
+
+Para cada rodada de jogo gerada no sistema:
+1. O backend gera um **Server Seed** criptograficamente seguro com 256 bits de entropia (`crypto.randomBytes(32).toString('hex')`);
+2. O hash de compromisso público SHA-256 é computado antes da aposta:
+   $$\text{serverSeedHash} = \text{SHA-256}(\text{serverSeed})$$
+3. O cliente pode enviar ou manter seu **Client Seed** customizado;
+4. Ao término da rodada, o `serverSeed` original é revelado no objeto da rodada;
+5. Qualquer usuário pode abrir o **Modal Provably Fair** no frontend ou usar terminal Linux para auditar a legitimidade da semente:
+   ```bash
+   echo -n "SERVER_SEED_REVELADO" | sha256sum
+   ```
+
+---
+
+## 4. Stack Tecnológica e Infraestrutura
+
+| Camada | Tecnologia | Propósito / Benefício |
+| :--- | :--- | :--- |
+| **Backend Runtime** | Node.js 22 LTS + TypeScript | Alta performance de I/O não-bloqueante e tipagem estrita |
+| **Framework Backend**| Express 4.21 + Helmet + CORS | Roteamento modular ágil com cabeçalhos de segurança OWASP |
+| **Banco de Dados** | PostgreSQL 16 | ACID compliance total, integridade relacional e transações atômicas |
+| **ORM** | Prisma ORM 6 | Tipagem de schema end-to-end e migrations determinísticas |
+| **Cache / Rate Limit**| Redis 7 + Fallback In-Memory | Limitação de requisições por IP (180 req/min) evitando abusos |
+| **WebSockets** | Socket.IO 4.8 | Notificações em tempo real (atualização de saldo e feed ao vivo) |
+| **Frontend** | Next.js 14.2 (React 18) | Renderização híbrida otimizada, App Router e rotas dinâmicas |
+| **Estilização** | Tailwind CSS 3.4 + Custom Tokens | Design System consistente em tons neon com CSS variables |
+| **Áudio** | Web Audio API Synthesizer | Bipes e fanfarras sintetizadas via código (0 dependência de mp3 externos) |
+| **Efeitos Visuais** | HTML5 Canvas + Reduced Motion | Chuva Matrix fluida a 60fps com opção de desativação acessível |
+| **Proxy Reverso** | Nginx 1.24 | Compressão Gzip, terminação HTTP/HTTPS e upgrade para WebSockets |
+| **Gerenciador de Processos**| PM2 | Monitoramento, auto-restart em falhas e balanceamento de carga |
+| **Containers** | Docker & Docker Compose | Isolamento e portabilidade multiplataforma em um único comando |
+
+---
+
+## 5. Instalação, Deploy e Operação
+
+### Execução nativa
+
+Configure um arquivo de ambiente local para o backend a partir de `.env.example`, com credenciais próprias. Em uma cópia de implantação, execute `scripts/deploy.sh` para compilar a aplicação e aplicar migrações. Inicie o backend e o frontend com o supervisor de processos do ambiente e encaminhe o tráfego pelo Nginx.
+
+### Docker Compose
+
+Configure `.env` com credenciais próprias e execute `docker compose up --build -d`. O Nginx publica a porta 80 e encaminha para os serviços na rede interna.
+
+### Caixa Nano (XNO)
+
+O caixa usa um nó Nano próprio da casa, sem intermediário de pagamento. O nó precisa estar em rede interna, com RPC habilitado apenas para o backend e com a carteira que guarda as chaves desbloqueada (o nó recusa `send` e `receive` em carteira bloqueada). Detalhes, testes e plano de publicação estão em [docs/nano-cashier.md](docs/nano-cashier.md).
+
+Variáveis: `NANO_NETWORK` (`dev` ou `live`; `live` exige HTTPS), `NANO_RPC_URL`, `NANO_WALLET_ID` (64 caracteres hex). A cotação é fixa em 1 XNO = 1.000 MXC. SIM e DEV movimentam apenas créditos de demonstração.
+
+Regras de conciliação:
+* Depósitos são lidos do histórico da conta (`account_history`). Só creditam blocos confirmados (`block_info`), uma vez por bloco, mesmo que o nó tenha recebido o valor sozinho.
+* Crédito arredonda para baixo; débito de saque arredonda para cima, de modo que o usuário nunca retira mais do que o saldo real.
+* O saque é reservado no `realBalance` antes do envio. Se o envio falhar, o pedido fica pendente e é reenviado com o mesmo `requestId` na próxima consulta.
+
+### Backup
+
+`scripts/backup_db.sh` gera um arquivo em formato customizado do PostgreSQL. Configure a conexão com as variáveis PGHOST, PGPORT, PGUSER e PGDATABASE. Para PostgreSQL em contêiner, informe MATRIX_POSTGRES_CONTAINER. Restaure primeiro em um banco de testes.
+
+## 6. Contas de demonstração
+
+O cadastro pelo site cria um usuário comum com 10.000,00 MXC demo. Crie contas de teste exclusivas por ambiente. As permissões administrativas dependem do perfil atribuído no banco. Revise as contas legadas antes de publicar a versão.
+
+## 7. Referência Completa da API REST
+
+Todas as rotas sob `/api/*` operam com JSON. Rotas protegidas exigem o cabeçalho `Authorization: Bearer <TOKEN_JWT>`.
+
+### 7.1 Autenticação e Perfil
+* `POST /api/auth/register` — Cria avatar com concessão de 10.000,00 MXC Demo;
+* `POST /api/auth/login` — Autentica credenciais e emite token JWT;
+* `GET /api/auth/me` — Retorna dados do usuário autenticado e preferências;
+* `PUT /api/auth/preferences` — Atualiza preferências (tema, volume, som mutado, reduced motion).
+
+### 7.2 Carteira e Livro-Razão
+* `GET /api/wallet` — Consulta saldos atuais (`demoBalance` e `realBalance`);
+* `POST /api/wallet/refill-demo` — Recarga de 10.000,00 MXC Demo (com proteção de cooldown);
+* `GET /api/wallet/ledger?limit=50` — Histórico imutável de transações do CreditLedger.
+
+### 7.2.1 Caixa Nano (XNO)
+* `GET /api/wallet/nano/status` — Rede configurada (ou `null` se o caixa estiver desligado);
+* `POST /api/wallet/nano/account` — Endereço de depósito, saldo on-chain, saldo real em MXC e saques recentes. Também credita depósitos confirmados;
+* `POST /api/wallet/nano/receive` — Recebe os blocos pendentes no nó e credita os depósitos;
+* `POST /api/wallet/nano/withdraw` — Saque com `destination`, `amount` (XNO) e `requestId` (32 hex). Repetir o mesmo `requestId` com os mesmos dados não debita nem envia de novo.
+
+### 7.3 Carteira Web3 e pagamentos
+
+O login Web3 pode ser habilitado com WEB3_ORIGIN em homologação HTTPS. Os endpoints sob `/api/crypto` e `/api/webhooks` retornam HTTP 503 durante a homologação de pagamentos.
+
+### 7.4 Motores de Jogos
+* `POST /api/games/blackjack/deal` — Inicia rodada de Blackjack (Classic, MultiHand, Surrender);
+* `POST /api/games/blackjack/action` — Executa ação (`hit`, `stand`, `double`, `split`, `surrender`);
+* `GET /api/games/blackjack/current` — Recupera estado ativo em caso de reconexão;
+* `POST /api/games/roulette/spin` — Executa giro criptográfico da roleta com array de apostas;
+* `GET /api/games/slots/configs` — Retorna especificações, paylines e símbolos das 6 máquinas;
+* `POST /api/games/slots/spin` — Aciona giro de caça-níqueis (incluindo cascatas do Morpheus MegaWays);
+* `POST /api/games/mines/start` — Inicia sessão 5x5 do Matrix Mines;
+* `POST /api/games/mines/reveal` — Revela nó do grid (0 a 24);
+* `POST /api/games/mines/cashout` — Realiza saque da premiação acumulada;
+* `GET /api/games/mines/current` — Recupera sessão ativa de Mines;
+* `GET /api/games/history?limit=50` — Consulta rodadas finalizadas com sementes de auditoria.
+
+### 7.5 Administração e Auditoria Root (Requer Role ADMIN)
+* `GET /api/admin/stats` — Métricas globais (Volume apostado, premiações pagas, margem da casa, RTP real);
+* `GET /api/admin/users` — Lista de usuários com saldos detalhados;
+* `POST /api/admin/adjust-balance` — Concede crédito/débito manual via `ADMIN_TEST_ADJUSTMENT`;
+* `GET /api/admin/rounds` — Inspeção global de rodadas de todos os jogadores para auditoria.
+* `GET /api/admin/invoices` — Faturas de cripto legadas (`CryptoInvoice`). Nenhuma fatura nova é gerada; o caixa Nano não usa esta tabela.
+
+---
+
+## 8. Verificação e Suíte de Testes Automatizados
+
+Execute as suítes em um ambiente isolado com o proxy ativo.
+
+```bash
+export MATRIX_TEST_URL=http://127.0.0.1:33080
+node scripts/test_e2e.mjs
+node scripts/test_mobile_demo.mjs
+```
+
+Caixa Nano (usa Postgres e Redis descartáveis, com banco cujo nome contenha `test`):
+
+```bash
+NANO_TEST_DATABASE_URL=postgresql://... NANO_TEST_REDIS_URL=redis://... node scripts/nano-cashier/e2e.mjs
+```
+
+A suíte móvel usa Playwright e Chromium. Consulte os detalhes da [homologação](docs/mobile-demo.md).
+
+# casino
