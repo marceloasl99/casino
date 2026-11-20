@@ -7,24 +7,24 @@ Diário do que foi publicado no servidor de testes, com os caminhos, os backups 
 | Item | Situação |
 | :--- | :--- |
 | Versão no ar | 7.0 (`/api/health` responde `version: "7.0.0"`, `revision: "v7.0"`) |
-| Publicação | `/opt/xcyber-matrix-casino-releases/v7.0.20261120T065109Z`, processos PM2 `matrix-backend-v7.0` (porta 13001) e `matrix-frontend-v7.0` (porta 13008) |
+| Publicação | Backend em `/opt/xcyber-matrix-casino-releases/v7.0.20261120T065109Z` (`matrix-backend-v7.0`, porta 13001) e frontend em `/opt/xcyber-matrix-casino-releases/v7.0.20261120T122357Z` (`matrix-frontend-v7.0b`, porta 13008) |
 | Proxy | Nginx na porta 80, em HTTP, sem domínio: `/api` e `/socket.io` para `127.0.0.1:13001`, o resto para `127.0.0.1:13008` |
 | Caixa | Modo `live`, com `NANO_ALLOW_HTTP_LIVE=true` e `ALLOW_REAL_BETTING=true` |
 | Nó Nano | Contêiner `matrix-nano-live` (`nanocurrency/nano:V28.2`), P2P na 7075, RPC em `127.0.0.1:7076`, dados em `/var/lib/nano-live/Nano`, ainda sincronizando a rede principal |
 | Painel | `/admin.html` aberto sem login (`TEMP_ADMIN_NO_AUTH=true`), a pedido, enquanto o ambiente é de teste |
 | E-mail | Nenhum e-mail sai do servidor: não há SMTP nem domínio. Os códigos aparecem na caixa de saída do painel |
 | Banca | Abriu com 9,51 MXC de saldo de prêmios, 6,34 MXC retidos e 3.266,30 MXC no pote do jackpot. Até um aporte, as mesas recusam quase toda aposta com saldo real |
-| Git | 6.0 em `main`, com a tag `v6.0`. 7.0 na branch `release/v7.0` |
+| Git | 7.0 em `main` e `release/v7.0`, com a tag `v7.0` |
 | Disco | 40 GB, 82% ocupados. A base do nó Nano tinha 6,8 GB e crescia cerca de 540 MB por hora |
 
 Voltar para a 6.0 (as migrations só acrescentam; a 6.0 roda sobre o banco migrado, sem a banca):
 
 ```bash
-pm2 stop matrix-backend-v7.0 matrix-frontend-v7.0
+pm2 stop matrix-backend-v7.0 matrix-frontend-v7.0b
 pm2 start matrix-backend-v6.0 matrix-frontend-v6.0
 ```
 
-Processos de versões anteriores ficaram parados no PM2 para permitir a volta: `matrix-backend-v6.0` e `matrix-frontend-v6.0` (iguais à tag `v6.0`), `-v6-contas`, `-v6`, `-v5` e `matrix-backend-mobile`. Três frontends antigos continuam em execução sem receber tráfego (`matrix-frontend-art`, `-odds` e `-studio`, portas 13005 a 13007) e podem ser parados.
+Processos de versões anteriores ficaram parados no PM2 para permitir a volta: `matrix-backend-v6.0` e `matrix-frontend-v6.0` (iguais à tag `v6.0`), `-v6-contas`, `-v6`, `-v5`, `matrix-backend-mobile`, `matrix-frontend-v7.0` e os três frontends antigos sem tráfego (`matrix-frontend-art`, `-odds` e `-studio`, que foram parados).
 
 ### Como uma versão é publicada neste servidor
 
@@ -55,6 +55,7 @@ Em `/var/backups/xcyber-matrix-casino/`:
 - A banca abriu com o resultado acumulado em saldo real: 3.464.959,00 MXC apostados e 3.461.676,85 pagos, sobra de 3.282,15. Desse valor, 3.266,30 eram contribuições ao jackpot; os 15,85 restantes foram repartidos em 9,51 de prêmios e 6,34 retidos.
 - O prêmio do jackpot real exibido caiu de 2.986,41 para 2.286,41 MXC, porque a semente fixa de 1.000 MXC deixou de existir.
 - Verificado antes de publicar, em ambiente isolado: teste da banca (19 verificações), contas (46), caixa (17 cenários), suíte geral (16 blocos) e os fluxos no navegador. No site publicado, só leitura: saúde, páginas, estado da banca e painel.
+- Publicação do frontend `v7.0.20261120T122357Z` (`matrix-frontend-v7.0b`, porta 13008) com o cartão do Neon Vault atualizado; parada dos frontends antigos ociosos (`matrix-frontend-art`, `-odds`, `-studio`) e envio da versão com tag `v7.0` ao GitHub.
 
 ### 20/11/2026, 04:10 UTC: versão 6.0 final
 
@@ -112,14 +113,3 @@ Antes da ativação, o caixa foi exercitado contra um nó Nano V28.2 em rede `de
 - Configurar um provedor de e-mail e fechar o painel (**Exigir login de administrador**).
 - Domínio com HTTPS, e então `NANO_ALLOW_HTTP_LIVE=false`.
 - Disco: a base do nó Nano não cabe no volume atual. Disco dedicado, poda, ou parar a sincronização enquanto o ambiente for só de teste.
-- Parar os três frontends antigos que continuam em execução.
-- Publicar o frontend com a correção do texto do cartão do Neon Vault. O build está montado e testado em `/opt/xcyber-matrix-casino-releases/v7.0.20261120T122357Z/frontend`, ainda fora do ar; o site publicado continua mostrando "Símbolo máximo paga 450×". Troca:
-
-  ```bash
-  cd /opt/xcyber-matrix-casino-releases/v7.0.20261120T122357Z/frontend
-  pm2 stop matrix-frontend-v7.0
-  pm2 start node_modules/next/dist/bin/next --name matrix-frontend-v7.0b --time -- start -H 127.0.0.1 -p 13008
-  pm2 save
-  ```
-
-  Para voltar: `pm2 stop matrix-frontend-v7.0b && pm2 start matrix-frontend-v7.0`.

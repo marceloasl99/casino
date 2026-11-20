@@ -1,8 +1,8 @@
 # Histórico de versões
 
-As versões seguem a numeração usada nas entregas do projeto. Cada versão publicada tem uma tag no git (`v3.0`, `v5.0`, `v6.0`). O que ainda falta fazer está no [roteiro](docs/roteiro.md).
+As versões seguem a numeração usada nas entregas do projeto. Cada versão publicada tem uma tag no git (`v3.0`, `v5.0`, `v6.0`, `v7.0`). O que ainda falta fazer está no [roteiro](docs/roteiro.md).
 
-## 7.0 (em homologação)
+## 7.0 (20/11/2026)
 
 ### Banca do cassino
 - **Saldo da banca**, visível só para administradores: saldo de prêmios, reservado em rodadas abertas, lucro retido, arrecadado em caixa e pote do jackpot.
