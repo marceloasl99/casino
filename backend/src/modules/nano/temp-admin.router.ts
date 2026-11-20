@@ -358,7 +358,7 @@ router.get('/state', async (req: AuthenticatedRequest, res: Response) => {
     // `access`: como o painel está protegido e quem está operando, para a tela avisar quando ele está aberto.
     const access = {
       noAuth: panelOpen(),
-      operator: req.user && req.account ? { username: req.user.username, role: req.account.role } : null,
+      operator: req.user && req.account ? { id: req.user.userId, username: req.user.username, role: req.account.role } : null,
     };
     return res.json({ ...(await buildFullState()), access });
   } catch (error) {
@@ -515,14 +515,18 @@ router.post('/adjust-balance', async (req: Request, res: Response) => {
 
 router.post('/create-test-user', async (req: Request, res: Response) => {
   try {
+    const role = req.body?.role === 'ADMIN' ? 'ADMIN' : 'USER';
     const rawUsername = typeof req.body?.username === 'string' && req.body.username.trim()
       ? req.body.username.trim()
-      : `tester_${Date.now()}`;
-    // Senha aleatória por conta, mostrada uma única vez no painel. O e-mail fictício já nasce confirmado,
+      : `${role === 'ADMIN' ? 'admin' : 'tester'}_${Date.now()}`;
+    // Senha aleatória por conta (quando não informada), mostrada uma única vez no painel. O e-mail já nasce confirmado,
     // então a conta pode usar o caixa; os códigos de saque dela aparecem na caixa de saída do painel.
-    const password = randomBytes(9).toString('base64url');
-    const result = await AuthService.createOperatorAccount(rawUsername, password, `${rawUsername.toLowerCase()}@teste.local`);
-    await recordAdminAction(req, 'TEST_USER_CREATED', result.user.id);
+    const customPassword = typeof req.body?.password === 'string' && req.body.password.length >= 8 ? req.body.password : '';
+    const password = customPassword || randomBytes(9).toString('base64url');
+    const customEmail = typeof req.body?.email === 'string' && req.body.email.trim() ? req.body.email.trim() : '';
+    const email = customEmail || `${rawUsername.toLowerCase()}@teste.local`;
+    const result = await AuthService.createOperatorAccount(rawUsername, password, email, role);
+    await recordAdminAction(req, role === 'ADMIN' ? 'ADMIN_USER_CREATED' : 'TEST_USER_CREATED', result.user.id, { role });
     return res.status(201).json({
       username: result.user.username,
       email: result.user.email,

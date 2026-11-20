@@ -105,14 +105,14 @@ export class AuthService {
   }
 
   /** Conta criada pela operação (seed, usuário de teste do painel). Com e-mail, já nasce confirmada. */
-  static async createOperatorAccount(usernameInput: string, password: string, emailInput?: string) {
+  static async createOperatorAccount(usernameInput: string, password: string, emailInput?: string, role: 'USER' | 'ADMIN' = 'USER') {
     const username = usernameInput.trim().toLowerCase();
     if (!USERNAME.test(username)) throw new AuthError(400, 'Nome de usuário inválido: use de 3 a 24 letras, números, ponto, hífen ou sublinhado.', 'INVALID_USERNAME');
     assertPassword(password);
     const email = emailInput ? normalizeEmail(emailInput) : undefined;
     if (emailInput && !email) throw new AuthError(400, 'Informe um e-mail válido.', 'INVALID_EMAIL');
     try {
-      const user = await this.createAccount(username, password, { email: email ?? undefined, verified: Boolean(email) });
+      const user = await this.createAccount(username, password, { email: email ?? undefined, verified: Boolean(email), role });
       return this.issueSession(user);
     } catch (error) {
       if (uniqueViolation(error)) throw new AuthError(409, 'Usuário ou e-mail já cadastrado.', 'USERNAME_TAKEN');
@@ -123,7 +123,7 @@ export class AuthService {
   private static async createAccount(
     username: string,
     password: string,
-    extra: { ethAddress?: string; email?: string; verified?: boolean } = {},
+    extra: { ethAddress?: string; email?: string; verified?: boolean; role?: 'USER' | 'ADMIN' } = {},
   ): Promise<Account> {
     const passwordHash = await bcrypt.hash(password, 10);
 
@@ -136,7 +136,7 @@ export class AuthService {
           email: extra.email,
           emailVerifiedAt: extra.email && extra.verified ? new Date() : null,
           password_hash: passwordHash,
-          role: 'USER',
+          role: extra.role ?? 'USER',
           preferences: {
             theme: 'neon',
             volume: 0.6,
@@ -257,6 +257,14 @@ export class AuthService {
 
   static async getUserProfile(userId: string) {
     return this.publicUser(await this.account(userId));
+  }
+
+  /** Emite uma sessão para uma conta existente (uso do painel de gestão em testes). */
+  static async issueSessionForUser(userId: string) {
+    const user = await this.account(userId);
+    if (user.status === 'BLOCKED') throw new AuthError(403, 'Conta bloqueada. Desbloqueie antes de entrar.', 'ACCOUNT_BLOCKED');
+    forgetAccountState(user.id);
+    return this.issueSession(user);
   }
 
   static async updatePreferences(userId: string, preferences: any) {

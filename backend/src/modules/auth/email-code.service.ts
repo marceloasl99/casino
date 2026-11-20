@@ -94,6 +94,51 @@ export async function issueCode(input: {
 }
 
 /**
+ * Simula o envio de um código de 6 dígitos para testes pelo painel de gestão: ignora o intervalo
+ * de reenvio, grava o token válido no banco e registra a mensagem na caixa de saída com o código visível.
+ */
+export async function issueSimulatedCode(input: {
+  user: { id: string; username: string };
+  purpose: EmailPurpose;
+  email: string;
+  payload?: Prisma.InputJsonValue;
+}): Promise<{ code: string; purpose: EmailPurpose; email: string; expiresAt: Date }> {
+  const { user, purpose, email } = input;
+  const now = Date.now();
+  const id = randomUUID();
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  const minutes = VALID_MINUTES[purpose];
+  const expiresAt = new Date(now + minutes * 60_000);
+  const mail = codeEmail({
+    purpose,
+    username: user.username,
+    code,
+    minutes,
+    withdrawal: purpose === 'WITHDRAW' ? { amountXno: '0', destination: 'simulação de painel' } : undefined,
+  });
+
+  await prisma.$transaction([
+    prisma.emailToken.updateMany({ where: { userId: user.id, purpose, consumedAt: null }, data: { consumedAt: new Date() } }),
+    prisma.emailToken.create({
+      data: { id, userId: user.id, purpose, email, codeHash: hashCode(id, code), payload: input.payload, expiresAt },
+    }),
+    prisma.emailMessage.create({
+      data: {
+        userId: user.id,
+        to: email,
+        purpose,
+        subject: mail.subject,
+        status: 'STORED',
+        error: null,
+        body: mail.text,
+      },
+    }),
+  ]);
+
+  return { code, purpose, email, expiresAt };
+}
+
+/**
  * Confere e consome o código mais recente do tipo pedido. Cada conferência conta como tentativa;
  * na quinta errada o código é descartado. `matches` recusa (sem gastar tentativa) um código pedido
  * para outra operação, como um saque de outro valor.

@@ -1,4 +1,4 @@
-# xCyber MatriX Casino
+# xCyber MatriX Casino — v7.0
 
 Cassino autohospedado com seis jogos, saldo de demonstração e saldo real em Nano (XNO). **Versão 7.0.**
 
@@ -11,7 +11,7 @@ O backend decide tudo o que envolve dinheiro: aposta, sorteio, prêmio e saldo. 
 - **Caixa Nano:** depósito e saque por um nó Nano da própria casa, sem intermediário de pagamento.
 - **Contas:** cadastro com e-mail confirmado, código por e-mail em cada saque, recuperação de senha, sessões revogáveis.
 - **Banca do cassino:** prêmio só sai de saldo alocado, retenção configurável do lucro e limite por rodada. Visível só para administradores.
-- **Painel de gestão:** banca, caixa, contas, e-mails e registro de quem fez o quê.
+- **Painel de gestão:** banca, caixa, contas, e-mails, simulador de códigos por e-mail na tela, criação/login rápido de conta administradora e registro de quem fez o quê.
 - **Site:** lobby em galeria, ranking, histórico com resumo, busca rápida, instalação como aplicativo, animações e som sintetizado.
 
 ## Documentação
@@ -93,9 +93,9 @@ npm ci
 npm run dev
 ```
 
-Abra `http://localhost:3000`, cadastre-se e jogue em demonstração. Sem servidor de e-mail configurado, o código de confirmação aparece no painel de gestão (`/admin.html` → E-mails enviados → Ver texto).
+Abra `http://localhost:3000`, cadastre-se e jogue em demonstração. Sem servidor de e-mail configurado, os códigos de confirmação aparecem direto no painel de gestão (`/admin.html` → **Simulador de Códigos por E-mail** e **E-mails enviados**), onde também é possível simular códigos na hora com 1 clique.
 
-Para abrir o painel, promova a sua conta a administradora ([como fazer](docs/painel-de-gestao.md#a-primeira-conta-administradora)) ou, só na sua máquina, defina `TEMP_ADMIN_NO_AUTH=true` no `.env`.
+Para abrir o painel, promova a sua conta a administradora ([como fazer](docs/painel-de-gestao.md#a-primeira-conta-administradora)) ou, em ambiente de teste com `TEMP_ADMIN_NO_AUTH=true`, clique em **Criar Conta ADMIN e Entrar Agora** no topo de `/admin.html`.
 
 Para testar depósito e saque sem um nó Nano, ligue o simulador: `./scripts/crypto-mode.sh sim` e reinicie o backend.
 
@@ -153,4 +153,4 @@ A lista completa está em [docs/roteiro.md](docs/roteiro.md), e a conferência d
 
 ## Versões
 
-Cada versão publicada tem uma tag no git (`v3.0`, `v5.0`, `v6.0`). O que mudou em cada uma está no [CHANGELOG](CHANGELOG.md).
+Cada versão publicada tem uma tag no git (`v3.0`, `v5.0`, `v6.0`, `v7.0`) e pacote compactado ([`v7.0.zip`](v7.0.zip)). O que mudou em cada uma está no [CHANGELOG](CHANGELOG.md).

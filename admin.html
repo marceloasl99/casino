@@ -296,6 +296,17 @@
     .result-bad { color: var(--danger); }
     .check { display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; color: var(--text); cursor: pointer; }
     .check input { width: auto; min-height: auto; accent-color: var(--accent); cursor: pointer; }
+    .code-sim-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 10px; }
+    .code-sim-item {
+      background: var(--panel-alt); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; display: grid; gap: 6px;
+    }
+    .code-pill {
+      display: inline-block; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.35rem; font-weight: 800; letter-spacing: .16em;
+      color: var(--accent); background: #030705; border: 1px solid var(--border-strong);
+      border-radius: 8px; padding: 4px 10px;
+    }
 
     footer { text-align: center; padding: 20px; color: var(--muted); font-size: .78rem; }
     footer a { color: var(--muted); }
@@ -333,6 +344,28 @@
 
   <!-- Como o painel está protegido -->
   <div id="access-box" class="notice-box" style="display:none;"></div>
+
+  <!-- Simulador de códigos por e-mail (teste) -->
+  <div class="card" id="code-sim-card">
+    <h2><span class="ico">🔑</span> Simulador de Códigos por E-mail · <span style="color:var(--muted);font-size:.85rem;font-weight:400;">ambiente de teste (sem precisar de SMTP)</span></h2>
+    <div class="toolbar">
+      <select id="code-sim-user" aria-label="Conta para simular código" style="width:min(100%,220px);">
+        <option value="">Escolha a conta…</option>
+      </select>
+      <select id="code-sim-purpose" aria-label="Tipo de código" style="width:min(100%,210px);">
+        <option value="VERIFY_EMAIL">Confirmação de e-mail</option>
+        <option value="CHANGE_EMAIL">Troca de e-mail</option>
+        <option value="RESET_PASSWORD">Redefinição de senha</option>
+        <option value="WITHDRAW">Código de saque</option>
+      </select>
+      <input id="code-sim-email" type="email" placeholder="e-mail (opcional, usa o da conta)" aria-label="E-mail opcional para o código" style="width:min(100%,240px);" />
+      <button class="btn-sim" onclick="simulateEmailCode()">🧪 Simular / Gerar Código na Tela</button>
+    </div>
+    <div id="code-sim-latest" class="notice-box locked" style="display:none;margin-bottom:12px;"></div>
+    <div id="code-sim-list" class="code-sim-grid">
+      <p class="muted">Carregando códigos recentes…</p>
+    </div>
+  </div>
 
   <!-- Banca do cassino (só administradores) -->
   <div class="card" id="bank-card">
@@ -480,6 +513,7 @@
       <input id="user-search" type="search" placeholder="Buscar por usuário ou e-mail" aria-label="Buscar por usuário ou e-mail" style="width:min(100%,280px);" />
       <div class="chips" id="user-filters" role="group" aria-label="Filtrar contas"></div>
       <span class="grow"></span>
+      <button class="btn-sm btn-live" onclick="createAdminAndLogin()">👑 Criar ADMIN + Entrar</button>
       <button class="btn-sm" onclick="createTestUser()">➕ Criar usuário de teste</button>
       <button class="btn-sm btn-warn" onclick="resetDevAccounts()">🗑 Limpar contas DEV</button>
     </div>
@@ -994,10 +1028,14 @@
       ${admin
         ? `<div class="row" style="margin-top:8px;"><span>Você está no site como <strong>${esc(who.username)}</strong>, conta administradora.</span>
             <button class="btn-sm btn-live" data-access="require">🔒 Exigir login de administrador</button></div>`
-        : `<ol>
-            <li>Em <strong>Usuários → Gerenciar</strong>, torne a sua conta administradora.</li>
-            <li>Entre no site com ela, neste navegador (<a href="/login?next=/admin.html">abrir a tela de entrada</a>).</li>
-            <li>Volte a esta página: o botão para exigir login aparece aqui.</li>
+        : `<div class="row" style="margin-top:8px;">
+            <button class="btn-sm btn-live" data-access="quick-admin">👑 Criar Conta ADMIN e Entrar Agora</button>
+            ${who ? `<button class="btn-sm" data-access="promote-self" data-id="${esc(who.id)}">👑 Tornar minha conta (${esc(who.username)}) ADMIN</button>` : ''}
+            <a href="/login?next=/admin.html" class="muted" style="font-size:.82rem;">ou entrar com uma conta existente</a>
+          </div>
+          <ol>
+            <li>Clique em <strong>Criar Conta ADMIN e Entrar Agora</strong> acima (ou use <strong>👑 Admin</strong> / <strong>🔑 Entrar</strong> na lista de usuários) para liberar a <strong>Banca do cassino</strong> neste navegador.</li>
+            <li>Para proteger este painel depois, volte aqui e clique em <strong>Exigir login de administrador</strong>.</li>
           </ol>
           ${who ? `<span class="cell-sub" style="max-width:none;">Você está no site como ${esc(who.username)}, que ainda não é administradora.</span>` : ''}`}`;
   }
@@ -1008,8 +1046,28 @@
       <div class="row" style="margin-top:8px;"><a href="/login?next=/admin.html">Entrar no site</a></div>`;
   }
   accessBox.addEventListener('click', async (event) => {
-    const button = event.target.closest('button[data-access=require]');
+    const button = event.target.closest('button[data-access]');
     if (!button) return;
+    const action = button.dataset.access;
+    if (action === 'quick-admin') {
+      await window.createAdminAndLogin();
+      return;
+    }
+    if (action === 'promote-self') {
+      const uid = button.dataset.id;
+      if (!uid) return;
+      button.disabled = true;
+      try {
+        await api(`/users/${encodeURIComponent(uid)}/role`, post({ role: 'ADMIN' }));
+        toast('👑 Sua conta agora é administradora!', 'ok', 6000);
+        await loadState();
+      } catch(e) {
+        button.disabled = false;
+        toast('Erro: ' + e.message, 'err', 8000);
+      }
+      return;
+    }
+    if (action !== 'require') return;
     if (!confirm('Exigir login de administrador neste painel?\n\nDepois disso ele só abre para quem estiver no site com uma conta administradora. Para voltar ao painel sem login é preciso editar o arquivo .env no servidor.')) return;
     button.disabled = true;
     try {
@@ -1092,13 +1150,15 @@
     const selAdj  = document.getElementById('adj-user');
     const selSim  = document.getElementById('sim-user');
     const selSync = document.getElementById('sync-user');
-    [selAdj, selSim, selSync].forEach(s => {
+    const selCode = document.getElementById('code-sim-user');
+    [selAdj, selSim, selSync, selCode].forEach(s => {
+      if (!s) return;
       const prevVal = s.value;
-      s.innerHTML = s === selSim
-        ? '<option value="">Selecione…</option>'
+      s.innerHTML = s === selCode
+        ? '<option value="">Escolha a conta…</option>'
         : '<option value="">Selecione…</option>';
       users.forEach(u => {
-        const opt = new Option(u.username, u.id);
+        const opt = new Option(u.username + (u.role === 'ADMIN' ? ' (admin)' : ''), u.id);
         s.appendChild(opt);
       });
       if (prevVal) s.value = prevVal;
@@ -1124,7 +1184,9 @@
     ACCOUNT_UNBLOCKED: 'Conta desbloqueada', SESSIONS_REVOKED: 'Sessões encerradas', PASSWORD_RESET_SENT: 'Código de redefinição de senha enviado',
     EMAIL_TEST: 'E-mail de teste', MODE_CHANGED: 'Modo do caixa alterado', REAL_BETTING_SET: 'Apostas reais ligadas ou desligadas',
     DEPOSIT_SIMULATED: 'Depósito simulado', TEST_WITHDRAWAL: 'Saque disparado pela gestão', BALANCE_ADJUSTED: 'Saldo ajustado',
-    TEST_USER_CREATED: 'Usuário de teste criado', WALLET_CREATED: 'Carteira Nano criada', SEED_REVEALED: 'Seed da carteira consultada',
+    TEST_USER_CREATED: 'Usuário de teste criado', ADMIN_USER_CREATED: 'Conta administradora criada',
+    CODE_SIMULATED: 'Código simulado no painel', OPERATOR_SESSION_ISSUED: 'Sessão emitida pelo painel',
+    WALLET_CREATED: 'Carteira Nano criada', SEED_REVEALED: 'Seed da carteira consultada',
     DEV_ACCOUNTS_RESET: 'Contas da rede de testes removidas', ROLE_CHANGED: 'Papel da conta alterado',
     EMAIL_CONFIG_CHANGED: 'Envio de e-mails configurado', EMAIL_SENDING_DISABLED: 'Envio de e-mails desligado',
     PANEL_LOGIN_REQUIRED: 'Painel passou a exigir login', BANK_ALLOCATE: 'Banca: aporte em prêmios', BANK_WITHDRAW_POOL: 'Banca: retirada de prêmios',
@@ -1195,7 +1257,8 @@
           ${u.role === 'ADMIN' ? '<span class="tag tag-info">admin</span>' : ''}
           ${u.web3 ? '<span class="tag tag-none">carteira web3</span>' : ''}</td>
         <td>${u.email ? `<span class="mail">${esc(u.email)}</span> ` : ''}${emailTag(u)}
-          ${u.pendingEmail ? `<span class="cell-sub">troca pedida para ${esc(u.pendingEmail)}</span>` : ''}</td>
+          ${u.pendingEmail ? `<span class="cell-sub">troca pedida para ${esc(u.pendingEmail)}</span>` : ''}
+          ${((!u.emailVerified && u.email) || u.pendingEmail) ? `<button class="btn-sm" style="margin-top:4px;" data-act="verify-email" data-id="${esc(u.id)}" title="Confirmar e-mail em 1 clique">✅ Confirmar</button>` : ''}</td>
         <td>${statusTag(u)}${u.blockedReason ? `<span class="cell-sub">${esc(u.blockedReason)}</span>` : ''}</td>
         <td>${fmtNumber(u.realBalanceMxc)}</td>
         <td>${fmtNumber(u.demoBalanceMxc)}</td>
@@ -1207,6 +1270,8 @@
         <td>${fmtDate(u.createdAt)}<span class="cell-sub">${u.lastLoginAt ? 'acesso em ' + fmtDate(u.lastLoginAt) : 'sem acesso registrado'}</span></td>
         <td><div class="row" style="gap:4px;flex-wrap:nowrap;">
           <button class="btn-sm btn-live" data-act="manage" data-id="${esc(u.id)}">⚙ Gerenciar</button>
+          <button class="btn-sm" data-act="login-as" data-id="${esc(u.id)}" title="Entrar com esta conta neste navegador">🔑 Entrar</button>
+          ${u.role !== 'ADMIN' && !u.web3 ? `<button class="btn-sm" data-act="make-admin" data-id="${esc(u.id)}" title="Tornar administradora">👑 Admin</button>` : ''}
           <button class="btn-sm" data-act="open-account" data-id="${esc(u.id)}" title="Gerar ou sincronizar o endereço Nano">🔗</button>
           <button class="btn-sm btn-sim" data-act="sim10" data-id="${esc(u.id)}" title="Simular +10 XNO (apenas SIM)">🧪+10</button>
         </div></td>
@@ -1214,7 +1279,7 @@
     }).join('');
   }
 
-  document.getElementById('users-table').addEventListener('click', (event) => {
+  document.getElementById('users-table').addEventListener('click', async (event) => {
     const button = event.target.closest('button[data-act]');
     if (!button) return;
     const { act, id, text } = button.dataset;
@@ -1222,6 +1287,9 @@
     else if (act === 'open-account') window.openAccountFor(id);
     else if (act === 'sim10') window.simulateDeposit(id, 10);
     else if (act === 'copy') copyText(text);
+    else if (act === 'verify-email') await window.quickVerifyEmail(id, button);
+    else if (act === 'make-admin') await window.quickMakeAdmin(id, button);
+    else if (act === 'login-as') await window.quickLoginAs(id, button);
   });
   document.getElementById('user-filters').addEventListener('click', (event) => {
     const chip = event.target.closest('button[data-filter]');
@@ -1334,10 +1402,14 @@
 
       <section>
         <h3>Últimos e-mails</h3>
-        ${miniTable(['Data', 'Tipo', 'Para', 'Situação'], d.emails.map(m => `<tr>
-          <td>${fmtDate(m.createdAt)}</td><td>${esc(PURPOSES[m.purpose] || m.purpose)}</td><td><span class="mail">${esc(m.to)}</span></td>
-          <td><span class="tag ${(MAIL_STATUS[m.status] || ['', 'tag-none'])[1]}">${esc((MAIL_STATUS[m.status] || [m.status])[0])}</span></td>
-        </tr>`), 'Nenhum e-mail enviado para esta conta.')}
+        ${miniTable(['Data', 'Tipo', 'Para', 'Situação', 'Código'], d.emails.map(m => {
+          const code = extractCode(m.body);
+          return `<tr>
+            <td>${fmtDate(m.createdAt)}</td><td>${esc(PURPOSES[m.purpose] || m.purpose)}</td><td><span class="mail">${esc(m.to)}</span></td>
+            <td><span class="tag ${(MAIL_STATUS[m.status] || ['', 'tag-none'])[1]}">${esc((MAIL_STATUS[m.status] || [m.status])[0])}</span></td>
+            <td>${code ? `<strong class="mono text-green">${esc(code)}</strong> <button class="btn-sm" data-copy="${esc(code)}">📋</button>` : '–'}</td>
+          </tr>`;
+        }), 'Nenhum e-mail enviado para esta conta.')}
       </section>
 
       <section>
@@ -1407,6 +1479,38 @@
     }
   });
 
+  function extractCode(body) {
+    const match = typeof body === 'string' ? body.match(/\b(\d{6})\b/) : null;
+    return match ? match[1] : '';
+  }
+
+  function renderCodeSimulator(messages) {
+    const list = document.getElementById('code-sim-list');
+    if (!list) return;
+    const withCode = (messages || []).map((m) => ({ m, code: extractCode(m.body) })).filter((x) => x.code);
+    if (!withCode.length) {
+      list.innerHTML = '<p class="muted">Nenhum código gerado ainda. Peça um código no site ou clique em <strong>Simular / Gerar Código na Tela</strong> acima.</p>';
+      return;
+    }
+    list.innerHTML = withCode.slice(0, 8).map(({ m, code }) => {
+      const canConfirm = m.userId && (m.purpose === 'VERIFY_EMAIL' || m.purpose === 'CHANGE_EMAIL');
+      return `<div class="code-sim-item">
+        <div class="row between">
+          <span class="tag tag-info">${esc(PURPOSES[m.purpose] || m.purpose)}</span>
+          <span class="muted" style="font-size:.75rem;">${fmtDate(m.createdAt)}</span>
+        </div>
+        <div class="row between">
+          <span class="code-pill">${esc(code)}</span>
+          <button class="btn-sm" data-copy="${esc(code)}">📋 Copiar código</button>
+        </div>
+        <div class="muted" style="font-size:.8rem;">
+          Conta: <strong>${esc(m.username || '–')}</strong> · E-mail: <span class="mail">${esc(m.to)}</span>
+        </div>
+        ${canConfirm ? `<div class="row"><button class="btn-sm btn-live" data-verify-user="${esc(m.userId)}">✅ Confirmar e-mail direto</button></div>` : ''}
+      </div>`;
+    }).join('');
+  }
+
   // ── E-MAILS ──
   const mailDialog = document.getElementById('mail-dialog');
   let outbox = [];
@@ -1416,6 +1520,7 @@
     try {
       const d = await api('/emails?limit=40');
       outbox = d.messages;
+      renderCodeSimulator(outbox);
       const c = d.config;
       fillMailForm(c);
       document.getElementById('email-config').textContent = [
@@ -1434,13 +1539,17 @@
       }
       tb.innerHTML = outbox.map((m, index) => {
         const [label, cls] = MAIL_STATUS[m.status] || [m.status, 'tag-none'];
+        const code = extractCode(m.body);
         return `<tr>
           <td>${fmtDate(m.createdAt)}</td>
           <td><span class="mail">${esc(m.to)}</span></td>
           <td>${esc(m.username || '–')}</td>
           <td>${esc(PURPOSES[m.purpose] || m.purpose)}</td>
           <td><span class="tag ${cls}">${esc(label)}</span>${m.error ? `<span class="cell-sub">${esc(m.error)}</span>` : ''}</td>
-          <td>${m.body ? `<button class="btn-sm" data-mail="${index}">Ver texto</button>` : '<span class="muted">texto não guardado</span>'}</td>
+          <td>
+            ${code ? `<strong class="mono text-green" style="margin-right:6px;">${esc(code)}</strong><button class="btn-sm" data-copy="${esc(code)}" style="margin-right:4px;">📋</button>` : ''}
+            ${m.body ? `<button class="btn-sm" data-mail="${index}">Ver texto</button>` : '<span class="muted">texto não guardado</span>'}
+          </td>
         </tr>`;
       }).join('');
     } catch(e) {
@@ -1714,6 +1823,102 @@
       toast('Erro: ' + e.message, 'err', 6000);
     }
   };
+
+  window.createAdminAndLogin = async function() {
+    try {
+      const d = await api('/create-test-user', post({ role: 'ADMIN' }));
+      try { localStorage.setItem('matrix_auth_token', d.token); } catch {}
+      const box = document.getElementById('test-user-box');
+      box.style.display = 'block';
+      box.innerHTML = `👑 <strong>Conta ADMIN criada e logada neste navegador!</strong> A Banca do cassino foi liberada acima.<br>
+        Usuário <strong class="mono">${esc(d.username)}</strong> · senha <strong class="mono">${esc(d.password)}</strong> · e-mail <span class="mono">${esc(d.email)}</span> (já confirmado)
+        <button class="btn-sm" style="margin-left:6px;" data-copy="${esc(d.username + ' / ' + d.password)}">📋 Copiar</button>
+        <button class="btn-sm" data-dismiss="1">Fechar</button>`;
+      toast(`👑 Conta ADMIN "${d.username}" criada e conectada!`, 'ok', 6000);
+      await loadState();
+    } catch(e) {
+      toast('Erro ao criar ADMIN: ' + e.message, 'err', 6000);
+    }
+  };
+
+  window.quickVerifyEmail = async function(userId, button) {
+    if (button) button.disabled = true;
+    try {
+      const d = await api(`/users/${encodeURIComponent(userId)}/verify-email`, post({ verified: true }));
+      toast(`✅ E-mail confirmado${d.email ? ': ' + d.email : '.'}`, 'ok', 5000);
+      await Promise.all([loadUsers(), loadEmails(), loadActions()]);
+    } catch(e) {
+      toast('Erro: ' + e.message, 'err', 6000);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  };
+
+  window.quickMakeAdmin = async function(userId, button) {
+    if (button) button.disabled = true;
+    try {
+      await api(`/users/${encodeURIComponent(userId)}/role`, post({ role: 'ADMIN' }));
+      toast('👑 Conta promovida a administradora.', 'ok', 5000);
+      await loadState();
+    } catch(e) {
+      toast('Erro: ' + e.message, 'err', 6000);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  };
+
+  window.quickLoginAs = async function(userId, button) {
+    if (button) button.disabled = true;
+    try {
+      const d = await api(`/users/${encodeURIComponent(userId)}/login-session`, post());
+      try { localStorage.setItem('matrix_auth_token', d.token); } catch {}
+      toast(`🔑 Conectado neste navegador como ${d.user.username}${d.user.role === 'ADMIN' ? ' (ADMIN)' : ''}.`, 'ok', 6000);
+      await loadState();
+    } catch(e) {
+      toast('Erro ao entrar: ' + e.message, 'err', 6000);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  };
+
+  window.simulateEmailCode = async function() {
+    const userId = document.getElementById('code-sim-user').value;
+    const purpose = document.getElementById('code-sim-purpose').value;
+    const email = document.getElementById('code-sim-email').value.trim();
+    if (!userId) { toast('Escolha a conta no Simulador de Códigos.', 'wrn'); return; }
+    try {
+      const d = await api(`/users/${encodeURIComponent(userId)}/simulate-code`, post({ purpose, ...(email ? { email } : {}) }));
+      const latest = document.getElementById('code-sim-latest');
+      const canConfirm = purpose === 'VERIFY_EMAIL' || purpose === 'CHANGE_EMAIL';
+      latest.style.display = 'block';
+      latest.innerHTML = `<div class="row between">
+        <div>
+          <strong>Código simulado para ${esc(d.username)}</strong> (${esc(PURPOSES[d.purpose] || d.purpose)} → <span class="mail">${esc(d.email)}</span>):
+        </div>
+        <div class="row">
+          <span class="code-pill">${esc(d.code)}</span>
+          <button class="btn-sm" data-copy="${esc(d.code)}">📋 Copiar</button>
+          ${canConfirm ? `<button class="btn-sm btn-live" data-verify-user="${esc(userId)}">✅ Confirmar e-mail direto</button>` : ''}
+        </div>
+      </div>`;
+      toast(`🔑 Código ${d.code} gerado para ${d.username}`, 'ok', 6000);
+      await Promise.all([loadEmails(), loadUsers(), loadActions()]);
+    } catch(e) {
+      toast('Erro ao simular código: ' + e.message, 'err', 6000);
+    }
+  };
+
+  document.addEventListener('click', async (event) => {
+    const copyBtn = event.target.closest('button[data-copy]');
+    if (copyBtn && !copyBtn.closest('#test-user-box')) {
+      copyText(copyBtn.dataset.copy);
+      return;
+    }
+    const verifyBtn = event.target.closest('button[data-verify-user]');
+    if (verifyBtn) {
+      await window.quickVerifyEmail(verifyBtn.dataset.verifyUser, verifyBtn);
+    }
+  });
 
   window.resetDevAccounts = async function() {
     if (!confirm('Remover todas as contas Nano de rede DEV/SIM do banco?')) return;

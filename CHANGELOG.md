@@ -23,6 +23,10 @@ As versões seguem a numeração usada nas entregas do projeto. Cada versão pub
 - Rodadas interrompidas por reinício do backend (Plinko, roleta, caça-níqueis e blackjack) têm a aposta devolvida. Antes, a aposta ficava debitada sem resultado.
 - `scripts/bank/e2e.mjs`: 19 verificações com apostas em saldo real.
 
+### Painel de gestão (`/admin.html`)
+- **Simulador de Códigos por E-mail na tela:** exibe automaticamente os códigos de 6 dígitos extraídos dos e-mails com cópia e confirmação em 1 clique, além de gerador instantâneo sem trava de tempo (`POST /api/crypto-admin/users/:id/simulate-code`).
+- **Admin e entrada rápida em 1 clique:** criação imediata de conta `ADMIN` logada no navegador (**Criar Conta ADMIN e Entrar Agora**), botão para entrar como qualquer conta (`🔑 Entrar`), promoção rápida (`👑 Admin`) e confirmação direta inclusive de `pendingEmail`.
+
 ### Documentação
 - Documentação reorganizada, com índice em [docs/README.md](docs/README.md), e conferida contra o código.
 - Documentos novos: [arquitetura](docs/arquitetura.md), [jogos](docs/jogos.md) (regras, pagamentos, retorno medido e verificação), [referência da API](docs/api.md), [painel de gestão](docs/painel-de-gestao.md), [configuração](docs/configuracao.md), [testes](docs/testes.md), [roteiro](docs/roteiro.md) e [registro de publicações](docs/historico/publicacoes.md).

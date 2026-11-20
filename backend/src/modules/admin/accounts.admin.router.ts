@@ -2,7 +2,8 @@ import { Router, Request, Response } from 'express';
 import type { Prisma } from '@prisma/client';
 import prisma from '../../utils/db';
 import { AuthError, AuthService, normalizeEmail } from '../auth/auth.service';
-import { CodeError, issueCode } from '../auth/email-code.service';
+import { CodeError, issueCode, issueSimulatedCode } from '../auth/email-code.service';
+import type { EmailPurpose } from '../email/templates';
 import { forgetAccountState } from '../auth/account-state';
 import { emailStatus, probeSmtp, resetTransport, sendEmail } from '../email/mailer';
 import { emailConfig } from '../../config/email';
@@ -135,16 +136,72 @@ router.get('/users/:id', async (req: Request, res: Response) => {
   }
 });
 
-/** Marca o e-mail cadastrado como confirmado ou não confirmado. */
+/** Marca o e-mail cadastrado (ou pendente de troca) como confirmado ou não confirmado. */
 router.post('/users/:id/verify-email', async (req: Request, res: Response) => {
   try {
     const user = await target(req.params.id);
     const verified = req.body?.verified !== false;
-    if (verified && !user.email) throw new AuthError(400, 'Esta conta não tem e-mail cadastrado.', 'NO_EMAIL');
-    await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: verified ? user.emailVerifiedAt ?? new Date() : null } });
+    const resolvedEmail = user.pendingEmail || user.email;
+    if (verified && !resolvedEmail) throw new AuthError(400, 'Esta conta não tem e-mail cadastrado.', 'NO_EMAIL');
+    if (verified && user.pendingEmail) {
+      const owner = await prisma.user.findUnique({ where: { email: user.pendingEmail }, select: { id: true } });
+      if (owner && owner.id !== user.id) throw new AuthError(409, 'Este e-mail já está em uso por outra conta.', 'EMAIL_TAKEN');
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { email: user.pendingEmail, pendingEmail: null, emailVerifiedAt: new Date() },
+      });
+      await AuthService.discardPendingCodes(user.id);
+    } else {
+      await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: verified ? user.emailVerifiedAt ?? new Date() : null } });
+    }
     forgetAccountState(user.id);
-    await record(req, verified ? 'EMAIL_MARKED_VERIFIED' : 'EMAIL_MARKED_UNVERIFIED', user.id, { email: user.email });
-    return res.json({ ok: true });
+    await record(req, verified ? 'EMAIL_MARKED_VERIFIED' : 'EMAIL_MARKED_UNVERIFIED', user.id, { email: resolvedEmail });
+    return res.json({ ok: true, email: resolvedEmail });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+const SIM_PURPOSES: ReadonlySet<EmailPurpose> = new Set(['VERIFY_EMAIL', 'CHANGE_EMAIL', 'RESET_PASSWORD', 'WITHDRAW']);
+
+/** Simula o envio de um código de 6 dígitos na tela do painel (para testes sem SMTP). */
+router.post('/users/:id/simulate-code', async (req: Request, res: Response) => {
+  try {
+    const user = await target(req.params.id);
+    const rawPurpose = typeof req.body?.purpose === 'string' ? req.body.purpose.trim().toUpperCase() : 'VERIFY_EMAIL';
+    if (!SIM_PURPOSES.has(rawPurpose as EmailPurpose)) {
+      throw new AuthError(400, 'Finalidade inválida. Use VERIFY_EMAIL, CHANGE_EMAIL, RESET_PASSWORD ou WITHDRAW.', 'INVALID_PURPOSE');
+    }
+    const purpose = rawPurpose as EmailPurpose;
+    const explicitEmail = req.body?.email !== undefined && req.body?.email !== '' ? normalizeEmail(req.body.email) : null;
+    if (req.body?.email !== undefined && req.body?.email !== '' && !explicitEmail) {
+      throw new AuthError(400, 'Informe um e-mail válido.', 'INVALID_EMAIL');
+    }
+    const targetEmail = explicitEmail
+      || (purpose === 'CHANGE_EMAIL' ? (user.pendingEmail || user.email) : (user.email || user.pendingEmail));
+    if (!targetEmail) {
+      throw new AuthError(400, 'Esta conta não tem e-mail cadastrado. Informe um e-mail ou cadastre na ficha da conta.', 'NO_EMAIL');
+    }
+    if (purpose === 'CHANGE_EMAIL' && user.pendingEmail !== targetEmail) {
+      const owner = await prisma.user.findUnique({ where: { email: targetEmail }, select: { id: true } });
+      if (owner && owner.id !== user.id) throw new AuthError(409, 'Este e-mail já está em uso por outra conta.', 'EMAIL_TAKEN');
+      await prisma.user.update({ where: { id: user.id }, data: { pendingEmail: targetEmail } });
+    }
+    const simulated = await issueSimulatedCode({ user, purpose, email: targetEmail });
+    await record(req, 'CODE_SIMULATED', user.id, { purpose, email: targetEmail });
+    return res.json({ ok: true, username: user.username, ...simulated });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+/** Gera uma sessão JWT da conta para o operador entrar diretamente pelo painel de testes. */
+router.post('/users/:id/login-session', async (req: Request, res: Response) => {
+  try {
+    const user = await target(req.params.id);
+    const session = await AuthService.issueSessionForUser(user.id);
+    await record(req, 'OPERATOR_SESSION_ISSUED', user.id, { role: user.role });
+    return res.json(session);
   } catch (error) {
     return fail(res, error);
   }
