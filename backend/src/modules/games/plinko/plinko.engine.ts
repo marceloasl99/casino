@@ -10,7 +10,8 @@ export interface PlinkoConfig {
   multipliers: number[];
 }
 
-// Calibrated 97% RTP payout tables
+// Tabelas de prêmios. O retorno calculado fica entre 98,9% e 99,1% em todas as combinações de fileiras e risco
+// (scripts/measure_returns.ts); a escala `plinko` dos parâmetros de pagamento reduz todas as faixas por igual.
 export const PLINKO_PAYOUTS: Record<number, Record<PlinkoRisk, number[]>> = {
   8: {
     low: [5.6, 2.1, 1.1, 1.0, 0.5, 1.0, 1.1, 2.1, 5.6],

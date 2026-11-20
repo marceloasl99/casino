@@ -189,7 +189,7 @@ for (const machine of Object.values(SLOT_CONFIGS)) {
 /**
  * Teto do prêmio de um giro do Morpheus, em múltiplos da aposta. As cascatas multiplicam os caminhos
  * e o máximo teórico passa de 6.000×; o teto dá à banca um valor finito para reservar. Em 1,5 milhão
- * de giros simulados o maior prêmio ficou perto de 80×, então o corte praticamente nunca atua.
+ * de giros simulados o maior prêmio ficou entre 57× e 136×, então o corte praticamente nunca atua.
  */
 export const MORPHEUS_MAX_WIN_MULTIPLIER = 500;
 

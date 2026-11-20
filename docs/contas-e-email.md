@@ -1,6 +1,6 @@
-# Contas, e-mail e códigos de confirmação (v6.0)
+# Contas, e-mail e códigos de confirmação
 
-Desde a 6.0 toda conta tem um e-mail. Ele serve para três coisas: confirmar o cadastro, autorizar cada saque e recuperar a senha. Este documento descreve as regras, a configuração do envio e a gestão das contas pelo painel.
+Desde a versão 6.0 toda conta tem um e-mail. Ele serve para três coisas: confirmar o cadastro, autorizar cada saque e recuperar a senha. Este documento descreve as regras, a configuração do envio e a gestão das contas. O uso do painel, tela por tela, está em [painel-de-gestao.md](painel-de-gestao.md).
 
 ## O que muda para o jogador
 
@@ -96,6 +96,8 @@ A seção **E-mails enviados** mostra como o envio está configurado, as última
 ### Papel de administrador e acesso ao painel
 
 - Na ficha da conta, **Tornar administradora** e **Remover administração**. Vale na hora, sem novo login. Sempre resta pelo menos uma administradora ativa, ninguém remove a própria administração, e contas bloqueadas ou de carteira Web3 não podem ser promovidas.
+- A primeira administradora de uma instalação é promovida direto no banco: ver [painel-de-gestao.md](painel-de-gestao.md#a-primeira-conta-administradora).
+- A banca do cassino exige sessão de administradora mesmo com o painel aberto sem login.
 - Com `TEMP_ADMIN_NO_AUTH=true` o painel mostra, no alto, um aviso de que está aberto. Para fechá-lo sem se trancar do lado de fora: torne a sua conta administradora, entre no site com ela no mesmo navegador e clique em **Exigir login de administrador**. A troca vale na hora e fica gravada no `.env`. O caminho de volta não existe pelo painel: exige editar o `.env` no servidor.
 - Com login exigido, quem abre `/admin.html` sem sessão de administrador vê só o aviso e o link para entrar.
 
@@ -121,7 +123,7 @@ Conta (rotas marcadas com 🔒 exigem sessão):
 | 🔒 `POST /api/wallet/nano/withdraw/code` | `{destination, amount, requestId}`. Confere o saque e envia o código. |
 | 🔒 `POST /api/wallet/nano/withdraw` | Os mesmos campos mais `code`. Sem `code`, só retoma um saque que já existe. |
 
-Erros trazem `error` (texto em português) e `code`. Os mais usados pela interface: `EMAIL_NOT_VERIFIED` (403, caixa fechado), `ACCOUNT_BLOCKED` (403), `SESSION_REVOKED` (401), `CODE_WRONG` (com `attemptsLeft`), `CODE_EXPIRED`, `CODE_LOCKED`, `CODE_MISMATCH`, `CODE_COOLDOWN` (com `retryInSeconds`), `CODE_LIMIT`, `EMAIL_FAILED`, `RATE_LIMITED`.
+A referência de todas as rotas está em [api.md](api.md). Erros trazem `error` (texto em português) e `code`. Os mais usados pela interface: `EMAIL_NOT_VERIFIED` (403, caixa fechado), `ACCOUNT_BLOCKED` (403), `SESSION_REVOKED` (401), `CODE_WRONG` (com `attemptsLeft`), `CODE_EXPIRED`, `CODE_LOCKED`, `CODE_MISMATCH`, `CODE_COOLDOWN` (com `retryInSeconds`), `CODE_LIMIT`, `EMAIL_FAILED`, `RATE_LIMITED`.
 
 Gestão (em `/api/crypto-admin`):
 
@@ -156,7 +158,7 @@ A migration `20261120000000_user_accounts` só acrescenta colunas e tabelas; ver
 MATRIX_TEST_DATABASE_URL=postgresql://.../matrix_test MATRIX_TEST_REDIS_URL=redis://127.0.0.1:6379/5 node scripts/accounts/e2e.mjs
 ```
 
-O teste sobe um backend próprio com o simulador do nó Nano e percorre cadastro, confirmação, saque com código, senha, sessões, troca de e-mail, recuperação e gestão (42 verificações). O banco precisa ter `test` no nome.
+O teste sobe um backend próprio com o simulador do nó Nano e percorre cadastro, confirmação, saque com código, senha, sessões, troca de e-mail, recuperação e gestão (46 verificações). O banco precisa ter `test` no nome. Preparação do banco em [testes.md](testes.md).
 
 ## Antes de abrir ao público
 
@@ -164,3 +166,5 @@ O teste sobe um backend próprio com o simulador do nó Nano e percorre cadastro
 2. Desmarque "Guardar o texto dos e-mails" (`EMAIL_KEEP_BODY=false`).
 3. Clique em **Exigir login de administrador** no painel (`TEMP_ADMIN_NO_AUTH=false`).
 4. `TRUST_LOOPBACK_PROXY=true` quando houver proxy na frente, para os limites por IP usarem o endereço real do visitante.
+
+A lista completa, com caixa, banca e servidor, está no [manual de instalação](manual-de-instalacao-e-seguranca.md#11-antes-de-abrir-ao-público).

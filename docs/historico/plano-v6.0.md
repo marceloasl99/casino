@@ -1,6 +1,8 @@
 # Versão 6.0: o que entrou e o que propomos a seguir
 
-A lista completa de mudanças está no [CHANGELOG](../CHANGELOG.md). Este documento resume a entrega, registra como ela foi verificada e traz as propostas de novas funcionalidades, em ordem de valor para o jogador e para a operação.
+> **Documento histórico.** Registra a entrega da 6.0 e as propostas como foram escritas na época. A lista atual de pendências, com o que a 7.0 já entregou, está no [roteiro](../roteiro.md). Entregues depois deste documento: a proposta 27 (limites de risco pela banca) e parte da 26 (pote do jackpot real no PostgreSQL), ambas na 7.0.
+
+A lista completa de mudanças está no [CHANGELOG](../../CHANGELOG.md). Este documento resume a entrega, registra como ela foi verificada e traz as propostas de novas funcionalidades, em ordem de valor para o jogador e para a operação.
 
 ## Entregue na 6.0
 
@@ -12,7 +14,7 @@ A lista completa de mudanças está no [CHANGELOG](../CHANGELOG.md). Este docume
 | Sons | Motor de áudio novo, sons contínuos, música ambiente opcional | `frontend/src/lib/sound.ts` |
 | Jackpot | Só o prêmio em jogo é público | `backend/src/modules/games/slots/jackpot.service.ts` |
 | Funcionalidades | Favoritas e recentes, busca rápida, ranking, resumo com gráfico, instalação como aplicativo | ver CHANGELOG |
-| Contas | Cadastro com e-mail confirmado, código por e-mail em cada saque, Minha conta, recuperação de senha e gestão de contas no painel | [contas-e-email.md](contas-e-email.md) |
+| Contas | Cadastro com e-mail confirmado, código por e-mail em cada saque, Minha conta, recuperação de senha e gestão de contas no painel | [contas-e-email.md](../contas-e-email.md) |
 
 ### Como as capas foram feitas
 
@@ -26,7 +28,7 @@ Os 16 mestres (1600×1200) estão em `design-system/xcyber-matrix-casino/tables/
 - Par de cores do gráfico (ganho `#19a78c`, perda `#e0504f`) aprovado no validador de separação para daltonismo.
 - Lobby em 1920, 1366 e 390 px sem rolagem horizontal.
 
-- Contas e e-mail: `scripts/accounts/e2e.mjs` (42 verificações) e `scripts/nano-cashier/e2e.mjs` (17 cenários, com o saque por código), além dos fluxos percorridos no navegador: cadastro, código, caixa fechado e aberto, saque, troca de senha e de e-mail, recuperação, bloqueio com a aba aberta e o painel de gestão, incluindo nomes e e-mails com HTML gravados direto no banco.
+- Contas e e-mail: `scripts/accounts/e2e.mjs` (42 verificações na época; 46 hoje) e `scripts/nano-cashier/e2e.mjs` (17 cenários, com o saque por código), além dos fluxos percorridos no navegador: cadastro, código, caixa fechado e aberto, saque, troca de senha e de e-mail, recuperação, bloqueio com a aba aberta e o painel de gestão, incluindo nomes e e-mails com HTML gravados direto no banco.
 
 Para o visual, as animações e os sons não há testes automatizados no repositório; os roteiros acima foram executados manualmente com Playwright. Ver proposta 31.
 

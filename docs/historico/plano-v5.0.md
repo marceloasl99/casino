@@ -2,7 +2,7 @@
 
 Este documento registra o que entrou na versão 5.0 e o que fica para as próximas. A ordem das pendências é a ordem de prioridade.
 
-> As pendências abaixo foram revistas na versão 6.0. A lista atual de propostas está em [plano-v6.0.md](plano-v6.0.md). O item 4 (estatísticas pessoais agregadas no banco) foi entregue na 6.0.
+> **Documento histórico.** Registra a entrega da 5.0 como foi escrita na época. As pendências abaixo foram revistas nas versões seguintes: a lista atual está no [roteiro](../roteiro.md). O item 4 (estatísticas pessoais agregadas no banco) foi entregue na 6.0; no item 3, o pote do jackpot real passou para o PostgreSQL na 7.0.
 
 ## Entregue na 5.0
 

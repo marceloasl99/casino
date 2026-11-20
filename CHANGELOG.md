@@ -1,6 +1,6 @@
 # Histórico de versões
 
-As versões seguem a numeração usada nas entregas do projeto. Cada versão publicada tem uma tag no git (`v3.0`, `v5.0`).
+As versões seguem a numeração usada nas entregas do projeto. Cada versão publicada tem uma tag no git (`v3.0`, `v5.0`, `v6.0`). O que ainda falta fazer está no [roteiro](docs/roteiro.md).
 
 ## 7.0 (em homologação)
 
@@ -22,6 +22,28 @@ As versões seguem a numeração usada nas entregas do projeto. Cada versão pub
 - Migration `20261120100000_house_bank`: tabelas `HouseBank` e `BankEntry` e coluna `GameSession.bankReserve`.
 - Rodadas interrompidas por reinício do backend (Plinko, roleta, caça-níqueis e blackjack) têm a aposta devolvida. Antes, a aposta ficava debitada sem resultado.
 - `scripts/bank/e2e.mjs`: 19 verificações com apostas em saldo real.
+
+### Documentação
+- Documentação reorganizada, com índice em [docs/README.md](docs/README.md), e conferida contra o código.
+- Documentos novos: [arquitetura](docs/arquitetura.md), [jogos](docs/jogos.md) (regras, pagamentos, retorno medido e verificação), [referência da API](docs/api.md), [painel de gestão](docs/painel-de-gestao.md), [configuração](docs/configuracao.md), [testes](docs/testes.md), [roteiro](docs/roteiro.md) e [registro de publicações](docs/historico/publicacoes.md).
+- README, manual de instalação, caixa Nano e operação do caixa reescritos para a 7.0. Os documentos `mobile-demo.md`, `caixa-cripto.md` e `parametros-dos-jogos.md` foram incorporados aos demais; os planos das versões 5.0 e 6.0 foram para `docs/historico/`.
+- `scripts/measure_returns.ts`: mede o retorno de cada jogo a partir dos motores. Os percentuais da documentação saem dele.
+- Erros da documentação anterior corrigidos:
+  - The Oracle e Cyber Fruits têm 20 linhas (constavam 25 e 15), e as rodadas grátis do Oracle não têm multiplicador.
+  - A verificação por sementes recalcula o resultado só em Mines e Crash. Nos outros jogos ela confere apenas o hash; a documentação dizia que toda rodada era auditável.
+  - `scripts/crypto-mode.sh` recusa qualquer cotação diferente da fixa: os exemplos com o argumento `100` falhavam.
+  - A variável `NANO_CENTS_PER_XNO`, que aparecia nos exemplos de configuração, não é lida pelo backend.
+  - O painel não tem tela para os parâmetros de pagamento nem para o fechamento mensal, que a documentação descrevia: só a API.
+  - Portas, contagens de testes e nomes de versão desatualizados.
+- Fatos que não estavam documentados:
+  - O saque sai do endereço Nano da própria conta, o que impede o saque de ganhos acima do depositado sem intervenção da casa. Ver [docs/nano-cashier.md](docs/nano-cashier.md#onde-ficam-os-xno).
+  - O Plinko devolve cerca de 99% (um comentário no código dizia 97%).
+  - O Docker Compose não repassa todas as variáveis ao backend e serve só para demonstração.
+  - Ativar o modo LIVE pelo painel libera o caixa em HTTP.
+  - O ajuste de saldo real pelo painel cria saldo sem depósito e não passa pela banca.
+
+### Correções
+- O cartão do Neon Vault no lobby dizia que o símbolo máximo paga 450×. Com a correção de retorno desta versão ele paga 413×; o texto deixou de citar o número.
 
 ### Mudanças que pedem atenção
 - Ao publicar, a banca abre com o resultado acumulado em saldo real. Se ele for pequeno, as mesas recusam apostas com saldo real até um aporte em prêmios.

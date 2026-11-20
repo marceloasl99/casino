@@ -1,236 +1,205 @@
-# Manual de Instalação, Hardening de Segurança e Operação em Produção (HTTPS 443)
-### xCyber MatriX Casino v2.5.0
+# Manual de instalação e segurança
 
-Este documento é o guia definitivo para provisionar, endurecer (hardening) e operar o **xCyber MatriX Casino** em um servidor Linux de produção (Ubuntu 22.04 / 24.04 LTS), expondo publicamente o serviço de forma segura através de **HTTPS (porta 443)** com terminação SSL/TLS no Nginx e caixa criptográfico Nano (XNO) em rede Mainnet (live).
+Como instalar o xCyber MatriX Casino (versão 7.0) em um servidor Linux, publicá-lo em HTTPS e deixá-lo pronto para operar. Vale para Ubuntu 22.04 ou 24.04, com instalação nativa: Nginx, PM2, PostgreSQL, Redis e, se houver caixa, um nó Nano em contêiner.
 
----
+Para subir só uma demonstração com Docker Compose, veja [configuracao.md](configuracao.md#docker-compose). Para entender as peças, [arquitetura.md](arquitetura.md).
 
-## 1. Arquitetura de Produção e Topologia de Rede
+| Seção | Assunto |
+| :--- | :--- |
+| 1 a 5 | Servidor, firewall e banco de dados |
+| 6 | Instalar e iniciar o cassino |
+| 7 | Nó Nano (só para operar com XNO) |
+| 8 | Nginx com HTTPS |
+| 9 | Depois de instalar: administradora, e-mail, caixa e banca |
+| 10 | Backup e manutenção |
+| 11 | Antes de abrir ao público |
+| 12 | Atualizar para uma versão nova |
+| 13 | Proteções do sistema |
+
+## 1. Topologia
 
 ```mermaid
 flowchart TD
-    subgraph Internet ["🌐 Internet Pública"]
-        Users["Usuários / Navegadores"]
-        NanoP2P["Rede Nano (P2P Gossip)"]
+    subgraph Internet
+        Users["Navegadores"]
+        NanoP2P["Rede Nano (P2P)"]
     end
 
-    subgraph Firewall ["🛡️ Firewall (UFW)"]
-        P443["Porta 443/TCP (HTTPS & WSS)"]
-        P80["Porta 80/TCP (Redireciona 301 para 443)"]
-        P22["Porta 22/TCP (SSH)"]
-        P7075["Porta 7075/TCP (Nano P2P)"]
+    subgraph Firewall["Firewall (UFW)"]
+        P443["443/tcp: HTTPS e WebSocket"]
+        P80["80/tcp: redireciona para 443"]
+        P22["22/tcp: SSH"]
+        P7075["7075/tcp: Nano P2P"]
     end
 
-    subgraph Host ["💻 Servidor de Produção (127.0.0.1 Loopback)"]
-        Nginx["Nginx Reverse Proxy & SSL"]
-        Frontend["Next.js Frontend (Porta 3000)"]
-        Backend["Express API Engine (Porta 3001)"]
-        Postgres[("PostgreSQL 16 (Porta 5432)")]
-        Redis[("Redis Cache & RateLimit (Porta 6379)")]
-        NanoNode["Nó Nano Mainnet (Docker RPC 7076)"]
+    subgraph Host["Servidor (só em 127.0.0.1)"]
+        Nginx["Nginx"]
+        Frontend["Frontend Next.js :3000"]
+        Backend["Backend :3001"]
+        Postgres[("PostgreSQL :5432")]
+        Redis[("Redis :6379")]
+        NanoNode["Nó Nano, RPC :7076"]
     end
 
-    Users -->|HTTPS / WSS| P443 --> Nginx
-    Users -->|HTTP| P80 --> Nginx
-    NanoP2P <-->|P2P 7075| P7075 <--> NanoNode
-
-    Nginx -->|Proxy HTTP| Frontend
-    Nginx -->|Proxy /api/ & /socket.io/| Backend
-    Backend -->|Prisma Pool| Postgres
-    Backend -->|PubSub / Limiter| Redis
-    Backend -->|RPC Loopback| NanoNode
+    Users --> P443 --> Nginx
+    Users --> P80 --> Nginx
+    NanoP2P <--> P7075 <--> NanoNode
+    Nginx --> Frontend
+    Nginx -->|/api e /socket.io| Backend
+    Backend --> Postgres
+    Backend --> Redis
+    Backend --> NanoNode
 ```
 
-### Regra de Ouro de Exposição:
-* **Expostos publicamente:** Apenas as portas `80/tcp` (redirecionamento HTTP), `443/tcp` (HTTPS / WebSocket seguro), `22/tcp` (SSH) e opcionalmente `7075/tcp` (P2P Nano).
-* **Restritos estritamente ao Loopback (`127.0.0.1`):** Portas `3000` (Frontend), `3001` (Backend), `5432` (PostgreSQL), `6379` (Redis) e `7076` (RPC do Nó Nano). **Nenhuma dessas portas deve responder para a internet externa.**
+**Regra de exposição.** Para a internet: só 80, 443, 22 e, com nó Nano, 7075. As portas 3000, 3001, 5432, 6379 e 7076 respondem só em `127.0.0.1`. O RPC do nó Nano (7076) não tem autenticação: quem o alcança movimenta os fundos.
 
----
+## 2. Requisitos
 
-## 2. Requisitos de Infraestrutura
+| Parte | Mínimo |
+| :--- | :--- |
+| Cassino (site, API, PostgreSQL, Redis) | 2 vCPUs, 4 GB de RAM, 40 GB de SSD |
+| Nó Nano da rede principal | Mais 2 a 4 vCPUs, 8 GB de RAM e 120 GB de NVMe **dedicados** à base do nó |
 
-* **Sistema Operacional:** Ubuntu 22.04 LTS ou Ubuntu 24.04 LTS (x86_64).
-* **Recursos para o Cassino (Web + API + Postgres + Redis):**
-  * Mínimo: 2 vCPUs, 4 GB de RAM, 40 GB SSD.
-* **Recursos Adicionais para o Nó Nano (Mainnet):**
-  * +2 a 4 vCPUs, +8 GB de RAM, +120 GB NVMe dedicados ao ledger LMDB.
-  * *Recomendação:* em ambientes de alta carga, o nó Nano pode residir em container isolado na mesma VPC ou servidor dedicado via rede privada.
+O nó pode ficar em outro servidor, em rede privada. A base da rede principal cresce durante a sincronização e já encheu o disco de um servidor de homologação: não a coloque no mesmo volume do banco.
 
----
-
-## 3. Preparação do Servidor e Dependências
-
-Execute os comandos abaixo como `root` ou usuário com privilégios `sudo`:
+## 3. Preparar o servidor
 
 ```bash
-# 1. Atualizar repositórios e pacotes do sistema
 sudo apt update && sudo apt upgrade -y
-
-# 2. Instalar ferramentas essenciais, Nginx, PostgreSQL, Redis e Certbot
 sudo apt install -y curl git build-essential nginx postgresql postgresql-contrib redis-server certbot python3-certbot-nginx docker.io ufw
 
-# 3. Instalar Node.js 22 LTS e PM2 globalmente
 curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
 sudo apt install -y nodejs
 sudo npm install -g pm2
 
-# 4. Habilitar serviços essenciais no boot
 sudo systemctl enable --now postgresql redis-server nginx docker
 ```
 
----
-
-## 4. Hardening do Firewall (UFW) e Serviços Internos
-
-### 4.1 Configuração Estrita do Firewall UFW
+## 4. Firewall e serviços internos
 
 ```bash
-# Definir políticas padrão: negar entrada, permitir saída
 sudo ufw default deny incoming
 sudo ufw default allow outgoing
-
-# Liberar portas necessárias
 sudo ufw allow 22/tcp comment 'SSH'
-sudo ufw allow 80/tcp comment 'HTTP (Redirecionamento / Certbot)'
-sudo ufw allow 443/tcp comment 'HTTPS Seguro'
-sudo ufw allow 7075/tcp comment 'Nano Mainnet P2P'
-
-# Ativar firewall
+sudo ufw allow 80/tcp comment 'HTTP (redirecionamento e Certbot)'
+sudo ufw allow 443/tcp comment 'HTTPS'
+sudo ufw allow 7075/tcp comment 'Nano P2P'   # só com nó Nano
 sudo ufw enable
 sudo ufw status verbose
 ```
 
-### 4.2 Isolar PostgreSQL e Redis no Loopback
+Mantenha PostgreSQL e Redis só no loopback:
 
-* **PostgreSQL:** No arquivo `/etc/postgresql/*/main/postgresql.conf`, verifique:
-  ```ini
-  listen_addresses = '127.0.0.1'
-  ```
-* **Redis:** No arquivo `/etc/redis/redis.conf`, certifique-se de:
-  ```ini
-  bind 127.0.0.1 ::1
-  protected-mode yes
-  ```
-* Reiniciar os serviços e conferir com `ss -tlnp` que nenhuma dessas portas escuta em `0.0.0.0`.
+- `/etc/postgresql/*/main/postgresql.conf`: `listen_addresses = '127.0.0.1'`
+- `/etc/redis/redis.conf`: `bind 127.0.0.1 ::1` e `protected-mode yes`
 
----
+Reinicie os dois e confira com `ss -tlnp` que nenhuma dessas portas escuta em `0.0.0.0`.
 
-## 5. Provisionamento do Banco de Dados
+## 5. Banco de dados
 
 ```bash
-# Criar usuário e base de dados para o cassino
-sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'DEFINA_UMA_SENHA_MUITO_FORTE_AQUI';"
+sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'UMA_SENHA_FORTE';"
 sudo -u postgres psql -c "CREATE DATABASE matrix_casino OWNER postgres;"
 ```
 
----
+## 6. Instalar o cassino
 
-## 6. Instalação e Configuração do Cassino
-
-### 6.1 Clonar o Repositório
+### 6.1 Código
 
 ```bash
 sudo mkdir -p /opt/xcyber-matrix-casino
 sudo chown -R $USER:$USER /opt/xcyber-matrix-casino
-git clone https://github.com/marceloasl99/casino.git /opt/xcyber-matrix-casino
+git clone <URL_DO_REPOSITORIO> /opt/xcyber-matrix-casino
 cd /opt/xcyber-matrix-casino
 ```
 
-### 6.2 Configurar o Arquivo de Variáveis (`backend/.env`)
+### 6.2 Variáveis (`backend/.env`)
 
-Crie o arquivo `/opt/xcyber-matrix-casino/backend/.env` com as configurações estritas de produção:
+Comece sem caixa e sem e-mail; eles entram na seção 9. O significado de cada variável está em [configuracao.md](configuracao.md).
 
-```ini
-# ==========================================
-# xCyber MatriX Casino - Produção (HTTPS)
-# ==========================================
-
+```dotenv
 NODE_ENV=production
 PORT=3001
 BIND_HOST=127.0.0.1
 TRUST_LOOPBACK_PROXY=true
 FRONTEND_URL=https://seucassino.com
-WEB3_ORIGIN=https://seucassino.com
+APP_REVISION=v7.0
 
-# Banco de Dados & Cache
-DATABASE_URL="postgresql://postgres:DEFINA_UMA_SENHA_MUITO_FORTE_AQUI@127.0.0.1:5432/matrix_casino?schema=public"
+DATABASE_URL="postgresql://postgres:UMA_SENHA_FORTE@127.0.0.1:5432/matrix_casino?schema=public"
 REDIS_URL="redis://127.0.0.1:6379"
 
-# Segredo JWT (gere um novo com: openssl rand -hex 32)
-JWT_SECRET="GERAR_STRING_HEX_DE_64_CARACTERES"
+# Gere com: openssl rand -hex 32
+JWT_SECRET="<64 caracteres hexadecimais>"
 
-# Painel de gestão (/admin.html e /api/crypto-admin): caixa, contas de usuário, e-mails e registro de ações.
-# Exige sessão ADMIN. DISABLE_TEMP_ADMIN=true desliga o painel inteiro, inclusive a gestão de contas.
-# Para usar a gestão de contas em produção, deixe false e restrinja o acesso por IP no proxy (seção 7).
-DISABLE_TEMP_ADMIN=true
-# Nunca defina TEMP_ADMIN_NO_AUTH=true em produção: remove o login do painel.
+# Painel de gestão: exige conta administradora.
+DISABLE_TEMP_ADMIN=false
+TEMP_ADMIN_NO_AUTH=false
 
-# E-mails: confirmação de cadastro, código de saque e recuperação de senha (docs/contas-e-email.md).
-# Sem SMTP_HOST nenhum e-mail sai do servidor e ninguém consegue confirmar a conta nem sacar.
-SMTP_HOST=smtp.seuprovedor.com
-SMTP_PORT=587
-SMTP_USER=USUARIO_DO_SMTP
-SMTP_PASS=SENHA_DO_SMTP
-EMAIL_FROM="xCyber MatriX Casino <no-reply@seucassino.com>"
-EMAIL_KEEP_BODY=false   # true guarda o texto dos e-mails, com os códigos: só em teste
-SITE_URL=https://seucassino.com
-
-# Caixa Cripto Nano (XNO) - Modo Real (LIVE)
-NANO_NETWORK=live
-NANO_RPC_URL=http://127.0.0.1:7076
-NANO_WALLET_ID=SUA_CARTEIRA_NANO_WALLET_ID_64_HEX
-NANO_CENTS_PER_XNO=1000
-ALLOW_REAL_BETTING=true
-NANO_SIMULATOR=false
-NANO_ALLOW_HTTP_LIVE=false   # OBRIGA REQUISIÇÕES VIA HTTPS!
+# Caixa desligado por enquanto
+NANO_NETWORK=
+NANO_RPC_URL=
+NANO_WALLET_ID=
+ALLOW_REAL_BETTING=false
 ```
 
-> [!CAUTION]
-> **Atenção:** Mantenha `NANO_ALLOW_HTTP_LIVE=false` em produção e não defina `TEMP_ADMIN_NO_AUTH`. Com `DISABLE_TEMP_ADMIN=true` as rotas do painel de gestão respondem 404, e a gestão de contas (bloqueio, e-mail, sessões) fica indisponível. Para usá-la, defina `DISABLE_TEMP_ADMIN=false`, mantenha uma conta ADMIN e libere o painel só para os IPs da operação.
->
-> O remetente (`EMAIL_FROM`) precisa ser de um domínio seu com SPF e DKIM configurados no provedor de envio. Depois de subir, use **Enviar e-mail de teste** no painel.
->
-> No build do frontend, defina `SITE_URL=https://seucassino.com` para que os links de compartilhamento usem o domínio público.
+Proteja o arquivo: `chmod 600 backend/.env`.
 
-### 6.3 Instalar Dependências e Compilar
+> O repositório traz um `backend/.env` de exemplo versionado. Substitua todo o conteúdo e não faça commit desse arquivo com os valores do servidor.
+
+`TRUST_LOOPBACK_PROXY=true` é necessário com o Nginx na mesma máquina: sem ele, todos os visitantes dividem o mesmo limite de requisições e o caixa em rede `live` não abre.
+
+### 6.3 Compilar e migrar
 
 ```bash
-# 1. Backend
-cd /opt/xcyber-matrix-casino/backend
-npm ci
-npx prisma migrate deploy
-npm run build
-
-# 2. Frontend
-cd /opt/xcyber-matrix-casino/frontend
-npm ci
-npm run build
+cd /opt/xcyber-matrix-casino
+SITE_URL=https://seucassino.com bash scripts/deploy.sh
 ```
 
-### 6.4 Configurar Inicialização no PM2
+O script instala as dependências, compila o frontend e o backend e aplica as migrations. `SITE_URL` é lida no build do frontend e define os links de compartilhamento.
+
+### 6.4 Iniciar com PM2
 
 ```bash
-# Iniciar Backend
 cd /opt/xcyber-matrix-casino/backend
 pm2 start dist/main.js --name matrix-backend --time
 
-# Iniciar Frontend na porta 3000
 cd /opt/xcyber-matrix-casino/frontend
-PORT=3000 pm2 start npm --name matrix-frontend --time -- start
+pm2 start npm --name matrix-frontend --time -- start
 
-# Salvar e habilitar inicialização com o sistema operacional
 pm2 save
 pm2 startup
 ```
 
----
-
-## 7. Configuração do Nó Nano (XNO) Mainnet
-
-Suba o container oficial do Nó Nano com a porta RPC restrita a `127.0.0.1`:
+Confira:
 
 ```bash
-mkdir -p /var/lib/nano-live
+curl -s http://127.0.0.1:3001/api/health    # "status":"ONLINE","version":"7.0.0"
+curl -s http://127.0.0.1:3001/api/ready     # "status":"READY"
+curl -sI http://127.0.0.1:3000/lobby        # HTTP 200
+```
+
+O backend escreve no log, ao iniciar, a situação do envio de e-mails e o saldo da banca.
+
+## 7. Nó Nano (rede principal)
+
+Só é necessário para operar com XNO. A configuração abaixo é a que roda no servidor de homologação.
+
+```bash
+sudo mkdir -p /var/lib/nano-live/Nano
+
+sudo tee /var/lib/nano-live/Nano/config-node.toml >/dev/null <<'EOF'
+[rpc]
+enable = true
+
+[node]
+enable_voting = false
+EOF
+
+sudo tee /var/lib/nano-live/Nano/config-rpc.toml >/dev/null <<'EOF'
+address = "::ffff:0.0.0.0"
+enable_control = true
+port = 7076
+EOF
 
 docker run -d \
   --name matrix-nano-live \
@@ -239,119 +208,85 @@ docker run -d \
   -p 127.0.0.1:7076:7076 \
   -v /var/lib/nano-live:/root \
   nanocurrency/nano:V28.2 \
-  nano_node --daemon --network=live \
-  --config node.rpc_enable=true \
-  --config rpc.enable_sign_hash=true \
-  --config node.enable_voting=false
+  nano_node daemon --network=live --data_path=/root/Nano
 ```
 
-### Criar Carteira e Fazer Backup da Seed:
+`enable_control = true` libera as chamadas que movimentam fundos (criar carteira, enviar, receber). Por isso a porta 7076 é publicada **só em `127.0.0.1`**: nunca troque por `-p 7076:7076`.
+
+Criar a carteira e guardar a seed:
+
 ```bash
-# 1. Testar RPC do nó
 curl -s -d '{"action":"version"}' http://127.0.0.1:7076
-
-# 2. Criar carteira interna no nó (retorna o WALLET_ID de 64 caracteres)
 curl -s -d '{"action":"wallet_create"}' http://127.0.0.1:7076
+# Guarde o valor de "wallet": é o NANO_WALLET_ID (64 caracteres hexadecimais)
 
-# 3. Exportar SEED de backup (CRÍTICO: anote em cofre offline seguro!)
-curl -s -d '{"action":"wallet_export","wallet":"<WALLET_ID>"}' http://127.0.0.1:7076
+curl -s -d '{"action":"wallet_export","wallet":"<NANO_WALLET_ID>"}' http://127.0.0.1:7076
+# A seed dá controle total sobre os fundos. Guarde uma cópia fora do servidor.
 ```
 
----
+O painel de gestão também cria a carteira e guarda o identificador e a seed em `/var/lib/nano-live/` (arquivos `wallet-id.txt` e `wallet-seed.txt`, legíveis só pelo dono).
 
-## 8. Configuração do Nginx com SSL/TLS (Porta 443)
+Acompanhe a sincronização com `curl -s -d '{"action":"block_count"}' http://127.0.0.1:7076`. Depósitos e saques dependem de o nó ter conferido e confirmado os blocos envolvidos.
 
-Crie o arquivo `/etc/nginx/sites-available/matrix-casino.conf`:
+## 8. Nginx com HTTPS
+
+Crie `/etc/nginx/sites-available/matrix-casino.conf`:
 
 ```nginx
-# =========================================================
-# xCyber MatriX Casino - Nginx Reverse Proxy (HTTPS 443)
-# =========================================================
-
-# Zonas de Rate Limiting para defesa de força bruta e DDoS
 limit_req_zone $binary_remote_addr zone=auth_limit:10m rate=5r/s;
 limit_req_zone $binary_remote_addr zone=api_limit:10m rate=30r/s;
 
-upstream frontend_upstream {
-    server 127.0.0.1:3000;
-    keepalive 32;
-}
+upstream frontend_upstream { server 127.0.0.1:3000; keepalive 32; }
+upstream backend_upstream  { server 127.0.0.1:3001; keepalive 32; }
 
-upstream backend_upstream {
-    server 127.0.0.1:3001;
-    keepalive 32;
-}
-
-# Redirecionamento forçado de HTTP (80) para HTTPS (443)
 server {
     listen 80;
     listen [::]:80;
     server_name seucassino.com www.seucassino.com;
 
-    location /.well-known/acme-challenge/ {
-        root /var/www/certbot;
-    }
-
-    location / {
-        return 301 https://$host$request_uri;
-    }
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location / { return 301 https://$host$request_uri; }
 }
 
-# Servidor Principal HTTPS (443)
 server {
     listen 443 ssl http2;
     listen [::]:443 ssl http2;
     server_name seucassino.com www.seucassino.com;
 
-    # Certificados SSL gerenciados pelo Certbot
-    ssl_certificate /etc/letsencrypt/live/seucassino.com/fullchain.pem;
+    ssl_certificate     /etc/letsencrypt/live/seucassino.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/seucassino.com/privkey.pem;
-
-    # Parâmetros TLS Modernos (A+ SSL Labs)
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_prefer_server_ciphers off;
-    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384;
     ssl_session_timeout 1d;
     ssl_session_cache shared:SSL:10m;
     ssl_session_tickets off;
 
-    # Headers de Segurança
     add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header X-Content-Type-Options "nosniff" always;
-    add_header X-XSS-Protection "1; mode=block" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 
-    # Bloqueio estrito a arquivos e diretórios ocultos (.git, .env)
-    location ~ /\. {
-        deny all;
-        access_log off;
-        log_not_found off;
-    }
+    # Arquivos e pastas ocultos (.git, .env)
+    location ~ /\. { deny all; access_log off; log_not_found off; }
 
-    # Painel de gestão: bloqueado por padrão.
+    # Painel de gestão e administração: só os IPs da operação.
     location = /admin.html {
-        return 404;
+        allow 203.0.113.10;   # IP da operação
+        deny all;
+        proxy_pass http://frontend_upstream;
+        proxy_set_header Host $host;
     }
-    # Para usar o painel (gestão de contas, e-mails e caixa), troque o bloco acima por estes dois,
-    # com os IPs da operação, e defina DISABLE_TEMP_ADMIN=false no backend:
-    #
-    # location = /admin.html {
-    #     allow 203.0.113.10;   # IP da operação
-    #     deny all;
-    #     proxy_pass http://frontend_upstream;
-    # }
-    # location /api/crypto-admin/ {
-    #     allow 203.0.113.10;
-    #     deny all;
-    #     proxy_pass http://backend_upstream;
-    #     proxy_set_header Host $host;
-    #     proxy_set_header X-Real-IP $remote_addr;
-    #     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    #     proxy_set_header X-Forwarded-Proto https;
-    # }
+    location ~ ^/api/(crypto-admin|admin)/ {
+        allow 203.0.113.10;   # IP da operação
+        deny all;
+        proxy_pass http://backend_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
 
-    # Rotas de Autenticação com proteção contra força bruta
     location /api/auth/ {
         limit_req zone=auth_limit burst=10 nodelay;
         proxy_pass http://backend_upstream;
@@ -362,7 +297,6 @@ server {
         proxy_set_header X-Forwarded-Proto https;
     }
 
-    # Endpoints da API REST
     location /api/ {
         limit_req zone=api_limit burst=50 nodelay;
         proxy_pass http://backend_upstream;
@@ -374,7 +308,6 @@ server {
         proxy_read_timeout 60s;
     }
 
-    # WebSocket Seguro (WSS - Socket.IO)
     location /socket.io/ {
         proxy_pass http://backend_upstream;
         proxy_http_version 1.1;
@@ -387,7 +320,6 @@ server {
         proxy_read_timeout 86400s;
     }
 
-    # Frontend Next.js
     location / {
         proxy_pass http://frontend_upstream;
         proxy_http_version 1.1;
@@ -399,58 +331,135 @@ server {
 }
 ```
 
-### Ativação do Site e Emissão do Certificado Let's Encrypt:
+O bloco do painel é a segunda barreira: a primeira é a exigência de conta administradora no backend. A banca, a gestão de contas e a configuração de e-mail dependem do painel, então ele precisa ficar acessível para a operação. Sem IP fixo, use uma VPN e libere a faixa dela. Para não ter painel nenhum, troque os dois blocos por `return 404;` e defina `DISABLE_TEMP_ADMIN=true`; nesse caso a banca só é alcançada pela API.
+
+Ativar e emitir o certificado:
+
 ```bash
-sudo ln -s /etc/nginx/sites-available/matrix-casino.conf /etc/nginx/sites-enabled/matrix-casino.conf
+sudo ln -s /etc/nginx/sites-available/matrix-casino.conf /etc/nginx/sites-enabled/
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl reload nginx
 
-# Emitir certificado SSL gratuito
 sudo certbot --nginx -d seucassino.com -d www.seucassino.com
-
-# Testar renovação automática
 sudo certbot renew --dry-run
 ```
 
----
+O arquivo `nginx/matrix.conf` do repositório é o do Docker Compose, em HTTP. Não o use em produção.
 
-## 9. Auditoria de Segurança do Código e Boas Práticas
+## 9. Depois de instalar
 
-| Camada | Proteção Implementada | Requisito de Produção |
-| :--- | :--- | :--- |
-| **Carteira / Saldo** | `SELECT ... FOR UPDATE` com locking de linha atômico em transações Prisma. | Impede race condition e gasto duplo simultâneo de saldo real. |
-| **Caixa Cripto** | Chave única `userId_network_requestId` em saques; verificação de bloco confirmado em depósitos. | Impede saques repetidos por clique duplo ou instabilidade de rede. |
-| **Motor de Jogos** | `node:crypto` para RNG; HMAC-SHA-256 para Provably Fair. Semente oculta até o fim da rodada. | Impede predição matemática de cartas, minas ou multiplicador de crash. |
-| **Jackpot Progressivo** | Contribuição e pagamento atômicos no Redis (scripts Lua), sorteio com `node:crypto` (1 em 10.000) e reinício do pote na semente. A API pública e o WebSocket expõem só o prêmio em jogo. | Os percentuais de contribuição e de divisão são internos (`jackpot.service.ts`) e não aparecem para o jogador. |
-| **Autenticação** | Senhas hasheadas com `bcryptjs` (custo 10); JWT com tempo de expiração e segredo forte. | `JWT_SECRET` deve possuir alta entropia (mínimo 32 caracteres). |
-| **Painel de Gestão** | Sessão ADMIN obrigatória em `/api/crypto-admin/*` (v5.0); registro de quem fez cada ação (v6.0); `DISABLE_TEMP_ADMIN=true` desliga o painel. | **Obrigatório:** nunca use `TEMP_ADMIN_NO_AUTH=true`. Mantenha o painel desligado ou liberado só para os IPs da operação. |
-| **Contas e e-mail** | E-mail confirmado para usar o caixa; código por e-mail em cada saque, preso ao pedido; códigos guardados só como HMAC, com cinco tentativas e limite de envios; sessões revogáveis; bloqueio de conta imediato (v6.0). | `SMTP_HOST` com domínio próprio (SPF e DKIM) e `EMAIL_KEEP_BODY=false`. |
+Nesta ordem.
 
----
+**1. Primeira conta administradora.** Crie a conta e promova-a no banco: [painel-de-gestao.md](painel-de-gestao.md#a-primeira-conta-administradora). Entre no site com ela e abra `/admin.html`.
 
-## 10. Rotinas de Backup e Manutenção Contínua
+**2. E-mail.** No painel, **E-mails enviados → Configurar o envio de e-mails**. Use um remetente de um domínio seu, com SPF e DKIM. Envie um e-mail de teste e confira que chegou. Sem isso ninguém confirma o cadastro nem saca. Detalhes em [contas-e-email.md](contas-e-email.md#envio-dos-e-mails).
 
-### Backup Automatizado do Banco de Dados via Cron:
-Adicione ao crontab do root (`sudo crontab -e`):
+**3. Caixa.** Com o nó sincronizado e a carteira criada:
+
+```bash
+cd /opt/xcyber-matrix-casino
+CRYPTO_RESTART_PM2=matrix-backend ./scripts/crypto-mode.sh live http://127.0.0.1:7076 <NANO_WALLET_ID>
+```
+
+Confirme que `NANO_ALLOW_HTTP_LIVE` não está `true` no `.env`. O painel liga essa variável quando o modo LIVE é ativado por ele; se usar o painel, volte-a para `false` e reinicie o backend. Operação do caixa: [implantacao-e-operacao-crypto.md](implantacao-e-operacao-crypto.md).
+
+**4. Banca.** O modo `live` libera as apostas com saldo real, mas as mesas só aceitam apostas que a banca cobre. No cartão **Banca do cassino**, faça o aporte inicial em prêmios e ajuste as regras: [banca.md](banca.md#primeiros-passos).
+
+**5. Conferência.** `/api/health` deve mostrar `realBetting: true` e `cryptoNetwork: "live"` quando consultado por HTTPS. Faça um cadastro de teste, confirme o e-mail e abra a Carteira.
+
+## 10. Backup e manutenção
+
+Backup diário do banco, no crontab do root (`sudo crontab -e`):
 
 ```cron
-# Backup diário do banco de dados às 03:00 da manhã
 0 3 * * * MATRIX_BACKUP_DIR=/var/backups/matrix PGDATABASE=matrix_casino bash /opt/xcyber-matrix-casino/scripts/backup_db.sh >> /var/log/matrix-backup.log 2>&1
 ```
 
-### Comandos de Diagnóstico e Saúde Rápida:
+Guarde cópias fora do servidor e ensaie a restauração em um banco separado. O backup do banco não inclui a carteira do nó Nano: guarde a seed à parte.
+
+Diagnóstico rápido:
+
 ```bash
-# Status dos processos da aplicação
 pm2 status
-
-# Verificar logs em tempo real
-pm2 logs matrix-backend
-pm2 logs matrix-frontend
-
-# Verificar saúde da API localmente
-curl -s http://127.0.0.1:3001/api/health | jq .
-curl -s http://127.0.0.1:3001/api/ready | jq .
-
-# Verificar saúde do Nó Nano
-curl -s -d '{"action":"block_count"}' http://127.0.0.1:7076 | jq .
+pm2 logs matrix-backend --lines 100
+curl -s http://127.0.0.1:3001/api/health
+curl -s http://127.0.0.1:3001/api/ready
+curl -s -d '{"action":"block_count"}' http://127.0.0.1:7076
+df -h /            # e o volume do nó Nano
 ```
+
+Rotina sugerida: saques pendentes, saldo livre da banca, situação do nó e espaço em disco, todos os dias. As tarefas do painel estão em [painel-de-gestao.md](painel-de-gestao.md#rotinas).
+
+## 11. Antes de abrir ao público
+
+**Servidor**
+
+- [ ] HTTPS ativo, com renovação automática testada.
+- [ ] Portas 3000, 3001, 5432, 6379 e 7076 fechadas para fora (`ss -tlnp` e um teste de outra máquina).
+- [ ] `JWT_SECRET` gerado para este servidor, com 32 caracteres ou mais, fora do repositório.
+- [ ] `TRUST_LOOPBACK_PROXY=true` e `NODE_ENV=production`.
+- [ ] Backup diário rodando e restauração ensaiada.
+
+**Painel e contas**
+
+- [ ] `TEMP_ADMIN_NO_AUTH=false`. Com `true`, qualquer visitante lê códigos de e-mail, ajusta saldo real e revela a seed.
+- [ ] `/admin.html`, `/api/crypto-admin/` e `/api/admin/` liberados só para a operação.
+- [ ] Contas administradoras revisadas: só as necessárias, com senha forte.
+- [ ] Contas de teste antigas bloqueadas ou com senha trocada.
+
+**E-mail**
+
+- [ ] SMTP configurado com domínio próprio (SPF e DKIM) e e-mail de teste recebido.
+- [ ] `EMAIL_KEEP_BODY=false`.
+
+**Caixa**
+
+- [ ] `NANO_ALLOW_HTTP_LIVE=false`.
+- [ ] Nó sincronizado, RPC só em rede interna, seed guardada fora do servidor.
+- [ ] Disco dedicado para a base do nó.
+- [ ] Decisão tomada sobre como os ganhos serão pagos em XNO: [nano-cashier.md](nano-cashier.md#onde-ficam-os-xno).
+- [ ] Itens de autorização, demanda e controles de [nano-cashier.md](nano-cashier.md#antes-de-operar-com-valores-reais).
+
+**Banca e jogos**
+
+- [ ] Saldo de prêmios aportado e regras definidas.
+- [ ] Retorno dos jogos conferido com `scripts/measure_returns.ts`. Decisão tomada sobre Red Pill e Matrix Code, que devolvem perto de 50%: [jogos.md](jogos.md).
+- [ ] Texto do site revisado: só Mines e Crash têm resultado recalculável pelas sementes ([jogos.md](jogos.md#verificação-das-rodadas)).
+- [ ] Site testado em aparelhos Android e iPhone de verdade, com leitor de tela, navegação por teclado, zoom e conexão instável.
+
+**Jogo responsável**
+
+- [ ] Limites de depósito e de perda, pausa, autoexclusão, verificação de idade e aceite de termos **não existem no sistema**. Estão no [roteiro](roteiro.md) e costumam ser exigência legal para operar com dinheiro real.
+
+## 12. Atualizar para uma versão nova
+
+1. Leia a seção da versão no [CHANGELOG](../CHANGELOG.md), em especial "Mudanças que pedem atenção".
+2. Faça backup do banco: `bash scripts/backup_db.sh`.
+3. Atualize o código (`git fetch` e `git checkout` da tag) e rode `bash scripts/deploy.sh`. As migrations só acrescentam tabelas e colunas, então a versão anterior do backend continua funcionando sobre o banco migrado.
+4. Reinicie os dois processos juntos: `pm2 restart matrix-backend matrix-frontend`.
+5. Confira `/api/health` (versão) e as páginas.
+
+Para trocar de versão sem interromper o que está no ar, monte a versão nova em outra pasta, compile lá, pare os processos antigos e inicie os novos nas mesmas portas. Os antigos ficam parados, prontos para voltar.
+
+**Banco criado antes das migrations.** Um banco antigo, criado com `prisma db push`, não tem o histórico de migrations. Compare o esquema com a migration inicial e, se forem equivalentes, registre-a como aplicada antes de aplicar as demais:
+
+```bash
+cd backend
+./node_modules/.bin/prisma migrate resolve --applied 20261118000000_baseline
+./node_modules/.bin/prisma migrate deploy
+```
+
+**Ao subir para a 7.0.** A banca abre sozinha com o resultado acumulado dos jogos em saldo real. Se ele for pequeno, as mesas recusam apostas com saldo real até um aporte: [banca.md](banca.md#abertura-da-banca).
+
+## 13. Proteções do sistema
+
+| Camada | Proteção |
+| :--- | :--- |
+| Saldo | Carteira travada (`SELECT ... FOR UPDATE`) em toda transação; cada movimento gera uma linha no livro-razão. Impede gasto em dobro em pedidos simultâneos. |
+| Banca | Maior prêmio de cada aposta com saldo real reservado antes de aceitá-la; banca travada na mesma transação da carteira. |
+| Sorteios | `node:crypto` em todos os jogos. Em Mines e Crash, resultado derivado por HMAC-SHA-256 de sementes, com o hash publicado antes e a semente revelada depois. |
+| Jackpot | Sorteio com `node:crypto`. Pote real guardado no PostgreSQL, dentro da banca; pote de demonstração atualizado em operações únicas no Redis. API pública e WebSocket expõem só o prêmio em jogo. |
+| Caixa | Um crédito por bloco (chave única); saque gravado antes do envio, com chave única por conta, rede e identificador; rede conferida pelo bloco gênesis; `live` só em HTTPS. |
+| Contas | Senhas com bcrypt; sessões de 7 dias, revogáveis; e-mail confirmado para usar o caixa; código por e-mail em cada saque, preso ao pedido; códigos guardados só como HMAC, com cinco tentativas e limite de envios; bloqueio de conta imediato. |
+| Painel | Sessão de administrador; registro de quem fez cada ação; banca só para administrador em qualquer configuração. |
+| Entrada | Limite de requisições por IP no backend e no Nginx; Helmet; CORS restrito ao domínio; corpo de até 32 kB. |

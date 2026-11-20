@@ -1,0 +1,125 @@
+# Registro de publicações no servidor de homologação
+
+Diário do que foi publicado no servidor de testes, com os caminhos, os backups e como voltar atrás. É um registro datado: descreve aquele servidor naquele dia, não como o sistema funciona. Para a referência atual, comece pelo [índice da documentação](../README.md).
+
+## Estado em 20/11/2026
+
+| Item | Situação |
+| :--- | :--- |
+| Versão no ar | 7.0 (`/api/health` responde `version: "7.0.0"`, `revision: "v7.0"`) |
+| Publicação | `/opt/xcyber-matrix-casino-releases/v7.0.20261120T065109Z`, processos PM2 `matrix-backend-v7.0` (porta 13001) e `matrix-frontend-v7.0` (porta 13008) |
+| Proxy | Nginx na porta 80, em HTTP, sem domínio: `/api` e `/socket.io` para `127.0.0.1:13001`, o resto para `127.0.0.1:13008` |
+| Caixa | Modo `live`, com `NANO_ALLOW_HTTP_LIVE=true` e `ALLOW_REAL_BETTING=true` |
+| Nó Nano | Contêiner `matrix-nano-live` (`nanocurrency/nano:V28.2`), P2P na 7075, RPC em `127.0.0.1:7076`, dados em `/var/lib/nano-live/Nano`, ainda sincronizando a rede principal |
+| Painel | `/admin.html` aberto sem login (`TEMP_ADMIN_NO_AUTH=true`), a pedido, enquanto o ambiente é de teste |
+| E-mail | Nenhum e-mail sai do servidor: não há SMTP nem domínio. Os códigos aparecem na caixa de saída do painel |
+| Banca | Abriu com 9,51 MXC de saldo de prêmios, 6,34 MXC retidos e 3.266,30 MXC no pote do jackpot. Até um aporte, as mesas recusam quase toda aposta com saldo real |
+| Git | 6.0 em `main`, com a tag `v6.0`. 7.0 na branch `release/v7.0` |
+| Disco | 40 GB, 82% ocupados. A base do nó Nano tinha 6,8 GB e crescia cerca de 540 MB por hora |
+
+Voltar para a 6.0 (as migrations só acrescentam; a 6.0 roda sobre o banco migrado, sem a banca):
+
+```bash
+pm2 stop matrix-backend-v7.0 matrix-frontend-v7.0
+pm2 start matrix-backend-v6.0 matrix-frontend-v6.0
+```
+
+Processos de versões anteriores ficaram parados no PM2 para permitir a volta: `matrix-backend-v6.0` e `matrix-frontend-v6.0` (iguais à tag `v6.0`), `-v6-contas`, `-v6`, `-v5` e `matrix-backend-mobile`. Três frontends antigos continuam em execução sem receber tráfego (`matrix-frontend-art`, `-odds` e `-studio`, portas 13005 a 13007) e podem ser parados.
+
+### Como uma versão é publicada neste servidor
+
+Não há script: `scripts/deploy.sh` só compila.
+
+1. A versão é montada em `/opt/xcyber-matrix-casino-releases/<nome>/` com `git archive HEAD`, em pastas `backend` e `frontend`.
+2. O backend é compilado lá, com uma cópia própria das dependências e o `.env` copiado da publicação anterior (`chmod 600`). O frontend é compilado lá com `MATRIX_API_ORIGIN=http://127.0.0.1:13001`.
+3. Antes de aplicar migrations: `pg_dump -Fc` em `/var/backups/xcyber-matrix-casino/`. Depois, `prisma migrate deploy` a partir da pasta nova.
+4. `pm2 stop` dos processos antigos, `pm2 start` dos novos nas mesmas portas, conferência de `/api/health` e `pm2 save`.
+
+### Backups guardados
+
+Em `/var/backups/xcyber-matrix-casino/`:
+
+| Arquivo | Momento |
+| :--- | :--- |
+| `pre-mobile-demo-20261119T155155Z.dump`, `cutover-20261119T155436Z.dump` | Antes da troca para a jornada móvel |
+| `pre-nano-cashier-20261119T181317Z.dump` | Antes das migrations do caixa Nano |
+| `pre-contas-20261120T033306Z.dump` | Antes da migration de contas e e-mail (6.0) |
+| `pre-banca-20261120T065109Z.dump` | Antes da migration da banca (7.0) |
+| `nginx.pre-*.conf`, `pm2.pre-*.dump` | Configurações anteriores do Nginx e do PM2 |
+
+## Linha do tempo
+
+### 20/11/2026, 06:51 UTC: versão 7.0 (banca)
+
+- Publicação `v7.0.20261120T065109Z`. Migration `20261120100000_house_bank`, precedida do backup `pre-banca-20261120T065109Z.dump`.
+- A banca abriu com o resultado acumulado em saldo real: 3.464.959,00 MXC apostados e 3.461.676,85 pagos, sobra de 3.282,15. Desse valor, 3.266,30 eram contribuições ao jackpot; os 15,85 restantes foram repartidos em 9,51 de prêmios e 6,34 retidos.
+- O prêmio do jackpot real exibido caiu de 2.986,41 para 2.286,41 MXC, porque a semente fixa de 1.000 MXC deixou de existir.
+- Verificado antes de publicar, em ambiente isolado: teste da banca (19 verificações), contas (46), caixa (17 cenários), suíte geral (16 blocos) e os fluxos no navegador. No site publicado, só leitura: saúde, páginas, estado da banca e painel.
+
+### 20/11/2026, 04:10 UTC: versão 6.0 final
+
+- Publicação `v6.0.20261120T041040Z`, igual à tag `v6.0` enviada ao GitHub. Inclui a configuração de e-mail pelo painel, o papel de administrador na ficha da conta e o botão **Exigir login de administrador**.
+
+### 20/11/2026, 03:33 UTC: contas e e-mail (6.0)
+
+- Publicação `v6.0.20261120T033306Z`. Migration `20261120000000_user_accounts`, precedida do backup `pre-contas-20261120T033306Z.dump`.
+- Contas criadas antes desta data ficaram sem e-mail: continuam jogando e precisam cadastrar e confirmar um endereço para usar o caixa.
+- Descoberto e corrigido: o painel `admin.html` não rodava em nenhum navegador desde a 2.5.0, por um erro de sintaxe no script.
+
+### 20/11/2026, 02:33 UTC: versão 6.0 (visual, animações e sons)
+
+- Publicação `v6.0.20261120T023324Z`.
+- Nesse dia o disco chegou a 100% por causa da base do nó Nano e foi ampliado de 30 GB para 40 GB.
+
+### 20/11/2026, 01:22 UTC: versão 5.0
+
+- Publicação `v5.0.20261120T012210Z`: painéis laterais, lobby novo, pulso da casa e exigência de sessão de administrador no painel.
+
+### 19/11/2026: caixa Nano na rede principal
+
+- Publicação `nano-cashier.20261119T181317Z` no processo `matrix-backend-mobile`. Migrations `20261119000200_nano_cashier` e `20261119000300_nano_deposits`, precedidas do backup `pre-nano-cashier-20261119T181317Z.dump`, restaurado em banco separado com as mesmas contagens (6 usuários, 6 carteiras, 2.467 lançamentos, 1.381 rodadas).
+- Nó Nano V28.2 da rede principal no contêiner `matrix-nano-live`. Carteira criada no nó, com o identificador em `/var/lib/nano-live/wallet-id.txt` e a seed em `/var/lib/nano-live/wallet-seed.txt` (legíveis só pelo dono, fora do repositório). Endereços derivados para as 6 contas existentes.
+- Caixa ativado em `live`, com apostas com saldo real liberadas.
+- Entraram nessa entrega: o simulador de depósito, o modo `live` em HTTP para teste, a troca de modo pelo script e pelo painel, e Mines e Crash com saldo real.
+
+### 19/11/2026: visual das mesas e do lobby
+
+- Frontend `matrix-art.GFQS2P` no processo `matrix-frontend-art` (porta 13005). Configuração anterior do Nginx em `nginx.pre-matrix-art.conf`.
+- Seis capas, os símbolos dos caça-níqueis, a imagem do lobby e as duas faces da roleta, em WebP, em `frontend/public/matrix/art`.
+- Layout conferido em Chromium, em 16 rotas, como visitante e com sessão: o estado inicial coube em 1920×1080, 390×844 e 360×740; em 320×568 há rolagem vertical.
+
+### 19/11/2026, 15:56 UTC: jornada móvel e demonstração
+
+- Revisão `mobile-demo-3cd92f474a4f` ativada na porta 80, com API e frontend em loopback. Backup de corte em `cutover-20261119T155436Z.dump`, restaurado em outro banco e comparado.
+- O banco existente, criado sem migrations, teve a migration inicial registrada depois de o esquema ser comparado; as seguintes acrescentaram o estado e o prazo das rodadas.
+- O segredo das sessões foi trocado, o que encerrou as sessões abertas. As senhas públicas de quatro contas de teste, três delas administrativas, foram bloqueadas.
+- Antes do corte, os saldos reais conferiam com o livro-razão.
+- O que entrou: lobby com as mesas em grupos pesquisáveis, retorno ao jogo depois do login, preferências de movimento, som e vibração, Mines retomável depois de perda de conexão, Crash com o relógio do servidor, filtros de carteira e histórico aplicados no banco, e login por carteira Web3.
+
+### Homologação do caixa em rede de testes
+
+Antes da ativação, o caixa foi exercitado contra um nó Nano V28.2 em rede `dev` isolada e um PostgreSQL descartável. No navegador, em 390 px: abrir a carteira, receber 5 XNO de teste, enviar 2,25 e ver 2,75 de saldo. O teste de integração cobriu precisão, saldo insuficiente, perda da resposta depois da transmissão, tentativa concorrente com outro identificador, repetição com o mesmo identificador, recusa de alteração do pedido e conferência da rede.
+
+### Homologação técnica da jornada móvel
+
+- Dezesseis cenários de API pelo Nginx local: os seis jogos, a liquidação do Crash, o Socket.IO e a repetição concorrente do mesmo pedido de Mines.
+- No navegador: perda da resposta de aposta, retomada, débito único, histórico, foco de diálogo e rolagem horizontal em 320, 390, 768 e 1280 px.
+- A mesma rodada de Mines recuperada em duas instâncias da API. Uma carteira descartável concluiu o desafio de login Web3, e a segunda tentativa com o mesmo desafio foi recusada.
+
+## Pendências deste servidor
+
+- Aportar em prêmios para as mesas aceitarem apostas com saldo real. A banca só aparece para quem está no site com conta administradora.
+- Configurar um provedor de e-mail e fechar o painel (**Exigir login de administrador**).
+- Domínio com HTTPS, e então `NANO_ALLOW_HTTP_LIVE=false`.
+- Disco: a base do nó Nano não cabe no volume atual. Disco dedicado, poda, ou parar a sincronização enquanto o ambiente for só de teste.
+- Parar os três frontends antigos que continuam em execução.
+- Publicar o frontend com a correção do texto do cartão do Neon Vault. O build está montado e testado em `/opt/xcyber-matrix-casino-releases/v7.0.20261120T122357Z/frontend`, ainda fora do ar; o site publicado continua mostrando "Símbolo máximo paga 450×". Troca:
+
+  ```bash
+  cd /opt/xcyber-matrix-casino-releases/v7.0.20261120T122357Z/frontend
+  pm2 stop matrix-frontend-v7.0
+  pm2 start node_modules/next/dist/bin/next --name matrix-frontend-v7.0b --time -- start -H 127.0.0.1 -p 13008
+  pm2 save
+  ```
+
+  Para voltar: `pm2 stop matrix-frontend-v7.0b && pm2 start matrix-frontend-v7.0`.
