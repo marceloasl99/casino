@@ -43,10 +43,14 @@ function getKey(mode: string): string {
   return `jackpot:slots:${mode === 'REAL' ? 'REAL' : 'DEMO'}`;
 }
 
-/** Prêmio pago ao vencedor para um pote deste tamanho. */
+/**
+ * Prêmio pago ao vencedor para um pote deste tamanho.
+ * O pote de demonstração nunca fica abaixo da semente. O pote REAL é formado só pelas contribuições
+ * dos giros (ver `BankService`), então pode ser menor que a semente; por isso não há piso aqui.
+ */
 export function prizeFor(potCents: number): number {
-  const pot = Math.max(Number.isFinite(potCents) ? potCents : 0, BASE_JACKPOT_CENTS);
-  return pot - Math.round(pot * (JACKPOT_CASINO_SHARE_PERCENT / 100));
+  const pot = Math.max(Number.isFinite(potCents) ? Math.floor(potCents) : 0, 0);
+  return Math.floor((pot * JACKPOT_PLAYER_SHARE_PERCENT) / 100);
 }
 
 function publicInfo(mode: Mode, potCents: number): JackpotInfo {
@@ -68,19 +72,55 @@ export class JackpotService {
         const val = await redis.get(key);
         if (val !== null) {
           const parsed = parseInt(val, 10);
-          if (Number.isFinite(parsed) && parsed >= BASE_JACKPOT_CENTS) {
+          if (Number.isFinite(parsed) && parsed >= (mode === 'REAL' ? 0 : BASE_JACKPOT_CENTS)) {
             memoryJackpots.set(mode, parsed);
             return parsed;
           }
         }
-        await redis.set(key, BASE_JACKPOT_CENTS.toString());
-        memoryJackpots.set(mode, BASE_JACKPOT_CENTS);
-        return BASE_JACKPOT_CENTS;
+        // REAL: o valor de verdade fica na banca (PostgreSQL) e é copiado para cá ao iniciar e a cada giro.
+        const fallback = mode === 'REAL' ? memoryJackpots.get(mode) ?? 0 : BASE_JACKPOT_CENTS;
+        await redis.set(key, fallback.toString());
+        memoryJackpots.set(mode, fallback);
+        return fallback;
       } catch (err: any) {
         console.warn('[JACKPOT] Redis get error, fallback to memory:', err?.message);
       }
     }
     return memoryJackpots.get(mode) ?? BASE_JACKPOT_CENTS;
+  }
+
+  /**
+   * Grava o pote exibido (memória e Redis) e avisa os clientes. Para o pote REAL, que vive na banca,
+   * é chamado depois de cada giro pago e ao iniciar o backend.
+   */
+  static async setPot(mode: Mode, potCents: number, broadcast = true): Promise<void> {
+    const value = Math.max(0, Math.floor(potCents));
+    memoryJackpots.set(mode, value);
+    if (redis.status === 'ready') {
+      try {
+        await redis.set(getKey(mode), value.toString());
+      } catch (err: any) {
+        console.warn('[JACKPOT] Redis set error:', err?.message);
+      }
+    }
+    if (broadcast) this.broadcastJackpot(mode, value);
+  }
+
+  /** Parcela de um giro pago que vai para o pote. */
+  static contributionFor(betCents: number): number {
+    return betCents > 0 ? Math.max(1, Math.round(betCents * (JACKPOT_CONTRIBUTION_PERCENT / 100))) : 0;
+  }
+
+  /** Anuncia um acerto a todos os clientes: o que o vencedor recebeu e o prêmio que fica em jogo. */
+  static announceWin(mode: Mode, playerPrizeCents: number, newPotCents: number): void {
+    getIO()?.emit('jackpot:won', {
+      mode,
+      playerPrizeCents,
+      playerPrizeMxc: (playerPrizeCents / 100).toFixed(2),
+      playerPrizeXno: (playerPrizeCents / 100000).toFixed(3),
+      jackpotCents: prizeFor(newPotCents),
+      timestamp: new Date().toISOString(),
+    });
   }
 
   /** Prêmio em jogo, como o jogador o vê. */

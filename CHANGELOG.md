@@ -2,7 +2,32 @@
 
 As versões seguem a numeração usada nas entregas do projeto. Cada versão publicada tem uma tag no git (`v3.0`, `v5.0`).
 
-## 6.0 (em homologação)
+## 7.0 (em homologação)
+
+### Banca do cassino
+- **Saldo da banca**, visível só para administradores: saldo de prêmios, reservado em rodadas abertas, lucro retido, arrecadado em caixa e pote do jackpot.
+- **Nenhum prêmio sai sem saldo.** Uma aposta com saldo real só é aceita se o maior prêmio possível dela couber no saldo de prêmios livre; o valor fica reservado até a rodada fechar. Sem saldo, a mesa recusa a aposta. Os sorteios não mudam.
+- **Retenção do lucro** configurável (40% por padrão): do lucro novo dos jogos, essa parte fica com o cassino e o resto volta para o saldo de prêmios.
+- **Limite por rodada** configurável (25% do saldo livre por padrão).
+- Mines para de crescer quando a casa seguinte não cabe na banca; Crash nasce com retirada automática no multiplicador que a banca cobre.
+- Aporte, retirada, uso do lucro retido e extrato da banca no painel.
+- Detalhes em [docs/banca.md](docs/banca.md).
+
+### Jogos
+- **Três máquinas de caça-níqueis devolviam mais do que recebiam** e foram corrigidas: Morpheus MegaWays (de 1.121% para 94%), Neon Vault (de 102% para 94%) e Cyber Fruits (de 101% para 94%). O Morpheus ganhou teto de 500× a aposta por giro.
+- **Jackpot com saldo real** passa a ser formado só por contribuições dos giros e fica guardado na banca (PostgreSQL). No acerto, 70% vão para o vencedor e 30% ficam no pote. A semente fixa fazia a casa perder em apostas pequenas.
+- Plinko confere fileiras e risco antes de debitar a aposta.
+
+### Backend
+- Migration `20261120100000_house_bank`: tabelas `HouseBank` e `BankEntry` e coluna `GameSession.bankReserve`.
+- Rodadas interrompidas por reinício do backend (Plinko, roleta, caça-níqueis e blackjack) têm a aposta devolvida. Antes, a aposta ficava debitada sem resultado.
+- `scripts/bank/e2e.mjs`: 19 verificações com apostas em saldo real.
+
+### Mudanças que pedem atenção
+- Ao publicar, a banca abre com o resultado acumulado em saldo real. Se ele for pequeno, as mesas recusam apostas com saldo real até um aporte em prêmios.
+- A banca só aparece para quem está no site com uma conta administradora.
+
+## 6.0 (20/11/2026)
 
 ### Contas, e-mail e gestão
 - **Cadastro com e-mail confirmado.** O cadastro pede usuário, e-mail e senha (8 caracteres ou mais) e envia um código de 6 números. Até confirmar, a conta joga no modo demonstração; depósito e saque ficam fechados.

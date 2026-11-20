@@ -67,7 +67,7 @@ export default function RootLayout({
             <RightRail />
           </div>
           <footer className="site-footer">
-            <span translate="no">xCyber MatriX Casino 6.0</span>
+            <span translate="no">xCyber MatriX Casino 7.0</span>
             <span>Jogue com responsabilidade. Proibido para menores de 18 anos.</span>
             <nav aria-label="Informações e atendimento"><Link href="/ranking">Ranking</Link><Link href="/lgpd">LGPD</Link><Link href="/disclaimer">Aviso de risco</Link><Link href="/suporte">Suporte</Link></nav>
           </footer>

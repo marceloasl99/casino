@@ -1,8 +1,10 @@
 import { Router, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { CrashEngine, CrashState } from './crash.engine';
+import { gameOdds } from '../../../config/gameOdds';
 import { requireAuth, AuthenticatedRequest } from '../../auth/auth.middleware';
 import { WalletService } from '../../wallet/wallet.service';
+import { BankService, BankLimitError } from '../../bank/bank.service';
 import prisma from '../../../utils/db';
 import { publishRoundByUserId } from '../../../utils/liveFeed';
 
@@ -23,6 +25,7 @@ function sanitizeForClient(state: CrashState) {
     mode: state.mode,
     betCents: state.betCents,
     autoCashoutMultiplier: state.autoCashoutMultiplier,
+    cashoutCapped: state.cashoutCapped,
     cashedOutMultiplier: state.cashedOutMultiplier,
     payoutCents: state.payoutCents,
     status: state.status,
@@ -61,14 +64,31 @@ router.post('/start', requireAuth, async (req: AuthenticatedRequest, res: Respon
         data: { userId, gameType: 'CRASH', variant: String(variant), mode: normalizedMode, status: 'ACTIVE' },
       });
       await WalletService.deductStake(tx, userId, normalizedMode, BigInt(bet), session.id);
+      let target = auto === undefined ? undefined : Math.round(auto * 100) / 100;
+      let cashoutCapped = false;
+      if (normalizedMode === 'REAL') {
+        // Saldo real: a rodada só pode crescer até o multiplicador que a banca consegue pagar agora.
+        // Esse teto vira a retirada automática da rodada. O ponto de queda é sorteado depois, do mesmo jeito.
+        const limit = await BankService.limit(tx);
+        const affordable = Math.floor(((bet + Number(limit)) / bet) * 100) / 100;
+        const wanted = target ?? gameOdds.crash;
+        if (affordable < Math.min(wanted, 2)) throw BankService.limitError(limit, Math.min(wanted, 2) - 1);
+        if (affordable < wanted) {
+          target = affordable;
+          cashoutCapped = true;
+        }
+        const top = target ?? gameOdds.crash;
+        await BankService.reserve(tx, session.id, BigInt(Math.max(0, Math.floor(bet * Math.round(top * 100) / 100) - bet)), top - 1);
+      }
       const state = CrashEngine.startRound({
         sessionId: session.id,
         variant: session.variant,
         mode: normalizedMode,
         betCents: bet,
-        autoCashoutMultiplier: auto === undefined ? undefined : Math.round(auto * 100) / 100,
+        autoCashoutMultiplier: target,
         clientSeed: typeof clientSeed === 'string' ? clientSeed.trim().slice(0, 64) || undefined : undefined,
       });
+      if (cashoutCapped) state.cashoutCapped = true;
       await tx.gameSession.update({ where: { id: session.id }, data: { state: serialize(state), resolveAt: CrashEngine.resolveAt(state) } });
       return { state, conflict: false };
     });
@@ -77,6 +97,7 @@ router.post('/start', requireAuth, async (req: AuthenticatedRequest, res: Respon
       session: sanitizeForClient(outcome.state), serverTime: Date.now(),
     });
   } catch (err: any) {
+    if (err instanceof BankLimitError) return res.status(err.status).json({ error: err.message, code: err.code, maxBetCents: err.maxBetCents });
     return res.status(400).json({ error: err.message });
   }
 });
@@ -96,6 +117,7 @@ async function advanceRound(userId: string, sessionId: string | undefined, withd
     CrashEngine.advance(state, Date.now(), withdraw);
     if (!state.isGameOver) return { state };
 
+    if (state.mode === 'REAL') await BankService.settle(tx, state.sessionId, BigInt(state.betCents), BigInt(state.payoutCents));
     await WalletService.creditWin(tx, userId, state.mode, BigInt(state.payoutCents), state.sessionId);
     const round = await tx.gameRound.create({
       data: {

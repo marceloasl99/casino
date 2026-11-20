@@ -112,6 +112,8 @@ model GameSession {
   status    String      // ACTIVE, COMPLETED, CANCELLED
   state     Json?       // Persisted state for resumable rounds
   resolveAt DateTime?   // Deadline for automatic settlement
+  /// Centavos do saldo de prêmios da banca comprometidos com esta rodada enquanto ela está aberta (só REAL).
+  bankReserve BigInt    @default(0)
   rounds    GameRound[]
   user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime    @default(now())
@@ -186,3 +188,37 @@ model NanoDeposit {
   @@unique([network, block])
   @@index([userId])
 }
+
+/// Banca do cassino para o saldo REAL. Uma linha só (id = 1). Valores em centavos de MXC.
+/// Regra: um prêmio só sai do `prizePool`; nenhuma aposta é aceita se o maior prêmio possível dela não couber
+/// no saldo livre (`prizePool - reserved`). O lucro novo é repartido entre `retained` e `prizePool`.
+model HouseBank {
+  id              Int      @id @default(1)
+  prizePool       BigInt   @default(0) // saldo de prêmios: de onde sai todo prêmio pago
+  reserved        BigInt   @default(0) // parte do saldo de prêmios comprometida com rodadas abertas
+  retained        BigInt   @default(0) // lucro retido para o cassino; não paga prêmios
+  jackpotPot      BigInt   @default(0) // pote do jackpot REAL, formado só por contribuições dos giros
+  gameResult      BigInt   @default(0) // resultado acumulado dos jogos (apostas - prêmios - contribuições ao jackpot)
+  peakResult      BigInt   @default(0) // maior resultado já atingido; lucro novo é o que passa desta marca
+  retainPercent   Int      @default(40) // parcela do lucro novo que vai para `retained`
+  maxRoundPercent Int      @default(25) // quanto do saldo livre uma única rodada pode comprometer
+  totalStaked     BigInt   @default(0)
+  totalPaid       BigInt   @default(0)
+  startedAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+/// Movimentos da banca feitos pela gestão (aportes, retiradas, ajustes de regra) e ocorrências.
+model BankEntry {
+  id            String   @id @default(uuid())
+  kind          String   // INIT, ALLOCATE, WITHDRAW_POOL, RETAINED_TO_POOL, WITHDRAW_RETAINED, CONFIG, SHORTFALL
+  amount        BigInt   @default(0)
+  poolAfter     BigInt
+  retainedAfter BigInt
+  actor         String
+  note          String?
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+}
+

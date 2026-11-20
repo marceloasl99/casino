@@ -334,6 +334,64 @@
   <!-- Como o painel está protegido -->
   <div id="access-box" class="notice-box" style="display:none;"></div>
 
+  <!-- Banca do cassino (só administradores) -->
+  <div class="card" id="bank-card">
+    <h2><span class="ico">🏦</span> Banca do cassino · <span style="color:var(--muted);font-size:.85rem;font-weight:400;">saldo real, visível só para administradores</span></h2>
+    <div id="bank-locked" class="muted">Carregando…</div>
+    <div id="bank-body" style="display:none;">
+      <div class="grid-stats">
+        <div class="stat-box"><div class="stat-label">Saldo de prêmios</div><div class="stat-value" id="bank-pool">–</div></div>
+        <div class="stat-box"><div class="stat-label">Livre para novas apostas</div><div class="stat-value" id="bank-free">–</div></div>
+        <div class="stat-box"><div class="stat-label">Reservado em rodadas abertas</div><div class="stat-value" id="bank-reserved">–</div></div>
+        <div class="stat-box"><div class="stat-label">Lucro retido do cassino</div><div class="stat-value" id="bank-retained">–</div></div>
+        <div class="stat-box"><div class="stat-label">Arrecadado em caixa (prêmios + retido)</div><div class="stat-value" id="bank-collected">–</div></div>
+        <div class="stat-box"><div class="stat-label">Pote do jackpot (fora do saldo de prêmios)</div><div class="stat-value" id="bank-jackpot">–</div></div>
+        <div class="stat-box"><div class="stat-label">Resultado dos jogos desde a abertura</div><div class="stat-value" id="bank-result">–</div></div>
+        <div class="stat-box"><div class="stat-label">Maior prêmio líquido por rodada agora</div><div class="stat-value" id="bank-limit">–</div></div>
+      </div>
+      <p class="muted" style="margin-top:10px;">Todo prêmio sai do saldo de prêmios. Uma aposta com saldo real só é aceita se o maior prêmio possível dela couber no saldo livre; sem saldo, a mesa recusa a aposta e os sorteios não são alterados. Do lucro novo dos jogos, a retenção fica com o cassino e o resto volta para o saldo de prêmios.</p>
+
+      <div class="grid-2" style="margin-top:14px;">
+        <div class="col">
+          <h3 style="color:var(--accent-soft);font-size:.9rem;">Regras</h3>
+          <label>Retenção do lucro para o cassino (%)
+            <input id="bank-retain" type="number" min="0" max="100" step="1" />
+          </label>
+          <label>Limite por rodada (% do saldo livre que uma única rodada pode comprometer)
+            <input id="bank-round" type="number" min="1" max="100" step="1" />
+          </label>
+          <button id="bank-save">Salvar regras</button>
+          <p class="muted">A retenção vale para o lucro que entrar daqui em diante. Com limite menor, um prêmio grande não esvazia a banca de uma vez, mas a aposta máxima de cada mesa cai.</p>
+        </div>
+        <div class="col">
+          <h3 style="color:var(--accent-soft);font-size:.9rem;">Movimentar</h3>
+          <label>Valor em MXC
+            <input id="bank-amount" type="number" min="0" step="0.01" placeholder="ex.: 1000" />
+          </label>
+          <label>Observação (fica no extrato)
+            <input id="bank-note" type="text" maxlength="200" />
+          </label>
+          <div class="row">
+            <button class="btn-live" data-bank="allocate">Aportar em prêmios</button>
+            <button class="btn-warn" data-bank="withdraw">Retirar de prêmios</button>
+          </div>
+          <div class="row">
+            <button data-bank="retained-to-pool">Passar retido para prêmios</button>
+            <button class="btn-warn" data-bank="withdraw-retained">Sacar lucro retido</button>
+          </div>
+        </div>
+      </div>
+
+      <h3 style="color:var(--accent-soft);font-size:.9rem;margin:14px 0 8px;">Extrato da banca</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Data</th><th>Movimento</th><th>Valor</th><th>Prêmios depois</th><th>Retido depois</th><th>Quem</th><th>Observação</th></tr></thead>
+          <tbody id="bank-entries"><tr><td colspan="7" class="muted" style="text-align:center;padding:12px;">–</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <!-- Modo de operação -->
   <div class="card">
     <h2><span class="ico">🌐</span> Modo de Operação · <span style="color:var(--muted);font-size:.85rem;font-weight:400;">Cotação fixa: 1 XNO = 1.000 MXC</span></h2>
@@ -722,6 +780,22 @@
     return data;
   }
 
+  /** Rotas de /api/admin: exigem sessão de administrador mesmo quando o painel está aberto sem login. */
+  async function adminApi(path, opts = {}) {
+    const res = await fetch(`${getBase()}/api/admin${path}`, {
+      headers: { 'Content-Type': 'application/json', ...(sessionToken() ? { Authorization: `Bearer ${sessionToken()}` } : {}) },
+      ...opts,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 || res.status === 403) {
+      const denied = new Error('Entre no site com uma conta administradora para ver a banca.');
+      denied.locked = true;
+      throw denied;
+    }
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+
   function copyText(t) {
     if (!t || t === '–') return;
     navigator.clipboard.writeText(t.trim()).then(() => toast('📋 Copiado!', 'inf', 2000));
@@ -794,6 +868,7 @@
     const btn = document.getElementById('refresh-btn');
     btn.classList.add('loading');
     btn.disabled = true;
+    loadBank();
     try {
       const d = await api('/state');
       renderState(d);
@@ -806,6 +881,101 @@
       btn.disabled = false;
     }
   };
+
+  // ── BANCA ──
+  const BANK_KINDS = {
+    INIT: 'Abertura da banca', ALLOCATE: 'Aporte em prêmios', WITHDRAW_POOL: 'Retirada de prêmios', RETAINED_TO_POOL: 'Retido para prêmios',
+    WITHDRAW_RETAINED: 'Saque do lucro retido', CONFIG: 'Regras alteradas', SHORTFALL: 'Prêmio acima da reserva',
+  };
+  const centsMxc = (cents) => fmtMxc(Number(cents) / 100);
+  let bankFormDirty = false;
+
+  function renderBank(b) {
+    document.getElementById('bank-locked').style.display = 'none';
+    document.getElementById('bank-body').style.display = 'block';
+    const set = (id, text) => { document.getElementById(id).textContent = text; };
+    set('bank-pool', centsMxc(b.prizePoolCents));
+    set('bank-free', centsMxc(b.freeCents));
+    set('bank-reserved', centsMxc(b.reservedCents) + (b.openRounds ? ` · ${b.openRounds} rodada${b.openRounds === 1 ? '' : 's'}` : ''));
+    set('bank-retained', centsMxc(b.retainedCents));
+    set('bank-collected', centsMxc(b.collectedCents));
+    set('bank-jackpot', centsMxc(b.jackpotPotCents));
+    set('bank-result', centsMxc(b.gameResultCents));
+    set('bank-limit', centsMxc(b.roundLimitCents));
+    if (!bankFormDirty) {
+      document.getElementById('bank-retain').value = b.retainPercent;
+      document.getElementById('bank-round').value = b.maxRoundPercent;
+    }
+    const tb = document.getElementById('bank-entries');
+    tb.innerHTML = b.entries.length ? b.entries.map((entry) => `<tr>
+      <td>${fmtDate(entry.createdAt)}</td>
+      <td>${esc(BANK_KINDS[entry.kind] || entry.kind)}</td>
+      <td>${entry.kind === 'CONFIG' ? '–' : centsMxc(entry.amountCents)}</td>
+      <td>${centsMxc(entry.poolAfterCents)}</td>
+      <td>${centsMxc(entry.retainedAfterCents)}</td>
+      <td>${esc(entry.actor)}</td>
+      <td>${esc(entry.note || '')}</td>
+    </tr>`).join('') : '<tr><td colspan="7" class="muted" style="text-align:center;padding:12px;">Nenhum movimento.</td></tr>';
+  }
+
+  async function loadBank() {
+    try {
+      renderBank(await adminApi('/bank'));
+    } catch(e) {
+      document.getElementById('bank-body').style.display = 'none';
+      const locked = document.getElementById('bank-locked');
+      locked.style.display = 'block';
+      locked.textContent = e.locked
+        ? '🔒 A banca só aparece para administradores. Entre no site com uma conta administradora neste navegador e recarregue esta página.'
+        : 'Não foi possível carregar a banca: ' + e.message;
+    }
+  }
+  window.loadBank = loadBank;
+
+  document.getElementById('bank-card').addEventListener('input', (event) => {
+    if (event.target.id === 'bank-retain' || event.target.id === 'bank-round') bankFormDirty = true;
+  });
+  document.getElementById('bank-save').addEventListener('click', async () => {
+    const retainPercent = Number(document.getElementById('bank-retain').value);
+    const maxRoundPercent = Number(document.getElementById('bank-round').value);
+    if (!confirm(`Reter ${retainPercent}% do lucro novo para o cassino e limitar cada rodada a ${maxRoundPercent}% do saldo livre?`)) return;
+    try {
+      const b = await adminApi('/bank/config', { method: 'PUT', body: JSON.stringify({ retainPercent, maxRoundPercent }) });
+      bankFormDirty = false;
+      renderBank(b);
+      toast('✅ Regras da banca salvas.', 'ok');
+      loadActions();
+    } catch(e) {
+      toast('Erro: ' + e.message, 'err', 6000);
+    }
+  });
+  const BANK_MOVES = {
+    allocate: (v) => `Aportar ${v} MXC no saldo de prêmios?`,
+    withdraw: (v) => `Retirar ${v} MXC do saldo de prêmios? As mesas passam a aceitar apostas menores.`,
+    'retained-to-pool': (v) => `Passar ${v} MXC do lucro retido para o saldo de prêmios?`,
+    'withdraw-retained': (v) => `Registrar o saque de ${v} MXC do lucro retido?`,
+  };
+  document.getElementById('bank-card').addEventListener('click', async (event) => {
+    const button = event.target.closest('button[data-bank]');
+    if (!button) return;
+    const amountMxc = Number(document.getElementById('bank-amount').value);
+    if (!Number.isFinite(amountMxc) || amountMxc <= 0) { toast('Informe o valor em MXC.', 'wrn'); return; }
+    const shown = amountMxc.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (!confirm(BANK_MOVES[button.dataset.bank](shown))) return;
+    button.disabled = true;
+    try {
+      const note = document.getElementById('bank-note').value.trim();
+      renderBank(await adminApi('/bank/' + button.dataset.bank, post({ amountMxc, note })));
+      document.getElementById('bank-amount').value = '';
+      document.getElementById('bank-note').value = '';
+      toast('✅ Banca atualizada.', 'ok');
+      loadActions();
+    } catch(e) {
+      toast('Erro: ' + e.message, 'err', 6000);
+    } finally {
+      button.disabled = false;
+    }
+  });
 
   // ── ACESSO AO PAINEL ──
   const accessBox = document.getElementById('access-box');
@@ -957,7 +1127,8 @@
     TEST_USER_CREATED: 'Usuário de teste criado', WALLET_CREATED: 'Carteira Nano criada', SEED_REVEALED: 'Seed da carteira consultada',
     DEV_ACCOUNTS_RESET: 'Contas da rede de testes removidas', ROLE_CHANGED: 'Papel da conta alterado',
     EMAIL_CONFIG_CHANGED: 'Envio de e-mails configurado', EMAIL_SENDING_DISABLED: 'Envio de e-mails desligado',
-    PANEL_LOGIN_REQUIRED: 'Painel passou a exigir login',
+    PANEL_LOGIN_REQUIRED: 'Painel passou a exigir login', BANK_ALLOCATE: 'Banca: aporte em prêmios', BANK_WITHDRAW_POOL: 'Banca: retirada de prêmios',
+    BANK_RETAINED_TO_POOL: 'Banca: retido para prêmios', BANK_WITHDRAW_RETAINED: 'Banca: saque do lucro retido', BANK_CONFIG: 'Banca: regras alteradas',
   };
   const MAIL_STATUS = { SENT: ['enviado', 'tag-ok'], STORED: ['só na caixa de saída', 'tag-info'], FAILED: ['falhou', 'tag-bad'] };
 
@@ -975,6 +1146,7 @@
     mode: 'modo', allow: 'liberadas', amountXno: 'XNO', destination: 'destino', balance: 'saldo', deltaMxc: 'valor em MXC', forceNew: 'substituir a atual',
     accounts: 'contas', deposits: 'depósitos', withdrawals: 'saques',
     host: 'servidor', port: 'porta', secure: 'TLS direto', user: 'usuário', keepBody: 'guarda o texto', passwordChanged: 'senha trocada',
+    amountMxc: 'valor em MXC', retainPercent: 'retenção (%)', maxRoundPercent: 'limite por rodada (%)',
   };
   const DETAIL_VALUES = { true: 'sim', false: 'não', SENT: 'enviado', STORED: 'só na caixa de saída', FAILED: 'falhou', ADMIN: 'administradora', USER: 'comum' };
   /** Detalhes de uma ação em texto puro (quem chama escapa antes de pôr na página). */

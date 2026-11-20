@@ -3,6 +3,7 @@ import { SlotsEngine, SlotMachineType, SLOT_CONFIGS } from './slots.engine';
 import { JackpotService, prizeFor } from './jackpot.service';
 import { requireAuth, AuthenticatedRequest } from '../../auth/auth.middleware';
 import { WalletService } from '../../wallet/wallet.service';
+import { BankService, BankLimitError } from '../../bank/bank.service';
 import prisma from '../../../utils/db';
 import redis from '../../../utils/redis';
 import { publishRoundByUserId } from '../../../utils/liveFeed';
@@ -120,6 +121,13 @@ router.post('/spin', requireAuth, async (req: AuthenticatedRequest, res: Respons
       return res.status(400).json({ error: 'Bet amount must be strictly positive' });
     }
 
+    // Saldo real: a banca reserva o maior prêmio do giro antes de aceitá-lo. Em giro pago, a parcela do
+    // jackpot sai da aposta para o pote, então também entra na conta do que a rodada pode custar.
+    const real = normalizedMode === 'REAL';
+    const maxWinCents = SlotsEngine.maxWinCents(machine as SlotMachineType, effectiveBetAmount);
+    const realContribution = real && !usedFreeSpin ? JackpotService.contributionFor(effectiveBetAmount) : 0;
+    const exposureCents = Math.max(0, maxWinCents + realContribution - (usedFreeSpin ? 0 : effectiveBetAmount));
+
     // Atomically create session and deduct stake (if not using a server-side free spin)
     const session = await prisma.$transaction(async (tx) => {
       const created = await tx.gameSession.create({
@@ -140,6 +148,16 @@ router.post('/spin', requireAuth, async (req: AuthenticatedRequest, res: Respons
           BigInt(effectiveBetAmount),
           created.id
         );
+      }
+      if (real) {
+        try {
+          await BankService.reserve(tx, created.id, BigInt(exposureCents), usedFreeSpin ? undefined : exposureCents / effectiveBetAmount);
+        } catch (error) {
+          if (usedFreeSpin && error instanceof BankLimitError) {
+            throw new BankLimitError('A mesa está sem limite para pagar prêmios neste momento. Suas rodadas grátis continuam guardadas: tente de novo daqui a pouco.');
+          }
+          throw error;
+        }
       }
 
       return created;
@@ -163,9 +181,12 @@ router.post('/spin', requireAuth, async (req: AuthenticatedRequest, res: Respons
     const recordedBetCents = usedFreeSpin ? 0 : effectiveBetAmount;
 
     // Accumulate percentage to progressive jackpot (if not using a server-side free spin)
+    // DEMO: o pote vive no Redis. REAL: o pote vive na banca e é atualizado na transação que fecha o giro.
     let jackpotContribution = 0;
     let currentJackpotPot = 0;
-    if (!usedFreeSpin) {
+    if (real) {
+      jackpotContribution = realContribution;
+    } else if (!usedFreeSpin) {
       const contrib = await JackpotService.contribute(normalizedMode, effectiveBetAmount);
       jackpotContribution = contrib.contributionCents;
       currentJackpotPot = contrib.newPotCents;
@@ -184,7 +205,7 @@ router.post('/spin', requireAuth, async (req: AuthenticatedRequest, res: Respons
       casinoShareCents: number;
     } | null = null;
 
-    if (isJackpotWin) {
+    if (isJackpotWin && !real) {
       const claim = await JackpotService.claimJackpot(normalizedMode);
       jackpotWinDetails = {
         totalPotCents: claim.totalPotCents,
@@ -198,6 +219,23 @@ router.post('/spin', requireAuth, async (req: AuthenticatedRequest, res: Respons
 
     // Credit win and persist round
     const createdRound = await prisma.$transaction(async (tx) => {
+      if (real) {
+        // O prêmio comum sai do saldo de prêmios; o do jackpot sai do pote, que só tem contribuições de giros.
+        const closed = await BankService.settle(
+          tx, session.id, BigInt(usedFreeSpin ? 0 : effectiveBetAmount), BigInt(spinResult.totalWinCents),
+          usedFreeSpin ? undefined : { contribution: BigInt(realContribution), hit: isJackpotWin },
+        );
+        currentJackpotPot = Number(closed.jackpotPot);
+        if (isJackpotWin) {
+          const playerPrizeCents = Number(closed.jackpotPrize);
+          jackpotWinDetails = {
+            totalPotCents: Number(closed.potBefore),
+            playerPrizeCents,
+            casinoShareCents: Number(closed.potBefore) - playerPrizeCents,
+          };
+          spinResult.totalWinCents += playerPrizeCents;
+        }
+      }
       if (spinResult.totalWinCents > 0) {
         await WalletService.creditWin(
           tx,
@@ -233,6 +271,11 @@ router.post('/spin', requireAuth, async (req: AuthenticatedRequest, res: Respons
       return round;
     });
 
+    if (real) {
+      await JackpotService.setPot('REAL', currentJackpotPot);
+      if (jackpotWinDetails) JackpotService.announceWin('REAL', jackpotWinDetails.playerPrizeCents, currentJackpotPot);
+    }
+
     await publishRoundByUserId({
       id: createdRound.id,
       userId,
@@ -259,6 +302,7 @@ router.post('/spin', requireAuth, async (req: AuthenticatedRequest, res: Respons
         : { isHit: false, jackpotCents: prizeFor(currentJackpotPot) },
     });
   } catch (err: any) {
+    if (err instanceof BankLimitError) return res.status(err.status).json({ error: err.message, code: err.code, maxBetCents: err.maxBetCents });
     return res.status(400).json({ error: err.message });
   }
 });

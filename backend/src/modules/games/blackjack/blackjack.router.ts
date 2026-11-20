@@ -1,7 +1,10 @@
 import { Router, Response } from 'express';
+import type { Prisma } from '@prisma/client';
+import { gameOdds } from '../../../config/gameOdds';
 import { BlackjackEngine, BlackjackState, Card } from './blackjack.engine';
 import { requireAuth, AuthenticatedRequest } from '../../auth/auth.middleware';
 import { WalletService } from '../../wallet/wallet.service';
+import { BankService, BankLimitError } from '../../bank/bank.service';
 import prisma from '../../../utils/db';
 import { publishRoundByUserId } from '../../../utils/liveFeed';
 
@@ -13,6 +16,12 @@ interface ActiveBlackjackSession {
   userId: string;
 }
 const activeSessions = new Map<string, ActiveBlackjackSession>();
+
+/** A mão desta sessão ainda está em andamento na memória deste processo? Usado pela recuperação de rodadas interrompidas. */
+export function isBlackjackSessionLive(sessionId: string) {
+  for (const session of activeSessions.values()) if (session.state.sessionId === sessionId) return true;
+  return false;
+}
 
 /**
  * Start/Deal a new Blackjack round.
@@ -56,6 +65,7 @@ router.post('/deal', requireAuth, async (req: AuthenticatedRequest, res: Respons
 
     const totalStakeCents = sanitizedBets.reduce((sum: number, b: number) => sum + b, 0);
     const normalizedMode = mode === 'REAL' ? 'REAL' : 'DEMO';
+    const naturalFactor = Math.round(gameOdds.blackjack * 10) / 10;
 
     // Atomically create session and deduct stake so failed bets leave zero dangling sessions
     const session = await prisma.$transaction(async (tx) => {
@@ -76,6 +86,11 @@ router.post('/deal', requireAuth, async (req: AuthenticatedRequest, res: Respons
         BigInt(totalStakeCents),
         created.id
       );
+      // Saldo real: cada mão pode devolver até aposta × fator do blackjack natural.
+      if (normalizedMode === 'REAL') {
+        const exposure = sanitizedBets.reduce((sum: number, bet: number) => sum + Math.floor(bet * naturalFactor) - bet, 0);
+        await BankService.reserve(tx, created.id, BigInt(exposure), naturalFactor - 1, 'Total apostado');
+      }
 
       return created;
     });
@@ -102,6 +117,7 @@ router.post('/deal', requireAuth, async (req: AuthenticatedRequest, res: Respons
 
     return res.json({ session: sanitizeForClient(state) });
   } catch (err: any) {
+    if (err instanceof BankLimitError) return res.status(err.status).json({ error: err.message, code: err.code, maxBetCents: err.maxBetCents });
     return res.status(400).json({ error: err.message });
   }
 });
@@ -142,6 +158,7 @@ router.post('/action', requireAuth, async (req: AuthenticatedRequest, res: Respo
           BigInt(additionalStake),
           state.sessionId
         );
+        if (state.mode === 'REAL') await extendReserve(tx, state.sessionId, additionalStake, 'dobrar');
       });
       BlackjackEngine.double(state, shoe);
     } else if (action === 'surrender') {
@@ -165,6 +182,7 @@ router.post('/action', requireAuth, async (req: AuthenticatedRequest, res: Respo
           BigInt(additionalStake),
           state.sessionId
         );
+        if (state.mode === 'REAL') await extendReserve(tx, state.sessionId, additionalStake, 'dividir');
       });
       BlackjackEngine.split(state, shoe);
     } else {
@@ -178,6 +196,7 @@ router.post('/action', requireAuth, async (req: AuthenticatedRequest, res: Respo
 
     return res.json({ session: sanitizeForClient(state) });
   } catch (err: any) {
+    if (err instanceof BankLimitError) return res.status(err.status).json({ error: err.message, code: err.code, maxBetCents: err.maxBetCents });
     return res.status(400).json({ error: err.message });
   }
 });
@@ -194,6 +213,21 @@ router.get('/current', requireAuth, async (req: AuthenticatedRequest, res: Respo
 });
 
 /**
+ * Dobrar ou dividir põe mais uma aposta na mesa, que pode render até o mesmo fator da aposta inicial.
+ * A reserva da rodada cresce nesse tanto; sem saldo livre na banca, a jogada é recusada e nada é debitado.
+ */
+async function extendReserve(tx: Prisma.TransactionClient, sessionId: string, additionalStake: number, action: string) {
+  const factor = Math.round(gameOdds.blackjack * 10) / 10;
+  const current = (await tx.gameSession.findUniqueOrThrow({ where: { id: sessionId }, select: { bankReserve: true } })).bankReserve;
+  try {
+    await BankService.reserve(tx, sessionId, current + BigInt(Math.floor(additionalStake * factor) - additionalStake));
+  } catch (error) {
+    if (error instanceof BankLimitError) throw new BankLimitError(`A mesa está sem limite para ${action} agora. Continue a mão com pedir ou parar.`);
+    throw error;
+  }
+}
+
+/**
  * Helper to finalize round, credit winnings, log GameRound, and publish to Live Feed.
  */
 async function finalizeBlackjackRound(userId: string, sessionId: string, state: BlackjackState) {
@@ -201,6 +235,7 @@ async function finalizeBlackjackRound(userId: string, sessionId: string, state: 
   const totalBetCents = state.hands.reduce((sum, h) => sum + h.betCents, 0);
 
   const createdRound = await prisma.$transaction(async (tx) => {
+    if (state.mode === 'REAL') await BankService.settle(tx, sessionId, BigInt(totalBetCents), BigInt(totalWinCents));
     if (totalWinCents > 0) {
       await WalletService.creditWin(
         tx,

@@ -18,6 +18,7 @@ import { rateLimit, redis } from './utils/redis';
 import { TokenPayload } from './modules/auth/auth.service';
 import { accountState } from './modules/auth/account-state';
 import { emailStatus, purgeEmailData } from './modules/email/mailer';
+import { startBankHousekeeping } from './modules/bank/recovery';
 import { setIO } from './utils/socket';
 import { warmLiveFeedFromDb } from './utils/liveFeed';
 import prisma from './utils/db';
@@ -110,7 +111,7 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'ONLINE',
     system: 'xCyber MatriX Casino Engine',
-    version: '6.0.0',
+    version: '7.0.0',
     revision: process.env.APP_REVISION || undefined,
     realBetting: realBettingEnabled(),
     cryptoNetwork: activeNet,
@@ -160,7 +161,7 @@ app.use((err: any, req: Request, res: Response, next: NextFunction) => {
 // Start Server
 server.listen(PORT, process.env.BIND_HOST || '0.0.0.0', () => {
   console.log(`=======================================================`);
-  console.log(`⚡ xCyber MatriX Casino Server v6.0.0 is running on port ${PORT}`);
+  console.log(`⚡ xCyber MatriX Casino Server v7.0.0 is running on port ${PORT}`);
   console.log(`⚡ WebSocket Server initialized with Socket.IO`);
   console.log(`⚡ Environment: ${process.env.NODE_ENV || 'production'}`);
   console.log(`=======================================================`);
@@ -179,6 +180,9 @@ server.listen(PORT, process.env.BIND_HOST || '0.0.0.0', () => {
   warmLiveFeedFromDb().catch((err) => {
     console.warn('[LIVE_FEED] Warmup error:', err?.message);
   });
+
+  // Banca: abre o saldo de prêmios, devolve rodadas interrompidas e mantém as reservas em dia.
+  void startBankHousekeeping();
 
   // E-mails: avisa como o envio está configurado e limpa códigos e textos antigos a cada seis horas.
   const mail = emailStatus();

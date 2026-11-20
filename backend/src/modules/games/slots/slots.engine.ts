@@ -86,6 +86,11 @@ export const SLOT_CONFIGS: Record<
     rows: number;
     paylines: { col: number; row: number }[][];
     symbols: SlotSymbol[];
+    /**
+     * Fator aplicado aos prêmios da tabela para o retorno médio da máquina ficar abaixo de 100%.
+     * Medido por simulação (ver docs/banca.md): sem ele, estas máquinas devolviam mais do que recebiam.
+     */
+    returnScale?: number;
   }
 > = {
   red_pill: {
@@ -133,6 +138,7 @@ export const SLOT_CONFIGS: Record<
     cols: 5,
     rows: 4,
     paylines: [],
+    returnScale: 0.0839,
     symbols: [
       { id: 'MORPHEUS_AVATAR', name: 'Morpheus', weight: 5, payouts: { 3: 15, 4: 50, 5: 200 } },
       { id: 'NEBUCHADNEZZAR', name: 'The Ship', weight: 8, payouts: { 3: 10, 4: 30, 5: 120 } },
@@ -146,6 +152,7 @@ export const SLOT_CONFIGS: Record<
     cols: 5,
     rows: 3,
     paylines: PAYLINES_5x3,
+    returnScale: 0.927,
     symbols: [
       { id: 'NEON_SEVEN', name: 'Neon 7', weight: 4, payouts: { 3: 25, 4: 100, 5: 350 } },
       { id: 'NEON_DIAMOND', name: 'Cyan Diamond', weight: 8, isWild: true, payouts: { 3: 15, 4: 50, 5: 180 } },
@@ -159,6 +166,7 @@ export const SLOT_CONFIGS: Record<
     cols: 5,
     rows: 3,
     paylines: PAYLINES_5x3,
+    returnScale: 0.918,
     symbols: [
       { id: 'VAULT_MASTERKEY', name: 'Master AI Key', weight: 4, payouts: { 3: 30, 4: 120, 5: 450 } },
       { id: 'DATA_CORE', name: 'Encrypted Core', weight: 8, isWild: true, payouts: { 3: 18, 4: 60, 5: 220 } },
@@ -173,12 +181,33 @@ export const SLOT_CONFIGS: Record<
 for (const machine of Object.values(SLOT_CONFIGS)) {
   for (const symbol of machine.symbols) {
     for (const [count, multiplier] of Object.entries(symbol.payouts)) {
-      symbol.payouts[Number(count)] = Number((multiplier * gameOdds.slots / 100).toFixed(4));
+      symbol.payouts[Number(count)] = Number((multiplier * (machine.returnScale ?? 1) * gameOdds.slots / 100).toFixed(4));
     }
   }
 }
 
+/**
+ * Teto do prêmio de um giro do Morpheus, em múltiplos da aposta. As cascatas multiplicam os caminhos
+ * e o máximo teórico passa de 6.000×; o teto dá à banca um valor finito para reservar. Em 1,5 milhão
+ * de giros simulados o maior prêmio ficou perto de 80×, então o corte praticamente nunca atua.
+ */
+export const MORPHEUS_MAX_WIN_MULTIPLIER = 500;
+
 export class SlotsEngine {
+  /**
+   * Maior prêmio que um giro desta máquina pode pagar com esta aposta, em centavos. É um limite superior:
+   * todas as linhas pagando o melhor símbolo (mais o prêmio dos scatters no Oracle) ou o teto do Morpheus.
+   * A banca reserva este valor antes de aceitar o giro.
+   */
+  static maxWinCents(machine: SlotMachineType, betCents: number): number {
+    if (machine === 'morpheus') return Math.floor(betCents * MORPHEUS_MAX_WIN_MULTIPLIER);
+    const config = SLOT_CONFIGS[machine];
+    const top = Math.max(...config.symbols.flatMap((symbol) => Object.values(symbol.payouts)));
+    // Cada linha arredonda o próprio prêmio: meio centavo de folga por linha.
+    const lines = Math.ceil(betCents * top) + config.paylines.length;
+    return machine === 'oracle' ? lines + Math.round(betCents * 2) : lines;
+  }
+
   /**
    * Generates a random reel spin grid based on symbol weights.
    */
@@ -425,7 +454,7 @@ export class SlotsEngine {
       grid: cascadeSteps[0]?.grid || currentGrid,
       winningLines: cascadeSteps.flatMap((s) => s.winningLines),
       totalBetCents: betCents,
-      totalWinCents,
+      totalWinCents: Math.min(totalWinCents, Math.floor(betCents * MORPHEUS_MAX_WIN_MULTIPLIER)),
       cascadeSteps,
       serverSeed,
       serverSeedHash,

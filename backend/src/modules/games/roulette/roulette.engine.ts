@@ -223,6 +223,22 @@ export class RouletteEngine {
     // 0 to 36 for European / Speed; 0 to 37 (37 = '00') for American
     const maxNumber = variant === 'american' ? 37 : 36;
     const drawnInt = secureRandomInt(0, maxNumber);
+    return { ...this.evaluate(bets, drawnInt), serverSeed, serverSeedHash };
+  }
+
+  /**
+   * Maior retorno total que estas apostas podem ter, olhando cada número que pode sair.
+   * A banca reserva este valor (menos o apostado) antes de aceitar o giro.
+   */
+  static maxWinCents(variant: RouletteVariant, bets: RouletteBet[]): number {
+    const maxNumber = variant === 'american' ? 37 : 36;
+    let best = 0;
+    for (let drawn = 0; drawn <= maxNumber; drawn++) best = Math.max(best, this.evaluate(bets, drawn).totalWinCents);
+    return best;
+  }
+
+  /** Resultado das apostas para um número sorteado (0 a 36; 37 é o 00). Não sorteia nada. */
+  static evaluate(bets: RouletteBet[], drawnInt: number): Omit<RouletteSpinResult, 'serverSeed' | 'serverSeedHash'> {
 
     let winningNumber = drawnInt.toString();
     let winningNumberInt = drawnInt;
@@ -380,8 +396,6 @@ export class RouletteEngine {
       totalBetCents,
       totalWinCents,
       betOutcomes,
-      serverSeed,
-      serverSeedHash,
     };
   }
 }

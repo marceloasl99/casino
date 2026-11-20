@@ -4,6 +4,7 @@ import { requireAuth, AuthenticatedRequest } from '../../auth/auth.middleware';
 import { WalletService } from '../../wallet/wallet.service';
 import prisma from '../../../utils/db';
 import { publishLiveRound } from '../../../utils/liveFeed';
+import { BankService, BankLimitError } from '../../bank/bank.service';
 
 const router = Router();
 
@@ -26,6 +27,11 @@ router.post('/drop', requireAuth, async (req: AuthenticatedRequest, res: Respons
     if (!betAmount || betAmount <= 0) {
       return res.status(400).json({ error: 'Bet amount must be strictly positive' });
     }
+    // Tabela conferida antes de qualquer débito: fileiras ou risco inválidos não custam a aposta.
+    const table = PLINKO_PAYOUTS[Number(rows)]?.[risk as PlinkoRisk];
+    if (!table) return res.status(400).json({ error: 'Escolha 8, 12 ou 16 fileiras e risco baixo, médio ou alto.' });
+    const real = mode === 'REAL';
+    const topMultiplier = Math.max(...table);
 
     // Sessão e débito na mesma transação: sem saldo, nada fica gravado.
     const session = await prisma.$transaction(async (tx) => {
@@ -39,6 +45,8 @@ router.post('/drop', requireAuth, async (req: AuthenticatedRequest, res: Respons
         },
       });
       await WalletService.deductStake(tx, userId, mode === 'REAL' ? 'REAL' : 'DEMO', BigInt(betAmount), created.id);
+      // Saldo real: o maior prêmio da tabela precisa caber no saldo de prêmios da banca.
+      if (real) await BankService.reserve(tx, created.id, BigInt(Math.max(0, Math.floor(betAmount * topMultiplier) - betAmount)), topMultiplier - 1);
       return created;
     });
 
@@ -50,6 +58,7 @@ router.post('/drop', requireAuth, async (req: AuthenticatedRequest, res: Respons
     });
 
     await prisma.$transaction(async (tx) => {
+      if (real) await BankService.settle(tx, session.id, BigInt(betAmount), BigInt(result.payoutCents));
       if (result.payoutCents > 0) {
         await WalletService.creditWin(
           tx,
@@ -102,6 +111,7 @@ router.post('/drop', requireAuth, async (req: AuthenticatedRequest, res: Respons
       result,
     });
   } catch (err: any) {
+    if (err instanceof BankLimitError) return res.status(err.status).json({ error: err.message, code: err.code, maxBetCents: err.maxBetCents });
     return res.status(400).json({ error: err.message });
   }
 });

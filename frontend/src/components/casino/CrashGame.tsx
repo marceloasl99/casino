@@ -15,6 +15,8 @@ interface CrashSession {
   betCents: number;
   startTime: number;
   autoCashoutMultiplier?: number;
+  /** A retirada automática foi fixada pelo limite de prêmios da mesa, não pelo jogador. */
+  cashoutCapped?: boolean;
   cashedOutMultiplier?: number;
   payoutCents: number;
   crashPoint?: number;
@@ -505,7 +507,12 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
           {active ? (
             <>
               <p>Aposta em {modeLabel} <strong className="block tabular-nums">{formatMxc(session.betCents)}</strong></p>
-              {session.autoCashoutMultiplier && <p className="text-[#c9d9ce]">Retirada automática em {multiplierText(session.autoCashoutMultiplier)}×</p>}
+              {session.autoCashoutMultiplier && (
+                <p className="text-[#c9d9ce]">
+                  Retirada automática em {multiplierText(session.autoCashoutMultiplier)}×
+                  {session.cashoutCapped && ' (prêmio máximo desta rodada)'}
+                </p>
+              )}
               <button type="button" disabled={!ready || !!pending || estimate < 1.01 || beforeStart} onClick={() => void act('cashout')}
                 className="matrix-primary focus-ring w-full">Retirar aposta</button>
             </>

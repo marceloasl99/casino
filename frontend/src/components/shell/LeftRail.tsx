@@ -94,7 +94,7 @@ export default function LeftRail() {
         <div><dt>Apostas reais</dt><dd>{realBetting ? 'Liberadas' : 'Fechadas'}</dd></div>
         <div><dt>Cotação</dt><dd className="tabular-nums">1 XNO = 1.000 MXC</dd></div>
         <div><dt>Sorteios</dt><dd>Verificáveis (SHA-256)</dd></div>
-        <div><dt>Versão</dt><dd translate="no">6.0</dd></div>
+        <div><dt>Versão</dt><dd translate="no">7.0</dd></div>
       </dl>
     </aside>
   );

@@ -1,4 +1,4 @@
-# xCyber MatriX Casino — Master Technical Documentation (v6.0)
+# xCyber MatriX Casino — Master Technical Documentation (v7.0)
 
 [![Matrix Core Status](https://img.shields.io/badge/Matrix%20Core-OPERATIONAL%20v6.0-00FF41.svg?style=flat-square)](http://localhost)
 [![RNG Security](https://img.shields.io/badge/RNG-Cryptographic%20Node%20Crypto%20(No%20Math.random)-00D9FF.svg?style=flat-square)](http://localhost)
@@ -89,9 +89,10 @@ O sistema isola a lógica matemática em submódulos dedicados em `backend/src/m
 * **Estilos Visuais:** *Neon Grid HUD*, *Holo Table*, *Classic European*, *Retro Casino 50s*.
 
 ### 2.3 Caça-Níqueis (Slot Machines — 6 Máquinas & Jackpot Progressivo)
-* **Motor Backend:** Matrizes com pesos matemáticos configurados para RTP balanceado (~96%).
+* **Motor Backend:** Matrizes com pesos e tabelas de prêmios por máquina. Retorno medido por simulação na 7.0 (sem os 2% do jackpot): Morpheus 94,3%, Cyber Fruits 94,1%, Neon Vault 93,8%, The Oracle 88,5%, Matrix Code 50,6% e Red Pill 46,3%. As três primeiras foram corrigidas na 7.0 porque devolviam mais de 100%; ver [docs/banca.md](docs/banca.md).
 * **Jackpot Progressivo (um pote para demonstração e outro para saldo real):**
   * **O que o jogador vê:** apenas o **prêmio em jogo**, que é exatamente o valor creditado a quem acerta. Esse número aparece no caça-níqueis, no painel lateral e no lobby, com a conversão para XNO, e é atualizado em tempo real pelo evento `jackpot:update`.
+  * **Saldo real (v7.0):** o pote fica na banca, é formado só por contribuições dos giros e, no acerto, os 30% que não vão para o vencedor continuam no pote. As regras abaixo valem para o pote de demonstração.
   * **Regras internas da casa (não exibidas ao jogador):** cada giro pago soma 2% da aposta ao pote (`jackpot:slots:${mode}` no Redis, com reserva em memória); a chance de acerto é de 1 em 10.000 por giro, sorteada com `node:crypto`; no acerto, 70% do pote vai para o jogador e 30% ficam com a casa, e o pote volta à semente de 100.000 centavos. Esses parâmetros estão em `backend/src/modules/games/slots/jackpot.service.ts`.
   * **Separação garantida no código:** a API pública (`GET /api/games/slots/jackpot`, `GET /api/games/pulse`), o WebSocket, a resposta do giro e o histórico do jogador passam pela função `prizeFor`, que devolve só o prêmio. O pote interno, a contribuição do giro e a parcela da casa ficam no registro de auditoria da rodada, visível apenas na administração.
 * **Máquinas:**
@@ -123,6 +124,12 @@ O sistema isola a lógica matemática em submódulos dedicados em `backend/src/m
 * **Movimento e som:** animações quadro a quadro nos seis jogos e áudio sintetizado com música ambiente opcional. Tudo respeita a preferência "Reduzir movimento".
 * **Aplicativo instalável:** manifesto, ícones e imagem de compartilhamento. Defina `SITE_URL` no build do frontend para que os links de compartilhamento apontem para o domínio público.
 * **Minha conta:** página `/conta` com o e-mail da conta, troca de senha e encerramento de sessões; `/recuperar` para quem esqueceu a senha.
+
+### 2.9 Banca do cassino (v7.0)
+* **Saldo de prêmios:** todo prêmio em saldo real sai dele. Uma aposta só é aceita se o maior prêmio possível couber no saldo livre; o valor fica reservado até a rodada fechar.
+* **Retenção do lucro:** do lucro novo dos jogos, uma parte configurável (40% por padrão) fica com o cassino e o resto volta para o saldo de prêmios.
+* **Só para administradores:** cartão **Banca do cassino** em `/admin.html`, com aporte, retirada, regras e extrato. Rotas em `/api/admin/bank`.
+* Regras, exemplos e limites por jogo em [docs/banca.md](docs/banca.md).
 
 ### 2.8 Contas, e-mail e códigos de confirmação (v6.0)
 * **Cadastro com e-mail confirmado:** usuário, e-mail e senha. A conta recebe um código de 6 números e, até confirmar, joga só no modo demonstração: depósito e saque ficam fechados.
@@ -283,6 +290,7 @@ Caixa Nano e contas (usam Postgres e Redis descartáveis, com banco cujo nome co
 ```bash
 NANO_TEST_DATABASE_URL=postgresql://... NANO_TEST_REDIS_URL=redis://... node scripts/nano-cashier/e2e.mjs
 MATRIX_TEST_DATABASE_URL=postgresql://... MATRIX_TEST_REDIS_URL=redis://... node scripts/accounts/e2e.mjs
+MATRIX_TEST_DATABASE_URL=postgresql://... MATRIX_TEST_REDIS_URL=redis://... node scripts/bank/e2e.mjs
 ```
 
 A suíte móvel usa Playwright e Chromium. Consulte os detalhes da [homologação](docs/mobile-demo.md).

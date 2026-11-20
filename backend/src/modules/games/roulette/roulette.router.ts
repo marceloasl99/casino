@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { RouletteEngine, RouletteVariant, RouletteBet } from './roulette.engine';
 import { requireAuth, AuthenticatedRequest } from '../../auth/auth.middleware';
 import { WalletService } from '../../wallet/wallet.service';
+import { BankService, BankLimitError } from '../../bank/bank.service';
 import prisma from '../../../utils/db';
 import { publishRoundByUserId } from '../../../utils/liveFeed';
 
@@ -27,6 +28,10 @@ router.post('/spin', requireAuth, async (req: AuthenticatedRequest, res: Respons
 
     const totalStakeCents = sanitizedBets.reduce((sum, b) => sum + b.amountCents, 0);
     const normalizedMode = mode === 'REAL' ? 'REAL' : 'DEMO';
+    // Saldo real: o melhor número possível para estas apostas define quanto a banca precisa ter reservado.
+    const exposureCents = normalizedMode === 'REAL'
+      ? Math.max(0, RouletteEngine.maxWinCents(variant as RouletteVariant, sanitizedBets) - totalStakeCents)
+      : 0;
 
     // Atomically create session and deduct stake
     const session = await prisma.$transaction(async (tx) => {
@@ -47,6 +52,9 @@ router.post('/spin', requireAuth, async (req: AuthenticatedRequest, res: Respons
         BigInt(totalStakeCents),
         created.id
       );
+      if (normalizedMode === 'REAL') {
+        await BankService.reserve(tx, created.id, BigInt(exposureCents), exposureCents / totalStakeCents, 'Total apostado');
+      }
 
       return created;
     });
@@ -56,6 +64,9 @@ router.post('/spin', requireAuth, async (req: AuthenticatedRequest, res: Respons
 
     // Credit winnings and save game round
     const createdRound = await prisma.$transaction(async (tx) => {
+      if (normalizedMode === 'REAL') {
+        await BankService.settle(tx, session.id, BigInt(spinResult.totalBetCents), BigInt(spinResult.totalWinCents));
+      }
       if (spinResult.totalWinCents > 0) {
         await WalletService.creditWin(
           tx,
@@ -103,6 +114,7 @@ router.post('/spin', requireAuth, async (req: AuthenticatedRequest, res: Respons
       spinResult,
     });
   } catch (err: any) {
+    if (err instanceof BankLimitError) return res.status(err.status).json({ error: err.message, code: err.code, maxBetCents: err.maxBetCents });
     return res.status(400).json({ error: err.message });
   }
 });

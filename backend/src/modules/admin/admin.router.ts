@@ -7,6 +7,8 @@ import { emitWalletUpdate } from '../../utils/liveFeed';
 import { activitySnapshot } from './activity';
 import prisma from '../../utils/db';
 import { gameOdds, savedOdds, stageOdds } from '../../config/gameOdds';
+import { BankService } from '../bank/bank.service';
+import { recordAdminAction } from './audit';
 
 const router = Router();
 
@@ -17,6 +19,45 @@ router.get('/activity', async (_req, res, next) => {
   try { res.set('Cache-Control', 'no-store').json(await activitySnapshot()); }
   catch (error) { next(error); }
 });
+// ── Banca do cassino: só administradores, mesmo quando o painel de gestão está aberto sem login ──
+router.get('/bank', async (_req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store').json(await BankService.summary());
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Falha ao consultar a banca.' });
+  }
+});
+
+const bankMoves = {
+  allocate: ['BANK_ALLOCATE', BankService.allocate.bind(BankService)],
+  withdraw: ['BANK_WITHDRAW_POOL', BankService.withdrawPool.bind(BankService)],
+  'retained-to-pool': ['BANK_RETAINED_TO_POOL', BankService.retainedToPool.bind(BankService)],
+  'withdraw-retained': ['BANK_WITHDRAW_RETAINED', BankService.withdrawRetained.bind(BankService)],
+} as const;
+
+router.post('/bank/:move', async (req: AuthenticatedRequest, res) => {
+  const move = bankMoves[req.params.move as keyof typeof bankMoves];
+  if (!move) return res.status(404).json({ error: 'Operação desconhecida.' });
+  try {
+    const note = typeof req.body?.note === 'string' ? req.body.note : undefined;
+    const summary = await move[1](req.body?.amountMxc, req.user!.username, note);
+    await recordAdminAction(req, move[0], null, { amountMxc: Number(req.body?.amountMxc), ...(note ? { reason: note.slice(0, 200) } : {}) });
+    return res.json(summary);
+  } catch (error) {
+    return res.status(400).json({ error: error instanceof Error ? error.message : 'Operação recusada.' });
+  }
+});
+
+router.put('/bank/config', async (req: AuthenticatedRequest, res) => {
+  try {
+    const summary = await BankService.configure({ retainPercent: req.body?.retainPercent, maxRoundPercent: req.body?.maxRoundPercent }, req.user!.username);
+    await recordAdminAction(req, 'BANK_CONFIG', null, { retainPercent: summary.retainPercent, maxRoundPercent: summary.maxRoundPercent });
+    return res.json(summary);
+  } catch (error) {
+    return res.status(400).json({ error: error instanceof Error ? error.message : 'Configuração recusada.' });
+  }
+});
+
 router.get('/game-odds', (_req, res) => res.json({ active: gameOdds, saved: savedOdds() }));
 router.put('/game-odds', (req, res) => {
   try {

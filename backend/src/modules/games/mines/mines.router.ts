@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { MinesEngine, MinesState } from './mines.engine';
 import { requireAuth, AuthenticatedRequest } from '../../auth/auth.middleware';
 import { WalletService } from '../../wallet/wallet.service';
+import { BankService, BankLimitError } from '../../bank/bank.service';
 import prisma from '../../../utils/db';
 import { publishRoundByUserId } from '../../../utils/liveFeed';
 
@@ -83,6 +84,10 @@ router.post('/start', requireAuth, async (req: AuthenticatedRequest, res: Respon
         clientSeed: typeof clientSeed === 'string' ? clientSeed.trim().slice(0, 64) || undefined : undefined,
       });
       await WalletService.deductStake(tx, userId, normalizedMode, BigInt(betAmount), session.id);
+      // Saldo real: a banca reserva o prêmio da primeira casa. Cada casa seguinte amplia a reserva antes de abrir.
+      if (normalizedMode === 'REAL') {
+        await BankService.reserve(tx, session.id, BigInt(Math.max(0, Math.floor(betAmount * state.nextMultiplier) - betAmount)), state.nextMultiplier - 1);
+      }
       await tx.gameSession.update({ where: { id: session.id }, data: { state: serialize(state) } });
       return { state, conflict: false };
     });
@@ -92,6 +97,7 @@ router.post('/start', requireAuth, async (req: AuthenticatedRequest, res: Respon
     }
     return res.json({ session: sanitizeForClient(outcome.state) });
   } catch (err: any) {
+    if (err instanceof BankLimitError) return res.status(err.status).json({ error: err.message, code: err.code, maxBetCents: err.maxBetCents });
     return res.status(400).json({ error: err.message });
   }
 });
@@ -119,6 +125,16 @@ async function play(req: AuthenticatedRequest, res: Response) {
       if (req.path === '/reveal') {
         const tileIndex = Number(req.body?.tileIndex);
         if (state.revealedTiles.includes(tileIndex)) return { state };
+        if (state.mode === 'REAL') {
+          // Antes de abrir: o prêmio da próxima casa precisa caber na banca. Se não couber, a rodada para de
+          // crescer e o jogador retira o que já acumulou (que está reservado). As minas não mudam de lugar.
+          try {
+            await BankService.reserve(tx, state.sessionId, BigInt(Math.max(0, Math.floor(state.betCents * state.nextMultiplier) - state.betCents)));
+          } catch (error) {
+            if (!(error instanceof BankLimitError)) throw error;
+            throw new BankLimitError(`Esta rodada chegou ao prêmio máximo da mesa no momento. Retire para receber ${(state.payoutCents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} MXC.`);
+          }
+        }
         MinesEngine.revealTile(state, tileIndex);
       } else {
         MinesEngine.cashout(state);
@@ -128,6 +144,7 @@ async function play(req: AuthenticatedRequest, res: Response) {
         data: { state: serialize(state), status: state.isGameOver ? 'COMPLETED' : 'ACTIVE' },
       });
       if (!state.isGameOver) return { state };
+      if (state.mode === 'REAL') await BankService.settle(tx, state.sessionId, BigInt(state.betCents), BigInt(state.payoutCents));
       await WalletService.creditWin(tx, userId, state.mode, BigInt(state.payoutCents), state.sessionId);
       const round = await tx.gameRound.create({
         data: {
@@ -149,6 +166,7 @@ async function play(req: AuthenticatedRequest, res: Response) {
     }
     return res.json({ session: sanitizeForClient(state) });
   } catch (err: any) {
+    if (err instanceof BankLimitError) return res.status(err.status).json({ error: err.message, code: err.code, maxBetCents: err.maxBetCents });
     return res.status(400).json({ error: err.message });
   }
 }

@@ -7,6 +7,8 @@ export interface CrashState {
   mode: 'DEMO' | 'REAL';
   betCents: number;
   autoCashoutMultiplier?: number;
+  /** A retirada automática foi fixada (ou reduzida) pelo limite de prêmios da mesa, não pelo jogador. */
+  cashoutCapped?: boolean;
   crashPoint: number;
   cashedOutMultiplier?: number;
   payoutCents: number;
