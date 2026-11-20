@@ -589,3 +589,39 @@ html[data-motion=full] .ranking-board li { animation: rise-in var(--dur-panel) v
 html[data-motion=full] .ranking-board li:nth-child(2) { animation-delay: 40ms; }
 html[data-motion=full] .ranking-board li:nth-child(3) { animation-delay: 80ms; }
 html[data-motion=full] .ranking-board li:nth-child(n+4) { animation-delay: 120ms; }
+
+/* ── v6.0: Minha conta, códigos por e-mail e aviso de confirmação ─────────── */
+.account-card { display: grid; gap: .75rem; padding: 1.1rem 1.15rem 1.2rem; border: 1px solid #1f3a2b; border-radius: .9rem; background: #0a1510; }
+.account-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.account-card-head h2 { font-size: 1.0625rem; font-weight: 700; color: #fff; }
+.account-chip { display: inline-flex; align-items: center; gap: .35rem; min-height: 1.75rem; padding: 0 .65rem; border: 1px solid; border-radius: 999px; font-size: .8125rem; font-weight: 600; }
+.account-chip[data-state=ok] { border-color: #2f6a48; background: #0f2a1c; color: #a6f7c1; }
+.account-chip[data-state=wait] { border-color: #6f5c1c; background: #2a2208; color: #ffe08a; }
+.account-chip[data-state=none] { border-color: #3a4a41; background: #111c16; color: #c5d3ca; }
+.account-value { font: 600 1rem/1.4 'JetBrains Mono', ui-monospace, monospace; color: #f2f7f4; overflow-wrap: anywhere; }
+.account-text { max-width: 62ch; font-size: .9375rem; line-height: 1.55; color: #c5d3ca; }
+.account-note { font-size: .8125rem; line-height: 1.5; color: #9fb6a9; }
+.account-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .75rem 1.25rem; }
+.account-facts dt { font-size: .8125rem; color: #9fb6a9; }
+.account-facts dd { font-weight: 600; color: #f2f7f4; overflow-wrap: anywhere; }
+.account-link { color: var(--mint); text-decoration: underline; text-underline-offset: 3px; }
+.account-form { display: grid; gap: .5rem; max-width: 26rem; }
+.account-form label { margin-top: .25rem; font-size: .875rem; font-weight: 600; color: #dfe9e2; }
+.account-input, .code-input { width: 100%; min-height: 2.75rem; padding: 0 .8rem; border: 1px solid #28503b; border-radius: .6rem; background: #030605; color: #f2f7f4; font-size: 1rem; }
+.account-input:disabled, .code-input:disabled { opacity: .6; }
+.code-input { max-width: 13rem; padding-left: calc(.8rem + .35em); font: 700 1.5rem/1 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .35em; text-align: center; }
+.code-input::placeholder { color: #3d5347; }
+.account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-top: .35rem; }
+.account-primary, .account-quiet, .account-danger { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1.1rem; border-radius: .6rem; font-size: .9375rem; font-weight: 600; }
+.account-primary { background: #00ff41; color: #04120a; font-weight: 700; }
+.account-primary:hover { background: #5cff86; }
+.account-quiet { border: 1px solid #28503b; color: var(--mint); }
+.account-quiet:hover { border-color: var(--mint); background: #0d1a14; }
+.account-danger { border: 1px solid #5c2733; color: #fda4af; }
+.account-danger:hover { background: #2a0f16; }
+.account-primary:disabled, .account-quiet:disabled, .account-danger:disabled { opacity: .5; cursor: not-allowed; }
+.account-error { font-size: .875rem; color: #fda4af; }
+.account-done { font-size: .875rem; color: #a6f7c1; }
+.email-banner { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .9rem; margin-bottom: 1rem; padding: .35rem .9rem; border: 1px solid #6f5c1c; border-radius: .8rem; background: #231c07; color: #ffeeb5; font-size: .875rem; }
+.email-banner a { display: inline-flex; align-items: center; min-height: 2.5rem; font-weight: 700; color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+

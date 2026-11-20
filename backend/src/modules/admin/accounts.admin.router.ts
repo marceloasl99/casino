@@ -1,13 +1,13 @@
 import { Router, Request, Response } from 'express';
 import type { Prisma } from '@prisma/client';
 import prisma from '../../utils/db';
-import type { AuthenticatedRequest } from '../auth/auth.middleware';
 import { AuthError, AuthService, normalizeEmail } from '../auth/auth.service';
 import { CodeError, issueCode } from '../auth/email-code.service';
 import { forgetAccountState } from '../auth/account-state';
 import { emailStatus, sendEmail } from '../email/mailer';
 import { noticeEmail } from '../email/templates';
 import { configuredNetwork } from '../nano/cashier';
+import { recordAdminAction as record } from './audit';
 
 /**
  * Gestão de contas para o painel (`admin.html`): lista e busca, e-mail e confirmação, bloqueio,
@@ -17,17 +17,12 @@ import { configuredNetwork } from '../nano/cashier';
 const router = Router();
 
 const formatMxc = (cents: bigint) => `${cents / 100n}.${(cents % 100n).toString().padStart(2, '0')}`;
-const actorOf = (req: Request) => (req as AuthenticatedRequest).user?.username ?? 'painel sem login';
 
 function fail(res: Response, error: unknown) {
   if (error instanceof CodeError) return res.status(error.status).json({ error: error.message, code: error.code, ...error.extra });
   if (error instanceof AuthError) return res.status(error.status).json({ error: error.message, code: error.code });
   console.error('[ADMIN] Erro na gestão de contas:', error);
   return res.status(500).json({ error: 'Não foi possível concluir a operação.' });
-}
-
-async function record(req: Request, action: string, targetUserId: string | null, details?: Prisma.InputJsonValue) {
-  await prisma.adminAction.create({ data: { actor: actorOf(req), action, targetUserId, details } });
 }
 
 async function target(id: string) {

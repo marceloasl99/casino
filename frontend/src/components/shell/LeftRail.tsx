@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { History, LifeBuoy, LogIn, Star, Trophy, Wallet } from 'lucide-react';
+import { History, LifeBuoy, LogIn, Star, Trophy, UserRound, Wallet } from 'lucide-react';
 import { catalog, tableByHref, type CatalogTable } from '../../lib/catalog';
 import { useLibrary } from '../../lib/library';
 import { useCasinoStore } from '../../lib/store';
@@ -21,6 +21,7 @@ export default function LeftRail() {
   const shortcuts = [...favorites, ...recent.filter((href) => !favorites.includes(href))]
     .map((href) => tableByHref(href)).filter((table): table is CatalogTable => !!table).slice(0, 5);
   const account = [
+    ...(token ? [{ href: '/conta', label: 'Minha conta', Icon: UserRound }] : []),
     { href: '/wallet', label: 'Carteira', Icon: Wallet },
     { href: '/history', label: 'Histórico e verificação', Icon: History },
     { href: '/ranking', label: 'Ranking', Icon: Trophy },

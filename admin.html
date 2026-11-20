@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>xCyber MatriX · Painel Admin Crypto</title>
+  <title>xCyber MatriX · Painel de Gestão</title>
   <style>
     :root {
       color-scheme: dark;
@@ -50,7 +50,7 @@
     #env-bar.sim  { background: #d97706; color: #000; display: block; }
     #env-bar.off  { background: #374151; color: #d1d5db; display: block; }
 
-    .wrap { max-width: 1360px; margin: 0 auto; padding: 20px; display: grid; gap: 18px; }
+    .wrap { max-width: 1360px; margin: 0 auto; padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 
     /* ── HEADER ── */
     .header {
@@ -195,7 +195,7 @@
     .toast {
       background: #132118; border: 1px solid var(--border-strong);
       border-radius: 10px; padding: 12px 16px;
-      font-size: .88rem; min-width: 220px; max-width: 340px;
+      font-size: .88rem; min-width: 220px; max-width: 340px; overflow-wrap: anywhere;
       box-shadow: 0 8px 24px rgba(0,0,0,.5);
       animation: slideIn .2s ease;
       pointer-events: auto;
@@ -249,6 +249,48 @@
     #refresh-btn .spinner { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: none; }
     #refresh-btn.loading .spinner { display: inline-block; }
 
+    /* ── GESTÃO DE CONTAS E E-MAILS ── */
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    .toolbar .grow { flex: 1; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    button.chip { min-height: 30px; padding: 3px 10px; border-radius: 999px; font-size: .78rem; background: transparent; border-color: var(--border); color: var(--muted); }
+    button.chip[aria-pressed=true] { background: rgba(0,255,65,.12); border-color: var(--accent); color: var(--accent-soft); }
+    .tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: .7rem; font-weight: 700; white-space: nowrap; }
+    .tag-ok   { background: rgba(0,255,65,.1); color: var(--accent); }
+    .tag-wait { background: rgba(250,204,21,.12); color: var(--warn); }
+    .tag-none { background: rgba(100,116,139,.18); color: var(--muted); }
+    .tag-bad  { background: rgba(251,113,133,.14); color: var(--danger); }
+    .tag-info { background: rgba(56,189,248,.12); color: var(--info); }
+    .cell-sub { display: block; max-width: 280px; color: var(--muted); font-size: .74rem; margin-top: 2px; overflow-wrap: anywhere; }
+    /* E-mails inteiros em uma linha: a tabela rola de lado dentro do quadro em vez de quebrar o endereço letra a letra. */
+    .mail { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: .82rem; overflow-wrap: break-word; }
+    td .mail { white-space: nowrap; }
+    .pager { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 10px; }
+    button.btn-danger { background: rgba(251,113,133,.1); border-color: var(--danger); color: var(--danger); }
+    button.btn-danger:hover { background: rgba(251,113,133,.2); }
+    dialog.sheet {
+      margin: auto; width: min(100% - 24px, 780px); max-height: 90vh; overflow: auto;
+      background: var(--panel); color: var(--text);
+      border: 1px solid var(--border-strong); border-radius: 14px; padding: 18px;
+    }
+    dialog.sheet::backdrop { background: rgba(0,0,0,.78); }
+    .sheet h3 { font-size: .9rem; color: var(--accent-soft); }
+    .sheet section { display: grid; gap: 8px; padding-top: 12px; margin-top: 12px; border-top: 1px solid rgba(22,73,46,.5); }
+    .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 16px; margin-top: 12px; }
+    .facts dt { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .facts dd { font-size: .88rem; overflow-wrap: anywhere; }
+    .facts .wide { grid-column: span 2; }
+    @media (max-width: 480px) { .facts .wide { grid-column: auto; } }
+    .mail-body {
+      white-space: pre-wrap; word-break: break-word; background: #030705;
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-top: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: .8rem;
+      max-height: 320px; overflow: auto;
+    }
+    .notice-box { border: 1px solid var(--warn); background: rgba(250,204,21,.07); border-radius: 10px; padding: 10px 12px; font-size: .85rem; }
+    .check { display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; color: var(--text); cursor: pointer; }
+    .check input { width: auto; min-height: auto; accent-color: var(--accent); cursor: pointer; }
+
     footer { text-align: center; padding: 20px; color: var(--muted); font-size: .78rem; }
     footer a { color: var(--muted); }
 
@@ -268,7 +310,7 @@
   <!-- Header -->
   <div class="header card" style="padding:14px 18px;">
     <div class="row" style="gap:12px;">
-      <h1>⚡ <span>xCyber MatriX</span> · Painel Admin Crypto</h1>
+      <h1>⚡ <span>xCyber MatriX</span> · Painel de Gestão</h1>
       <span id="mode-badge" class="badge off"><span class="dot"></span> Carregando…</span>
     </div>
     <div class="row" style="gap:8px;">
@@ -351,7 +393,8 @@
       <div class="stat-box"><div class="stat-label">Total Depositado</div><div class="stat-value" id="s-deposited">–</div></div>
       <div class="stat-box"><div class="stat-label">Total Sacado</div><div class="stat-value" id="s-withdrawn">–</div></div>
       <div class="stat-box"><div class="stat-label">Saques Pendentes</div><div class="stat-value" id="s-pending">–</div></div>
-      <div class="stat-box"><div class="stat-label">Saldo Total (MXC)</div><div class="stat-value" id="s-mxc">–</div></div>
+      <div class="stat-box"><div class="stat-label">Apostado (saldo real)</div><div class="stat-value" id="s-staked">–</div></div>
+      <div class="stat-box"><div class="stat-label">Resultado da casa (saldo real)</div><div class="stat-value" id="s-house">–</div></div>
     </div>
   </div>
 
@@ -364,30 +407,81 @@
   </div>
 
   <!-- Usuários -->
-  <div class="card">
-    <h2><span class="ico">👥</span> Usuários & Carteiras</h2>
-    <div class="row" style="margin-bottom:12px;gap:8px;">
+  <div class="card" id="users-card">
+    <h2><span class="ico">👥</span> Usuários</h2>
+    <div class="toolbar">
+      <input id="user-search" type="search" placeholder="Buscar por usuário ou e-mail" aria-label="Buscar por usuário ou e-mail" style="width:min(100%,280px);" />
+      <div class="chips" id="user-filters" role="group" aria-label="Filtrar contas"></div>
+      <span class="grow"></span>
       <button class="btn-sm" onclick="createTestUser()">➕ Criar usuário de teste</button>
       <button class="btn-sm btn-warn" onclick="resetDevAccounts()">🗑 Limpar contas DEV</button>
     </div>
+    <div id="test-user-box" class="notice-box" style="display:none;margin-bottom:12px;"></div>
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
             <th>Usuário</th>
-            <th>Role</th>
+            <th>E-mail</th>
+            <th>Situação</th>
             <th>Saldo REAL (MXC)</th>
             <th>Saldo DEMO (MXC)</th>
             <th>Endereço Nano</th>
+            <th>Cadastro · último acesso</th>
             <th>Ações</th>
           </tr>
         </thead>
         <tbody id="users-table">
-          <tr><td colspan="6" class="muted" style="text-align:center;padding:16px;">Carregando…</td></tr>
+          <tr><td colspan="8" class="muted" style="text-align:center;padding:16px;">Carregando…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <span class="muted" id="users-count">–</span>
+      <div class="row" style="gap:6px;">
+        <button class="btn-sm" id="users-prev">← Anterior</button>
+        <span class="muted" id="users-page">–</span>
+        <button class="btn-sm" id="users-next">Próxima →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- E-mails -->
+  <div class="card" id="emails-card">
+    <h2><span class="ico">✉️</span> E-mails enviados</h2>
+    <p class="muted" id="email-config">–</p>
+    <div class="toolbar" style="margin-top:10px;">
+      <input id="email-test-to" type="email" placeholder="endereço para o teste" aria-label="Endereço para o e-mail de teste" style="width:min(100%,260px);" />
+      <button class="btn-sm" onclick="sendTestEmail()">✉️ Enviar e-mail de teste</button>
+      <span class="grow"></span>
+      <button class="btn-sm" onclick="loadEmails()">🔄 Atualizar</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Data</th><th>Para</th><th>Usuário</th><th>Tipo</th><th>Situação</th><th>Mensagem</th></tr>
+        </thead>
+        <tbody id="emails-table">
+          <tr><td colspan="6" class="muted" style="text-align:center;padding:16px;">–</td></tr>
         </tbody>
       </table>
     </div>
   </div>
+
+  <!-- Registro das ações de gestão -->
+  <details class="card" id="actions-card">
+    <summary>🧾 Registro das ações de gestão</summary>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Data</th><th>Quem</th><th>Ação</th><th>Conta</th><th>Detalhes</th></tr>
+        </thead>
+        <tbody id="actions-table">
+          <tr><td colspan="5" class="muted" style="text-align:center;padding:16px;">–</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
 
   <!-- Grid 2 colunas: depósitos + saques -->
   <div class="grid-2">
@@ -413,7 +507,7 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Usuário</th><th>XNO</th><th>Confirmado</th><th>Rede</th><th>Data</th></tr>
+            <tr><th>Usuário</th><th>XNO</th><th>Situação</th><th>Rede</th><th>Data</th></tr>
           </thead>
           <tbody id="withdrawals-table">
             <tr><td colspan="5" class="muted" style="text-align:center;padding:16px;">–</td></tr>
@@ -442,11 +536,11 @@
             <option value="demo">DEMO (MXC)</option>
           </select>
         </label>
-        <label>Valor em centavos (positivo = crédito, negativo = débito)
-          <input id="adj-amount" type="number" placeholder="ex: 100000 (= 1000 MXC)" />
+        <label>Valor em MXC (positivo = crédito, negativo = débito)
+          <input id="adj-amount" type="number" step="0.01" placeholder="ex.: 1000 (crédito de 1.000,00 MXC)" />
         </label>
         <label>Motivo (opcional)
-          <input id="adj-reason" type="text" placeholder="Ajuste manual admin" />
+          <input id="adj-reason" type="text" maxlength="200" placeholder="Fica no livro-razão e no registro de ações" />
         </label>
         <button onclick="adjustBalance()">💸 Aplicar ajuste</button>
       </div>
@@ -456,7 +550,7 @@
         <p class="muted" style="font-size:.8rem;">Apenas em modo SIM. Injeta XNO na carteira Nano do usuário.</p>
         <label>Usuário
           <select id="sim-user">
-            <option value="">Todos / qualquer</option>
+            <option value="">Selecione…</option>
           </select>
         </label>
         <label>Quantidade XNO
@@ -505,6 +599,25 @@
 
 </div>
 
+<!-- Ficha da conta -->
+<dialog id="user-dialog" class="sheet" aria-labelledby="user-dialog-title">
+  <div class="row between">
+    <h2 id="user-dialog-title" style="font-size:1.05rem;color:#fff;">Conta</h2>
+    <button class="btn-sm" id="user-dialog-close">Fechar</button>
+  </div>
+  <div id="user-dialog-body"></div>
+</dialog>
+
+<!-- Texto de um e-mail da caixa de saída -->
+<dialog id="mail-dialog" class="sheet" aria-labelledby="mail-dialog-title">
+  <div class="row between">
+    <h2 id="mail-dialog-title" style="font-size:1.05rem;color:#fff;">Mensagem</h2>
+    <button class="btn-sm" id="mail-dialog-close">Fechar</button>
+  </div>
+  <p class="muted" id="mail-dialog-meta" style="margin-top:8px;"></p>
+  <div class="mail-body" id="mail-dialog-body"></div>
+</dialog>
+
 <!-- Toast container -->
 <div id="toast-container"></div>
 
@@ -517,6 +630,14 @@
   function getBase() {
     return (document.getElementById('api-base').value.trim().replace(/\/$/, '')) || DEFAULT_BASE;
   }
+
+  // ── ESCAPE ──
+  // Tudo que vem do banco ou do nó (nomes, e-mails, motivos, mensagens de erro) passa por aqui antes de virar HTML.
+  const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  function esc(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (char) => ESCAPES[char]);
+  }
+  const post = (body) => ({ method: 'POST', body: JSON.stringify(body || {}) });
 
   // ── TOAST ──
   function toast(msg, type = 'ok', duration = 4000) {
@@ -551,24 +672,16 @@
   window.copyText = copyText;
 
   // ── FORMAT ──
-  function fmtCents(c) {
-    if (c == null) return '–';
-    const n = Number(c);
-    return (n / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' MXC';
+  /** Valor que a API já entrega em MXC, como "1234.50". */
+  function fmtMxc(value) {
+    const n = Number(value);
+    if (value == null || value === '' || !Number.isFinite(n)) return '–';
+    return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' MXC';
   }
   function fmtDate(d) {
     if (!d) return '–';
     return new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   }
-  function rawToXno(raw) {
-    if (!raw) return '–';
-    const units = BigInt('1' + '0'.repeat(30));
-    const v = BigInt(raw);
-    const whole = v / units;
-    const frac = (v % units).toString().padStart(30, '0').replace(/0+$/, '');
-    return whole.toString() + (frac ? '.' + frac : '') + ' XNO';
-  }
-
   // ── ENVIRONMENT BAR ──
   function updateEnvBar(mode) {
     const bar = document.getElementById('env-bar');
@@ -622,6 +735,7 @@
     try {
       const d = await api('/state');
       renderState(d);
+      await Promise.all([loadUsers(), loadEmails(), loadActions()]);
     } catch(e) {
       toast('Erro ao carregar estado: ' + e.message, 'err');
     } finally {
@@ -644,10 +758,11 @@
     // Stats
     const st = d.stats || {};
     document.getElementById('s-users').textContent = st.totalUsers ?? '–';
-    document.getElementById('s-deposited').textContent = st.totalDepositedMxc != null ? fmtCents(st.totalDepositedMxc) : '–';
-    document.getElementById('s-withdrawn').textContent = st.totalWithdrawnMxc != null ? fmtCents(st.totalWithdrawnMxc) : '–';
+    document.getElementById('s-deposited').textContent = fmtMxc(st.totalDepositedMxc);
+    document.getElementById('s-withdrawn').textContent = fmtMxc(st.totalWithdrawnMxc);
     document.getElementById('s-pending').textContent = st.pendingNanoWithdrawalsCount ?? '–';
-    document.getElementById('s-mxc').textContent = st.totalRealBalanceMxc != null ? fmtCents(st.totalRealBalanceMxc) : '–';
+    document.getElementById('s-staked').textContent = fmtMxc(st.totalStakedMxc);
+    document.getElementById('s-house').textContent = fmtMxc(st.houseProfitMxc);
 
     // Nano node
     renderNanoNode(d.rpcHealth, cfg);
@@ -655,51 +770,53 @@
     // Wallet
     document.getElementById('wallet-id-display').textContent = cfg.walletId || '–';
 
-    // Users
-    renderUsers(d.users || []);
+    // Listas de usuário das operações manuais (a tabela de contas tem carga própria, com busca e páginas)
+    fillUserSelects(d.users || []);
 
-    // Deposits
-    renderDeposits(d.deposits || []);
-
-    // Withdrawals
-    renderWithdrawals(d.withdrawals || []);
+    // Depósitos e saques da rede em uso
+    renderDeposits(d.deposits || [], cfg.network);
+    renderWithdrawals(d.withdrawals || [], cfg.network);
   }
 
   function renderNanoNode(h, cfg) {
     const el = document.getElementById('nano-node-content');
     if (!h || !h.ok) {
-      el.innerHTML = `<p class="muted">Nó offline ou não configurado. ${h?.error || ''}</p>`;
+      el.innerHTML = `<p class="muted">Nó offline ou não configurado. ${esc(h?.error || '')}</p>`;
       return;
     }
-    const pct = h.count > 0 ? Math.min(100, Math.round(h.cemented / h.count * 100)) : 0;
+    const blocks = h.blockCount || {};
+    const count = Number(blocks.count || 0);
+    const cemented = Number(blocks.cemented || 0);
+    const pct = count > 0 ? Math.min(100, Math.round(cemented / count * 100)) : 0;
+    const wallet = h.walletInfo;
     el.innerHTML = `
       <div class="grid-stats" style="margin-bottom:14px;">
-        <div class="stat-box"><div class="stat-label">Rede</div><div class="stat-value" style="font-size:.95rem;">${h.network || cfg.network || '–'}</div></div>
-        <div class="stat-box"><div class="stat-label">Blocos Totais</div><div class="stat-value">${Number(h.count||0).toLocaleString('pt-BR')}</div></div>
-        <div class="stat-box"><div class="stat-label">Cimentados</div><div class="stat-value">${Number(h.cemented||0).toLocaleString('pt-BR')}</div></div>
-        <div class="stat-box"><div class="stat-label">Sincronizado</div><div class="stat-value">${pct}%</div></div>
-        <div class="stat-box"><div class="stat-label">Versão</div><div class="stat-value" style="font-size:.85rem;">${h.nodeVendor || h.version || '–'}</div></div>
+        <div class="stat-box"><div class="stat-label">Rede</div><div class="stat-value" style="font-size:.95rem;">${esc(h.network || cfg.network || '–')}</div></div>
+        <div class="stat-box"><div class="stat-label">Blocos recebidos</div><div class="stat-value">${count.toLocaleString('pt-BR')}</div></div>
+        <div class="stat-box"><div class="stat-label">Blocos confirmados</div><div class="stat-value">${cemented.toLocaleString('pt-BR')}</div></div>
+        <div class="stat-box"><div class="stat-label">Na fila para conferir</div><div class="stat-value">${Number(blocks.unchecked || 0).toLocaleString('pt-BR')}</div></div>
+        <div class="stat-box"><div class="stat-label">Saldo da carteira do nó</div><div class="stat-value" style="font-size:.95rem;">${wallet ? esc(wallet.balanceXno) + ' XNO' : '–'}</div></div>
+        <div class="stat-box"><div class="stat-label">Contas na carteira</div><div class="stat-value">${wallet ? Number(wallet.accountsCount).toLocaleString('pt-BR') : '–'}</div></div>
       </div>
-      <div class="stat-label" style="margin-bottom:4px;">Progresso de sincronização</div>
+      <div class="stat-label" style="margin-bottom:4px;">Confirmados sobre recebidos: ${pct}%</div>
       <div class="sync-bar-wrap"><div class="sync-bar" style="width:${pct}%"></div></div>
-      <p class="muted" style="margin-top:6px;font-size:.78rem;">RPC: <span class="mono">${cfg.rpcUrl || '–'}</span></p>
+      <p class="muted" style="margin-top:6px;font-size:.78rem;">RPC: <span class="mono">${esc(cfg.rpcUrl || '–')}</span></p>
     `;
   }
 
   function netBadge(net) {
     const cls = net === 'live' ? 'net-live' : net === 'dev' ? 'net-dev' : 'net-sim';
-    return `<span class="net-badge ${cls}">${net || '?'}</span>`;
+    return `<span class="net-badge ${cls}">${esc(net || '?')}</span>`;
   }
 
-  function renderUsers(users) {
-    const tb = document.getElementById('users-table');
+  function fillUserSelects(users) {
     const selAdj  = document.getElementById('adj-user');
     const selSim  = document.getElementById('sim-user');
     const selSync = document.getElementById('sync-user');
     [selAdj, selSim, selSync].forEach(s => {
       const prevVal = s.value;
       s.innerHTML = s === selSim
-        ? '<option value="">Todos / qualquer</option>'
+        ? '<option value="">Selecione…</option>'
         : '<option value="">Selecione…</option>';
       users.forEach(u => {
         const opt = new Option(u.username, u.id);
@@ -707,8 +824,82 @@
       });
       if (prevVal) s.value = prevVal;
     });
+  }
+
+  // ── CONTAS ──
+  const usersView = { search: '', filter: 'all', page: 1, pageSize: 25, total: 0, ticket: 0 };
+  const USER_FILTERS = [
+    ['all', 'Todas', 'all'],
+    ['verified', 'E-mail confirmado', 'verified'],
+    ['unverified', 'Aguardando confirmação', 'unverified'],
+    ['noemail', 'Sem e-mail', 'noEmail'],
+    ['blocked', 'Bloqueadas', 'blocked'],
+  ];
+  const PURPOSES = {
+    VERIFY_EMAIL: 'Confirmação de e-mail', CHANGE_EMAIL: 'Troca de e-mail', RESET_PASSWORD: 'Redefinição de senha',
+    WITHDRAW: 'Código de saque', EMAIL_CHANGED: 'Aviso de e-mail trocado', PASSWORD_CHANGED: 'Aviso de senha trocada', TEST: 'Teste de envio',
+  };
+  const ADMIN_ACTIONS = {
+    EMAIL_MARKED_VERIFIED: 'E-mail marcado como confirmado', EMAIL_MARKED_UNVERIFIED: 'Confirmação do e-mail desmarcada',
+    VERIFICATION_RESENT: 'Código de confirmação reenviado', EMAIL_SET: 'E-mail alterado', ACCOUNT_BLOCKED: 'Conta bloqueada',
+    ACCOUNT_UNBLOCKED: 'Conta desbloqueada', SESSIONS_REVOKED: 'Sessões encerradas', PASSWORD_RESET_SENT: 'Código de redefinição de senha enviado',
+    EMAIL_TEST: 'E-mail de teste', MODE_CHANGED: 'Modo do caixa alterado', REAL_BETTING_SET: 'Apostas reais ligadas ou desligadas',
+    DEPOSIT_SIMULATED: 'Depósito simulado', TEST_WITHDRAWAL: 'Saque disparado pela gestão', BALANCE_ADJUSTED: 'Saldo ajustado',
+    TEST_USER_CREATED: 'Usuário de teste criado', WALLET_CREATED: 'Carteira Nano criada', SEED_REVEALED: 'Seed da carteira consultada',
+    DEV_ACCOUNTS_RESET: 'Contas da rede de testes removidas',
+  };
+  const MAIL_STATUS = { SENT: ['enviado', 'tag-ok'], STORED: ['só na caixa de saída', 'tag-info'], FAILED: ['falhou', 'tag-bad'] };
+
+  function emailTag(u) {
+    if (!u.email) return '<span class="tag tag-none">sem e-mail</span>';
+    return u.emailVerified || u.emailVerifiedAt
+      ? '<span class="tag tag-ok">confirmado</span>'
+      : '<span class="tag tag-wait">aguardando</span>';
+  }
+  function statusTag(u) {
+    return u.status === 'BLOCKED' ? '<span class="tag tag-bad">bloqueada</span>' : '<span class="tag tag-ok">ativa</span>';
+  }
+  const DETAIL_LABELS = {
+    reason: 'motivo', previousReason: 'motivo anterior', email: 'e-mail', from: 'de', to: 'para', verified: 'já confirmado', status: 'resultado',
+    mode: 'modo', allow: 'liberadas', amountXno: 'XNO', destination: 'destino', balance: 'saldo', deltaMxc: 'valor em MXC', forceNew: 'substituir a atual',
+    accounts: 'contas', deposits: 'depósitos', withdrawals: 'saques',
+  };
+  const DETAIL_VALUES = { true: 'sim', false: 'não', SENT: 'enviado', STORED: 'só na caixa de saída', FAILED: 'falhou' };
+  /** Detalhes de uma ação em texto puro (quem chama escapa antes de pôr na página). */
+  function detailsText(details) {
+    if (!details || typeof details !== 'object') return '';
+    return Object.entries(details).filter(([, value]) => value !== null && value !== '')
+      .map(([key, value]) => `${DETAIL_LABELS[key] || key}: ${DETAIL_VALUES[String(value)] ?? value}`).join(' · ');
+  }
+
+  async function loadUsers() {
+    const query = new URLSearchParams({ page: usersView.page, pageSize: usersView.pageSize, filter: usersView.filter });
+    if (usersView.search) query.set('search', usersView.search);
+    // Só a resposta do pedido mais recente vale: uma busca antiga que chegue depois não sobrescreve a nova.
+    const ticket = ++usersView.ticket;
+    try {
+      const d = await api('/users?' + query);
+      if (ticket !== usersView.ticket) return;
+      usersView.total = d.total;
+      const pages = Math.max(1, Math.ceil(d.total / d.pageSize));
+      if (usersView.page > pages) { usersView.page = pages; return loadUsers(); }
+      document.getElementById('user-filters').innerHTML = USER_FILTERS.map(([id, label, key]) =>
+        `<button class="chip" data-filter="${id}" aria-pressed="${usersView.filter === id}">${label} · ${Number(d.summary[key] ?? 0)}</button>`).join('');
+      renderUsers(d.users);
+      document.getElementById('users-count').textContent = d.total === 1 ? '1 conta' : `${d.total} contas`;
+      document.getElementById('users-page').textContent = `página ${d.page} de ${pages}`;
+      document.getElementById('users-prev').disabled = d.page <= 1;
+      document.getElementById('users-next').disabled = d.page >= pages;
+    } catch(e) {
+      toast('Erro ao carregar usuários: ' + e.message, 'err');
+    }
+  }
+  window.loadUsers = loadUsers;
+
+  function renderUsers(users) {
+    const tb = document.getElementById('users-table');
     if (!users.length) {
-      tb.innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center;padding:16px;">Nenhum usuário.</td></tr>';
+      tb.innerHTML = '<tr><td colspan="8" class="muted" style="text-align:center;padding:16px;">Nenhuma conta neste filtro.</td></tr>';
       return;
     }
     tb.innerHTML = users.map(u => {
@@ -716,49 +907,315 @@
       const short = addr ? addr.slice(0,12)+'…'+addr.slice(-6) : '–';
       const net = u.nanoNetwork || '';
       return `<tr>
-        <td><strong>${u.username}</strong></td>
-        <td><span class="muted">${u.role}</span></td>
-        <td>${fmtCents(u.realBalance)}</td>
-        <td>${fmtCents(u.demoBalance)}</td>
+        <td><strong>${esc(u.username)}</strong>
+          ${u.role === 'ADMIN' ? '<span class="tag tag-info">admin</span>' : ''}
+          ${u.web3 ? '<span class="tag tag-none">carteira web3</span>' : ''}</td>
+        <td>${u.email ? `<span class="mail">${esc(u.email)}</span> ` : ''}${emailTag(u)}
+          ${u.pendingEmail ? `<span class="cell-sub">troca pedida para ${esc(u.pendingEmail)}</span>` : ''}</td>
+        <td>${statusTag(u)}${u.blockedReason ? `<span class="cell-sub">${esc(u.blockedReason)}</span>` : ''}</td>
+        <td>${esc(u.realBalanceMxc)}</td>
+        <td>${esc(u.demoBalanceMxc)}</td>
         <td>
-          ${addr ? `<span class="mono" title="${addr}">${short}</span>
-          <button class="btn-sm" style="margin-left:4px;" onclick="copyText('${addr}')">📋</button>
+          ${addr ? `<span class="mono" title="${esc(addr)}">${esc(short)}</span>
+          <button class="btn-sm" style="margin-left:4px;" data-act="copy" data-text="${esc(addr)}" aria-label="Copiar endereço">📋</button>
           ${net ? netBadge(net) : ''}` : '<span class="muted">sem endereço</span>'}
         </td>
-        <td class="row" style="gap:4px;flex-wrap:nowrap;">
-          <button class="btn-sm" onclick="openAccountFor('${u.id}')">🔗 Gerar</button>
-          <button class="btn-sm btn-sim" onclick="simulateDeposit('${u.id}', 10)" title="Simular +10 XNO (apenas SIM)">🧪+10</button>
-        </td>
+        <td>${fmtDate(u.createdAt)}<span class="cell-sub">${u.lastLoginAt ? 'acesso em ' + fmtDate(u.lastLoginAt) : 'sem acesso registrado'}</span></td>
+        <td><div class="row" style="gap:4px;flex-wrap:nowrap;">
+          <button class="btn-sm btn-live" data-act="manage" data-id="${esc(u.id)}">⚙ Gerenciar</button>
+          <button class="btn-sm" data-act="open-account" data-id="${esc(u.id)}" title="Gerar ou sincronizar o endereço Nano">🔗</button>
+          <button class="btn-sm btn-sim" data-act="sim10" data-id="${esc(u.id)}" title="Simular +10 XNO (apenas SIM)">🧪+10</button>
+        </div></td>
       </tr>`;
     }).join('');
   }
 
-  function renderDeposits(deps) {
+  document.getElementById('users-table').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-act]');
+    if (!button) return;
+    const { act, id, text } = button.dataset;
+    if (act === 'manage') openUser(id);
+    else if (act === 'open-account') window.openAccountFor(id);
+    else if (act === 'sim10') window.simulateDeposit(id, 10);
+    else if (act === 'copy') copyText(text);
+  });
+  document.getElementById('user-filters').addEventListener('click', (event) => {
+    const chip = event.target.closest('button[data-filter]');
+    if (!chip) return;
+    usersView.filter = chip.dataset.filter;
+    usersView.page = 1;
+    loadUsers();
+  });
+  let searchTimer;
+  document.getElementById('user-search').addEventListener('input', (event) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      usersView.search = event.target.value.trim();
+      usersView.page = 1;
+      loadUsers();
+    }, 300);
+  });
+  document.getElementById('users-prev').addEventListener('click', () => { usersView.page = Math.max(1, usersView.page - 1); loadUsers(); });
+  document.getElementById('users-next').addEventListener('click', () => { usersView.page += 1; loadUsers(); });
+
+  // ── FICHA DA CONTA ──
+  const userDialog = document.getElementById('user-dialog');
+  let currentUser = null;
+  document.getElementById('user-dialog-close').addEventListener('click', () => userDialog.close());
+
+  async function openUser(id) {
+    try {
+      const d = await api('/users/' + encodeURIComponent(id));
+      currentUser = d.user;
+      renderUserDialog(d);
+      if (!userDialog.open) userDialog.showModal();
+    } catch(e) {
+      toast('Erro ao abrir a conta: ' + e.message, 'err', 6000);
+    }
+  }
+
+  function miniTable(headers, rows, empty) {
+    if (!rows.length) return `<p class="muted">${empty}</p>`;
+    return `<div class="table-wrap"><table><thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+  }
+
+  function renderUserDialog(d) {
+    const u = d.user;
+    const verified = Boolean(u.emailVerifiedAt);
+    const blocked = u.status === 'BLOCKED';
+    document.getElementById('user-dialog-title').textContent = 'Conta · ' + u.username;
+    document.getElementById('user-dialog-body').innerHTML = `
+      <dl class="facts">
+        <div><dt>Usuário</dt><dd><strong>${esc(u.username)}</strong> ${u.role === 'ADMIN' ? '<span class="tag tag-info">admin</span>' : ''}</dd></div>
+        <div><dt>Situação</dt><dd>${statusTag(u)}${blocked ? `<span class="cell-sub">desde ${fmtDate(u.blockedAt)}: ${esc(u.blockedReason || 'sem motivo registrado')}</span>` : ''}</dd></div>
+        <div class="wide"><dt>E-mail</dt><dd>${u.email ? `<span class="mail">${esc(u.email)}</span> ` : ''}${emailTag(u)}
+          ${verified ? `<span class="cell-sub">confirmado em ${fmtDate(u.emailVerifiedAt)}</span>` : ''}
+          ${u.pendingEmail ? `<span class="cell-sub">troca pedida para ${esc(u.pendingEmail)}</span>` : ''}</dd></div>
+        <div><dt>Entrada</dt><dd>${u.web3 ? 'Carteira Web3 (sem senha)' : 'Usuário ou e-mail e senha'}</dd></div>
+        <div><dt>Cadastro</dt><dd>${fmtDate(u.createdAt)}</dd></div>
+        <div><dt>Último acesso</dt><dd>${u.lastLoginAt ? fmtDate(u.lastLoginAt) : 'sem registro'}</dd></div>
+        <div><dt>Rodadas jogadas</dt><dd>${Number(u.rounds || 0).toLocaleString('pt-BR')}</dd></div>
+      </dl>
+
+      <section>
+        <h3>E-mail</h3>
+        <p class="muted">Sem e-mail confirmado a conta joga, mas não deposita nem saca. Os códigos de saque vão para este endereço.</p>
+        <div class="row">
+          <input id="ud-email" type="email" value="${esc(u.email || '')}" placeholder="e-mail da conta" aria-label="E-mail da conta" style="flex:1;min-width:210px;" />
+          <label class="check"><input type="checkbox" id="ud-email-verified" /> já confirmado</label>
+          <button class="btn-sm" data-uact="set-email">Salvar e-mail</button>
+        </div>
+        <div class="row">
+          ${u.email && !verified ? '<button class="btn-sm" data-uact="verify">Marcar como confirmado</button><button class="btn-sm" data-uact="resend">Reenviar código de confirmação</button>' : ''}
+          ${verified ? '<button class="btn-sm btn-warn" data-uact="unverify">Desmarcar confirmação</button>' : ''}
+        </div>
+      </section>
+
+      <section>
+        <h3>Acesso</h3>
+        ${blocked
+          ? '<div class="row"><button class="btn-sm btn-live" data-uact="unblock">Desbloquear conta</button></div>'
+          : u.role === 'ADMIN'
+            ? '<p class="muted">Contas administradoras não são bloqueadas pelo painel.</p>'
+            : `<div class="row">
+                <input id="ud-reason" type="text" maxlength="300" placeholder="Motivo do bloqueio (fica no registro)" aria-label="Motivo do bloqueio" style="flex:1;min-width:210px;" />
+                <button class="btn-sm btn-danger" data-uact="block">Bloquear conta</button>
+              </div>
+              <p class="muted">O bloqueio derruba as sessões abertas, recusa novos logins e fecha o caixa. O saldo não é alterado.</p>`}
+        <div class="row">
+          <button class="btn-sm" data-uact="revoke">Encerrar sessões abertas</button>
+          ${u.email && !u.web3 ? '<button class="btn-sm" data-uact="reset">Enviar código de redefinição de senha</button>' : ''}
+        </div>
+      </section>
+
+      <section>
+        <h3>Códigos pendentes</h3>
+        ${miniTable(['Tipo', 'Enviado para', 'Tentativas', 'Vale até'], d.pendingCodes.map(c => `<tr>
+          <td>${esc(PURPOSES[c.purpose] || c.purpose)}</td><td><span class="mail">${esc(c.email)}</span></td><td>${Number(c.attempts)} de 5</td><td>${fmtDate(c.expiresAt)}</td>
+        </tr>`), 'Nenhum código aguardando uso.')}
+      </section>
+
+      <section>
+        <h3>Últimos e-mails</h3>
+        ${miniTable(['Data', 'Tipo', 'Para', 'Situação'], d.emails.map(m => `<tr>
+          <td>${fmtDate(m.createdAt)}</td><td>${esc(PURPOSES[m.purpose] || m.purpose)}</td><td><span class="mail">${esc(m.to)}</span></td>
+          <td><span class="tag ${(MAIL_STATUS[m.status] || ['', 'tag-none'])[1]}">${esc((MAIL_STATUS[m.status] || [m.status])[0])}</span></td>
+        </tr>`), 'Nenhum e-mail enviado para esta conta.')}
+      </section>
+
+      <section>
+        <h3>Ações da gestão nesta conta</h3>
+        ${miniTable(['Data', 'Quem', 'Ação', 'Detalhes'], d.actions.map(a => `<tr>
+          <td>${fmtDate(a.createdAt)}</td><td>${esc(a.actor)}</td><td>${esc(ADMIN_ACTIONS[a.action] || a.action)}</td><td>${esc(detailsText(a.details))}</td>
+        </tr>`), 'Nenhuma ação registrada.')}
+      </section>`;
+  }
+
+  const sentNote = (issued) => `para ${issued.sentTo}` + (issued.delivery === 'outbox' ? ' (sem SMTP: veja na caixa de saída abaixo)' : '');
+  const USER_ACTIONS = {
+    'set-email': async (u) => {
+      const email = document.getElementById('ud-email').value.trim();
+      if (!email) throw new Error('Informe o e-mail.');
+      const verified = document.getElementById('ud-email-verified').checked;
+      await api(`/users/${u.id}/email`, post({ email, verified }));
+      return verified ? 'E-mail salvo e marcado como confirmado.' : 'E-mail salvo. A conta precisa confirmar com o código.';
+    },
+    verify: async (u) => { await api(`/users/${u.id}/verify-email`, post({ verified: true })); return 'E-mail marcado como confirmado.'; },
+    unverify: async (u) => {
+      if (!confirm(`Desmarcar a confirmação do e-mail de ${u.username}? O caixa desta conta fecha até nova confirmação.`)) return null;
+      await api(`/users/${u.id}/verify-email`, post({ verified: false }));
+      return 'Confirmação desmarcada.';
+    },
+    resend: async (u) => 'Código de confirmação enviado ' + sentNote(await api(`/users/${u.id}/resend-verification`, post())) + '.',
+    block: async (u) => {
+      const reason = document.getElementById('ud-reason').value.trim();
+      if (!reason) throw new Error('Informe o motivo do bloqueio.');
+      if (!confirm(`Bloquear a conta ${u.username}?`)) return null;
+      await api(`/users/${u.id}/block`, post({ reason }));
+      return 'Conta bloqueada.';
+    },
+    unblock: async (u) => { await api(`/users/${u.id}/unblock`, post()); return 'Conta desbloqueada.'; },
+    revoke: async (u) => {
+      if (!confirm(`Encerrar todas as sessões de ${u.username}? A pessoa precisa entrar de novo.`)) return null;
+      await api(`/users/${u.id}/revoke-sessions`, post());
+      return 'Sessões encerradas.';
+    },
+    reset: async (u) => 'Código de redefinição enviado ' + sentNote(await api(`/users/${u.id}/send-password-reset`, post())) + '.',
+  };
+
+  document.getElementById('user-dialog-body').addEventListener('click', async (event) => {
+    const button = event.target.closest('button[data-uact]');
+    if (!button || !currentUser || button.disabled) return;
+    button.disabled = true;
+    try {
+      const message = await USER_ACTIONS[button.dataset.uact](currentUser);
+      if (message === null) return;
+      toast('✅ ' + message, 'ok', 6000);
+      await Promise.all([openUser(currentUser.id), loadUsers(), loadEmails(), loadActions()]);
+    } catch(e) {
+      toast('Erro: ' + e.message, 'err', 6000);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  // ── E-MAILS ──
+  const mailDialog = document.getElementById('mail-dialog');
+  let outbox = [];
+  document.getElementById('mail-dialog-close').addEventListener('click', () => mailDialog.close());
+
+  async function loadEmails() {
+    try {
+      const d = await api('/emails?limit=40');
+      outbox = d.messages;
+      const c = d.config;
+      document.getElementById('email-config').textContent = [
+        c.transport === 'smtp'
+          ? `Envio por SMTP em ${c.host}:${c.port}${c.secure ? ' (TLS)' : ''}, ${c.authenticated ? 'com' : 'sem'} autenticação`
+          : 'Sem servidor SMTP configurado: as mensagens não saem do servidor, ficam só nesta caixa de saída',
+        `Remetente: ${c.from}`,
+        c.keepBody
+          ? 'O texto das mensagens é guardado (EMAIL_KEEP_BODY), então os códigos ficam visíveis aqui: use só em ambiente de teste'
+          : 'O texto das mensagens não é guardado',
+      ].join(' · ');
+      const tb = document.getElementById('emails-table');
+      if (!outbox.length) {
+        tb.innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center;padding:12px;">Nenhum e-mail enviado.</td></tr>';
+        return;
+      }
+      tb.innerHTML = outbox.map((m, index) => {
+        const [label, cls] = MAIL_STATUS[m.status] || [m.status, 'tag-none'];
+        return `<tr>
+          <td>${fmtDate(m.createdAt)}</td>
+          <td><span class="mail">${esc(m.to)}</span></td>
+          <td>${esc(m.username || '–')}</td>
+          <td>${esc(PURPOSES[m.purpose] || m.purpose)}</td>
+          <td><span class="tag ${cls}">${esc(label)}</span>${m.error ? `<span class="cell-sub">${esc(m.error)}</span>` : ''}</td>
+          <td>${m.body ? `<button class="btn-sm" data-mail="${index}">Ver texto</button>` : '<span class="muted">texto não guardado</span>'}</td>
+        </tr>`;
+      }).join('');
+    } catch(e) {
+      toast('Erro ao carregar e-mails: ' + e.message, 'err');
+    }
+  }
+  window.loadEmails = loadEmails;
+
+  document.getElementById('emails-table').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-mail]');
+    const message = button && outbox[Number(button.dataset.mail)];
+    if (!message) return;
+    document.getElementById('mail-dialog-title').textContent = message.subject;
+    document.getElementById('mail-dialog-meta').textContent = `Para ${message.to} · ${fmtDate(message.createdAt)}`;
+    document.getElementById('mail-dialog-body').textContent = message.body;
+    mailDialog.showModal();
+  });
+
+  window.sendTestEmail = async function() {
+    const to = document.getElementById('email-test-to').value.trim();
+    if (!to) { toast('Informe o endereço para o teste.', 'wrn'); return; }
+    try {
+      const d = await api('/email-test', post({ to }));
+      if (d.status === 'SENT') toast('✅ E-mail de teste entregue ao servidor SMTP.', 'ok', 6000);
+      else if (d.status === 'STORED') toast('Sem SMTP configurado: o teste ficou só na caixa de saída.', 'wrn', 6000);
+      else toast('O envio falhou: ' + (d.error || 'erro desconhecido'), 'err', 8000);
+      await Promise.all([loadEmails(), loadActions()]);
+    } catch(e) {
+      toast('Erro: ' + e.message, 'err', 6000);
+    }
+  };
+
+  // ── REGISTRO DAS AÇÕES DE GESTÃO ──
+  async function loadActions() {
+    try {
+      const d = await api('/actions?limit=40');
+      const tb = document.getElementById('actions-table');
+      if (!d.actions.length) {
+        tb.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:12px;">Nenhuma ação registrada.</td></tr>';
+        return;
+      }
+      tb.innerHTML = d.actions.map(a => `<tr>
+        <td>${fmtDate(a.createdAt)}</td>
+        <td>${esc(a.actor)}</td>
+        <td>${esc(ADMIN_ACTIONS[a.action] || a.action)}</td>
+        <td>${esc(a.targetUsername || '–')}</td>
+        <td>${esc(detailsText(a.details))}</td>
+      </tr>`).join('');
+    } catch(e) {
+      toast('Erro ao carregar o registro: ' + e.message, 'err');
+    }
+  }
+
+  function renderDeposits(deps, network) {
     const tb = document.getElementById('deposits-table');
     if (!deps.length) {
       tb.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:12px;">Nenhum depósito.</td></tr>';
       return;
     }
     tb.innerHTML = deps.map(d => `<tr>
-      <td>${d.user?.username || '–'}</td>
-      <td class="mono">${rawToXno(d.amountRaw)}</td>
-      <td>${fmtCents(d.creditedMxc)}</td>
-      <td>${netBadge(d.network)}</td>
+      <td>${esc(d.username || '–')}</td>
+      <td class="mono">${esc(d.amountXno)} XNO</td>
+      <td>${fmtMxc(d.creditedMxc)}</td>
+      <td>${netBadge(network)}</td>
       <td>${fmtDate(d.createdAt)}</td>
     </tr>`).join('');
   }
 
-  function renderWithdrawals(wds) {
+  const WITHDRAW_STATUS = {
+    CONFIRMED: '<span class="text-green">✅ Confirmado</span>',
+    BROADCAST: '<span class="text-info">📡 Enviado, aguardando</span>',
+    PENDING: '<span class="text-warn">⏳ Aguardando envio</span>',
+  };
+  function renderWithdrawals(wds, network) {
     const tb = document.getElementById('withdrawals-table');
     if (!wds.length) {
       tb.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:12px;">Nenhum saque.</td></tr>';
       return;
     }
     tb.innerHTML = wds.map(w => `<tr>
-      <td>${w.account?.user?.username || '–'}</td>
-      <td class="mono">${rawToXno(w.amountRaw)}</td>
-      <td>${w.confirmed ? '<span class="text-green">✅ Sim</span>' : '<span class="text-warn">⏳ Pendente</span>'}</td>
-      <td>${netBadge(w.network)}</td>
+      <td>${esc(w.username || '–')}<span class="cell-sub mono" title="${esc(w.destination)}">para ${esc(String(w.destination || '').slice(0, 12))}…${esc(String(w.destination || '').slice(-6))}</span></td>
+      <td class="mono">${esc(w.amountXno)} XNO</td>
+      <td>${WITHDRAW_STATUS[w.status] || esc(w.status)}</td>
+      <td>${netBadge(network)}</td>
       <td>${fmtDate(w.createdAt)}</td>
     </tr>`).join('');
   }
@@ -783,19 +1240,24 @@
   };
 
   window.toggleRealBetting = async function() {
-    const enabled = document.getElementById('real-betting-toggle').checked;
+    const toggle = document.getElementById('real-betting-toggle');
+    const allow = toggle.checked;
+    if (!confirm(allow ? 'Liberar apostas com saldo REAL?' : 'Bloquear apostas com saldo REAL?')) { toggle.checked = !allow; return; }
     try {
-      await api('/toggle-real-betting', { method: 'POST', body: JSON.stringify({ enabled }) });
-      document.getElementById('real-betting-status').textContent = enabled ? '✅ Permitido' : '❌ Bloqueado';
-      toast(enabled ? '✅ Apostas REAL ativadas' : '❌ Apostas REAL bloqueadas', enabled ? 'ok' : 'wrn');
+      const d = await api('/toggle-real-betting', post({ allow }));
+      renderState(d);
+      toast(d.config.allowRealBetting ? '✅ Apostas REAL liberadas' : '❌ Apostas REAL bloqueadas', d.config.allowRealBetting ? 'ok' : 'wrn');
+      await loadActions();
     } catch(e) {
-      toast('Erro: ' + e.message, 'err');
+      toggle.checked = !allow;
+      toast('Erro: ' + e.message, 'err', 6000);
     }
   };
 
   window.simulateDeposit = async function(userId, amount) {
-    const uid = userId || document.getElementById('sim-user').value || undefined;
-    const amt = amount ?? Number(document.getElementById('sim-amount').value) || 10;
+    const uid = userId || document.getElementById('sim-user').value;
+    const amt = amount ?? (Number(document.getElementById('sim-amount').value) || 10);
+    if (!uid) { toast('Escolha o usuário em Operações manuais → Simular depósito XNO.', 'wrn', 6000); return; }
     try {
       const d = await api('/simulate-deposit', { method: 'POST', body: JSON.stringify({ userId: uid, amountXno: String(amt) }) });
       toast(`✅ Depósito simulado: +${amt} XNO`, 'ok');
@@ -813,7 +1275,7 @@
   window.openAccountFor = async function(userId) {
     try {
       const d = await api('/open-account', { method: 'POST', body: JSON.stringify({ userId }) });
-      toast(`🔗 Endereço: ${d.address}`, 'ok', 6000);
+      toast(`🔗 Endereço: ${d.account?.address || 'não informado'}`, 'ok', 6000);
       await loadState();
     } catch(e) {
       toast('Erro: ' + e.message, 'err', 6000);
@@ -822,15 +1284,17 @@
 
   window.adjustBalance = async function() {
     const userId = document.getElementById('adj-user').value;
-    const type   = document.getElementById('adj-type').value;
-    const amount = Number(document.getElementById('adj-amount').value);
-    const reason = document.getElementById('adj-reason').value.trim() || 'Ajuste manual admin';
+    const mode   = document.getElementById('adj-type').value === 'demo' ? 'DEMO' : 'REAL';
+    const deltaMxc = Number(document.getElementById('adj-amount').value);
+    const reason = document.getElementById('adj-reason').value.trim() || 'Ajuste manual pelo painel de gestão';
     if (!userId) { toast('Selecione um usuário.', 'wrn'); return; }
-    if (!amount) { toast('Informe o valor.', 'wrn'); return; }
-    if (!confirm(`Ajustar saldo ${type.toUpperCase()} em ${amount} centavos?`)) return;
+    if (!Number.isFinite(deltaMxc) || deltaMxc === 0) { toast('Informe o valor em MXC, diferente de zero.', 'wrn'); return; }
+    const amount = (deltaMxc > 0 ? '+' : '') + deltaMxc.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (!confirm(`Ajustar o saldo ${mode} em ${amount} MXC?`)) return;
     try {
-      await api('/adjust-balance', { method: 'POST', body: JSON.stringify({ userId, type, amountCents: amount, reason }) });
-      toast('✅ Saldo ajustado', 'ok');
+      const d = await api('/adjust-balance', post({ userId, mode, deltaMxc, reason }));
+      toast(`✅ Saldo ajustado. Novo saldo ${mode}: ${fmtMxc(d.newBalanceMxc)}`, 'ok', 6000);
+      document.getElementById('adj-amount').value = '';
       await loadState();
     } catch(e) {
       toast('Erro: ' + e.message, 'err', 6000);
@@ -840,7 +1304,13 @@
   window.createTestUser = async function() {
     try {
       const d = await api('/create-test-user', { method: 'POST', body: JSON.stringify({}) });
-      toast(`✅ Usuário criado: ${d.username} / ${d.password}`, 'ok', 8000);
+      const box = document.getElementById('test-user-box');
+      box.style.display = 'block';
+      box.innerHTML = `Usuário de teste criado. Anote a senha: ela é sorteada e não aparece de novo.<br>
+        Usuário <strong class="mono">${esc(d.username)}</strong> · senha <strong class="mono">${esc(d.password)}</strong> · e-mail <span class="mono">${esc(d.email)}</span> (já confirmado)
+        <button class="btn-sm" style="margin-left:6px;" data-copy="${esc(d.username + ' / ' + d.password)}">📋 Copiar</button>
+        <button class="btn-sm" data-dismiss="1">Fechar</button>`;
+      toast('✅ Usuário de teste criado', 'ok');
       await loadState();
     } catch(e) {
       toast('Erro: ' + e.message, 'err', 6000);
@@ -880,6 +1350,13 @@
       toast('Erro: ' + e.message, 'err', 6000);
     }
   };
+
+  document.getElementById('test-user-box').addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.dataset.copy) copyText(button.dataset.copy);
+    else if (button.dataset.dismiss) { event.currentTarget.style.display = 'none'; event.currentTarget.innerHTML = ''; }
+  });
 
   // ── AUTO-REFRESH ──
   let autoRefreshTimer;

@@ -284,7 +284,7 @@ Para migrar para outro servidor sem risco de crédito duplicado ou reenvio de sa
 
 ---
 
-## 6. Painel de Gestão do Caixa (`admin.html` / `/api/crypto-admin`)
+## 6. Painel de Gestão (`admin.html` / `/api/crypto-admin`)
 
 Desde a versão 5.0, todas as rotas de dados e de operação do painel exigem a sessão de uma conta ADMIN. O painel é o arquivo `admin.html` (na raiz e copiado para `frontend/public/admin.html`), servido por `backend/src/modules/nano/temp-admin.router.ts`:
 
@@ -299,8 +299,13 @@ Desde a versão 5.0, todas as rotas de dados e de operação do painel exigem a 
   - Criar usuários de teste (`POST /create-test-user`), gerar/sincronizar endereços Nano (`POST /open-account`), simular depósitos (`+10 XNO` / `+100 XNO` no modo `SIM`), disparar saques XNO (`POST /test-withdraw`) e ajustar saldos `DEMO`/`REAL` (`POST /adjust-balance`).
   - Limpar contas `dev` ao migrar o banco para `live` (`POST /reset-dev-accounts`).
   - Acompanhar métricas do caixa e as tabelas de `NanoDeposit` e `NanoWithdrawal`.
+  - **Gerir as contas de usuário (v6.0)**: buscar e filtrar, abrir a ficha, corrigir o e-mail, marcar ou desmarcar a confirmação, bloquear e desbloquear, encerrar sessões e enviar a redefinição de senha. Ver [contas-e-email.md](contas-e-email.md).
+  - **Acompanhar os e-mails enviados (v6.0)**: situação do envio, últimas mensagens e e-mail de teste. Sem SMTP configurado, é aqui que os códigos aparecem.
+  - **Consultar o registro das ações de gestão (v6.0)**: quem fez o quê e quando, incluindo ajuste de saldo, troca de modo, saque disparado pela gestão e consulta da seed.
+- **Correção importante na 6.0**: da 2.5.0 até a 5.0 o script do painel tinha um erro de sintaxe e não rodava em nenhum navegador (a tela ficava em "Carregando…"); as rotas da API funcionavam, mas só por chamada direta. A 6.0 corrige o erro e as ações que enviavam dados diferentes do que a API espera (apostas reais, ajuste de saldo, tabelas e números do nó). O ajuste de saldo agora é informado em MXC.
 - **Como desativar antes de abrir ao público**:
-  - Defina `DISABLE_TEMP_ADMIN=true` no `.env` do backend e remova `admin.html` de `frontend/public/admin.html`. Todas as rotas `/api/crypto-admin/*` e `/admin.html` passam a responder `404`.
+  - Para desligar o painel inteiro: defina `DISABLE_TEMP_ADMIN=true` no `.env` do backend e remova `admin.html` de `frontend/public/admin.html`. Todas as rotas `/api/crypto-admin/*` e `/admin.html` passam a responder `404`, e a gestão de contas fica indisponível.
+  - Para manter a gestão de contas: deixe `DISABLE_TEMP_ADMIN=false`, remova `TEMP_ADMIN_NO_AUTH` (o painel passa a exigir uma conta ADMIN) e libere `/admin.html` e `/api/crypto-admin/` só para os IPs da operação no proxy.
   - No `docker-compose.yml`, `DISABLE_TEMP_ADMIN` já vem `true` por padrão.
 
 ---

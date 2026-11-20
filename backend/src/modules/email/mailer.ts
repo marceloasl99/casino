@@ -89,6 +89,17 @@ export async function sendEmail(message: OutgoingEmail): Promise<{ status: Deliv
   return { status, error };
 }
 
+/**
+ * Limpeza periódica: o texto guardado dos e-mails (que em ambiente de teste inclui os códigos) some depois
+ * de um dia, os códigos depois de uma semana e o registro das mensagens depois de 90 dias.
+ */
+export async function purgeEmailData(now = Date.now()) {
+  const day = 86_400_000;
+  await prisma.emailMessage.updateMany({ where: { body: { not: null }, createdAt: { lt: new Date(now - day) } }, data: { body: null } });
+  await prisma.emailToken.deleteMany({ where: { createdAt: { lt: new Date(now - 7 * day) } } });
+  await prisma.emailMessage.deleteMany({ where: { createdAt: { lt: new Date(now - 90 * day) } } });
+}
+
 /** Mostra só o começo do nome e o domínio: j***@gmail.com. */
 export function maskEmail(email: string) {
   const [name, domain] = email.split('@');

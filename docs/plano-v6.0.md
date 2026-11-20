@@ -12,6 +12,7 @@ A lista completa de mudanças está no [CHANGELOG](../CHANGELOG.md). Este docume
 | Sons | Motor de áudio novo, sons contínuos, música ambiente opcional | `frontend/src/lib/sound.ts` |
 | Jackpot | Só o prêmio em jogo é público | `backend/src/modules/games/slots/jackpot.service.ts` |
 | Funcionalidades | Favoritas e recentes, busca rápida, ranking, resumo com gráfico, instalação como aplicativo | ver CHANGELOG |
+| Contas | Cadastro com e-mail confirmado, código por e-mail em cada saque, Minha conta, recuperação de senha e gestão de contas no painel | [contas-e-email.md](contas-e-email.md) |
 
 ### Como as capas foram feitas
 
@@ -25,7 +26,9 @@ Os 16 mestres (1600×1200) estão em `design-system/xcyber-matrix-casino/tables/
 - Par de cores do gráfico (ganho `#19a78c`, perda `#e0504f`) aprovado no validador de separação para daltonismo.
 - Lobby em 1920, 1366 e 390 px sem rolagem horizontal.
 
-Não há testes automatizados no repositório para estas mudanças; os roteiros acima foram executados manualmente com Playwright. Ver proposta 31.
+- Contas e e-mail: `scripts/accounts/e2e.mjs` (42 verificações) e `scripts/nano-cashier/e2e.mjs` (17 cenários, com o saque por código), além dos fluxos percorridos no navegador: cadastro, código, caixa fechado e aberto, saque, troca de senha e de e-mail, recuperação, bloqueio com a aba aberta e o painel de gestão, incluindo nomes e e-mails com HTML gravados direto no banco.
+
+Para o visual, as animações e os sons não há testes automatizados no repositório; os roteiros acima foram executados manualmente com Playwright. Ver proposta 31.
 
 ## Propostas de novas funcionalidades
 
@@ -70,16 +73,16 @@ Esforço: **P** até dois dias, **M** até duas semanas, **G** mais que isso.
 
 | # | Proposta | Por que vale | Esforço |
 | :-- | :--- | :--- | :-- |
-| 21 | **Segundo fator (TOTP)** no login e no saque | Protege saldo real | M |
+| 21 | **Segundo fator (TOTP)** no login e no saque | Protege saldo real. **Parte entregue na 6.0:** o saque já pede um código enviado por e-mail; falta o aplicativo autenticador e o segundo fator no login | M |
 | 22 | **Endereços de saque salvos** e lista de permissão | Reduz erro de digitação e desvio de saque | P |
-| 23 | **Recuperação de conta por e-mail** | Hoje quem esquece a senha perde o acesso | M |
+| 23 | ~~Recuperação de conta por e-mail~~ | **Entregue na 6.0**, junto com o cadastro com e-mail confirmado | — |
 | 24 | **Limite de saque e aprovação manual** acima de um valor; separação entre carteira quente e fria | Limita a perda em caso de invasão | M |
 
 ### Operação
 
 | # | Proposta | Por que vale | Esforço |
 | :-- | :--- | :--- | :-- |
-| 25 | **Painel único em `/admin`**, absorvendo o `admin.html`, com trilha de auditoria | Remove o painel temporário e registra quem fez o quê | M |
+| 25 | **Painel único em `/admin`**, absorvendo o `admin.html` | Remove o painel temporário. **Parte entregue na 6.0:** o `admin.html` ganhou a gestão de contas e o registro de quem fez o quê | M |
 | 26 | **Jackpot no livro-razão**: contribuição, prêmio e parcela da casa lançados, pote guardado no PostgreSQL | Hoje o pote vive só no Redis e não aparece na contabilidade | M |
 | 27 | **Limites de risco**: aposta máxima por jogo calculada pela banca e prêmio máximo por rodada | Protege a casa de uma sequência improvável | M |
 | 28 | **Alertas**: retorno fora da faixa, saque grande, nó Nano fora de sincronia, disco cheio | O disco do servidor de homologação chegou a 100% durante esta entrega por causa do nó Nano | M |
@@ -95,9 +98,17 @@ Esforço: **P** até dois dias, **M** até duas semanas, **G** mais que isso.
 | 33 | **Conciliação Nano com cursor por conta** | A leitura do histórico inteiro a cada consulta não escala | M |
 | 34 | **Poda ou disco dedicado para o nó Nano** | A base da rede principal cresce cerca de 540 MB por hora durante a sincronização | P |
 
+### Contas e e-mail (surgidas nesta entrega)
+
+| # | Proposta | Por que vale | Esforço |
+| :-- | :--- | :--- | :-- |
+| 35 | **Provedor de envio com domínio próprio** (SPF, DKIM) | Sem isso os e-mails não chegam à caixa de entrada. Hoje o servidor de homologação não envia e-mail nenhum | P |
+| 36 | **Aviso por e-mail de saque concluído e de login em aparelho novo** | A pessoa descobre cedo um acesso que não foi dela | P |
+| 37 | **Troca de e-mail em conta Web3 com código no endereço atual** | Nessas contas não há senha para proteger a troca | P |
+
 ## Ordem sugerida
 
 1. Itens 30 e 34, que são riscos atuais.
-2. Itens 14, 15, 21 e 24, antes de abrir apostas reais ao público.
+2. Itens 14, 15, 21, 24 e 35, antes de abrir apostas reais ao público.
 3. Itens 1, 2, 3 e 18, que mais mudam a experiência com o que já existe.
 4. Itens 25 a 27, para a operação crescer com controle.

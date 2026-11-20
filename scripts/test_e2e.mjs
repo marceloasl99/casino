@@ -37,24 +37,36 @@ async function run() {
   const health = await api('/api/health');
   assert.equal(health.status, 200);
   assert.equal(health.json.status, 'ONLINE');
-  assert.equal(health.json.version, '2.5.0');
-  check('GET /api/health returns ONLINE v2.5.0');
+  assert.match(health.json.version, /^\d+\.\d+\.\d+$/);
+  check(`GET /api/health returns ONLINE v${health.json.version}`);
 
   // 2. Auth and preferences for a new demo account.
   const username = `e2e_${crypto.randomBytes(6).toString('hex')}`;
   const password = crypto.randomBytes(20).toString('hex');
-  const registered = await api('/api/auth/register', {
+  // Desde a 6.0 o cadastro pede e-mail. A conta nasce logada e sem confirmação: joga, mas não usa o caixa.
+  const email = `${username}@exemplo.test`;
+  const noEmail = await api('/api/auth/register', {
     method: 'POST',
     body: JSON.stringify({ username, password }),
+  });
+  assert.equal(noEmail.status, 400);
+  assert.equal(noEmail.json.code, 'INVALID_EMAIL');
+  const registered = await api('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ username, email, password }),
   });
   assert.equal(registered.status, 201);
   assert.equal(registered.json.user.role, 'USER');
+  assert.equal(registered.json.user.emailVerified, false);
   const login = await api('/api/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({ username: email, password }),
   });
   assert.equal(login.status, 200);
   const neoToken = login.json.token;
+  const cashier = await api('/api/wallet/nano/account', { method: 'POST', body: '{}' }, neoToken);
+  assert.equal(cashier.status, 403);
+  assert.equal(cashier.json.code, 'EMAIL_NOT_VERIFIED');
 
   const meRes = await api('/api/auth/me', {}, neoToken);
   assert.equal(meRes.status, 200);
@@ -71,7 +83,7 @@ async function run() {
     neoToken
   );
   assert.equal(prefRes.status, 200);
-  check('Cadastro, login, perfil e preferências da conta demo');
+  check('Cadastro com e-mail, login pelo e-mail, caixa fechado sem confirmação, perfil e preferências');
 
   assert.equal((await api('/api/auth/web3/nonce')).status, 503);
   check('Autenticação Web3 indisponível durante a homologação');

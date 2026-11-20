@@ -10,6 +10,7 @@ import { AdminService } from '../admin/admin.service';
 import { AuthService } from '../auth/auth.service';
 import { requireAuth, requireAdmin } from '../auth/auth.middleware';
 import accountsAdminRouter from '../admin/accounts.admin.router';
+import { recordAdminAction } from '../admin/audit';
 import { WalletService } from '../wallet/wallet.service';
 import {
   accountFor, CENTS_PER_XNO, realBettingEnabled,
@@ -395,6 +396,7 @@ router.post('/mode', async (req: Request, res: Response) => {
     }
 
     getIO()?.emit('environment:changed');
+    await recordAdminAction(req, 'MODE_CHANGED', null, { mode });
     return res.json(await buildFullState());
   } catch (error) {
     return handleError(res, error);
@@ -409,6 +411,7 @@ router.post('/toggle-real-betting', async (req: Request, res: Response) => {
     process.env.ALLOW_REAL_BETTING = val;
     persistEnvKey('ALLOW_REAL_BETTING', val);
     getIO()?.emit('environment:changed');
+    await recordAdminAction(req, 'REAL_BETTING_SET', null, { allow });
     return res.json(await buildFullState());
   } catch (error) {
     return handleError(res, error, 500);
@@ -438,6 +441,7 @@ router.post('/simulate-deposit', async (req: Request, res: Response) => {
     const snap = await simulateDeposit(account, amountXno);
     const wallet = await WalletService.getWallet(userId);
     emitWalletUpdate(userId, wallet);
+    await recordAdminAction(req, 'DEPOSIT_SIMULATED', userId, { amountXno });
     return res.json({ account: snap });
   } catch (error) {
     return handleError(res, error);
@@ -454,9 +458,11 @@ router.post('/test-withdraw', async (req: Request, res: Response) => {
     }
     const account = await accountFor(userId, true);
     const requestId = randomBytes(16).toString('hex');
+    // Operação da gestão: não passa pelo código de e-mail do jogador, por isso fica sempre no registro.
     const withdrawal = await requestWithdrawal(account, { destination, amount: amountXno, requestId });
     const wallet = await WalletService.getWallet(userId);
     emitWalletUpdate(userId, wallet);
+    await recordAdminAction(req, 'TEST_WITHDRAWAL', userId, { amountXno, destination });
     return res.json({ withdrawal });
   } catch (error) {
     return handleError(res, error);
@@ -477,6 +483,7 @@ router.post('/adjust-balance', async (req: Request, res: Response) => {
     const result = await WalletService.adminAdjust(userId, mode, deltaCents, reason);
     const wallet = await WalletService.getWallet(userId);
     emitWalletUpdate(userId, wallet);
+    await recordAdminAction(req, 'BALANCE_ADJUSTED', userId, { balance: mode, deltaMxc: formatCentsMxc(deltaCents), reason });
     return res.json({
       success: true,
       newBalanceMxc: formatCentsMxc(result.balanceAfter),
@@ -495,6 +502,7 @@ router.post('/create-test-user', async (req: Request, res: Response) => {
     // então a conta pode usar o caixa; os códigos de saque dela aparecem na caixa de saída do painel.
     const password = randomBytes(9).toString('base64url');
     const result = await AuthService.createOperatorAccount(rawUsername, password, `${rawUsername.toLowerCase()}@teste.local`);
+    await recordAdminAction(req, 'TEST_USER_CREATED', result.user.id);
     return res.status(201).json({
       username: result.user.username,
       email: result.user.email,
@@ -512,14 +520,17 @@ router.post('/wallet-create', async (req: Request, res: Response) => {
     const rpcUrl = String(req.body?.rpcUrl || process.env.NANO_RPC_URL || LIVE_DEFAULT_RPC).trim();
     const forceNew = Boolean(req.body?.forceNew);
     const walletId = await ensureLiveWallet(rpcUrl, undefined, forceNew);
+    await recordAdminAction(req, 'WALLET_CREATED', null, { forceNew });
     return res.json({ walletId });
   } catch (error) {
     return handleError(res, error);
   }
 });
 
-router.get('/wallet-seed', async (_req: Request, res: Response) => {
+router.get('/wallet-seed', async (req: Request, res: Response) => {
   try {
+    // A consulta à seed fica no registro, tenha dado certo ou não (a seed em si nunca é gravada).
+    await recordAdminAction(req, 'SEED_REVEALED', null);
     const rpcUrl = process.env.NANO_RPC_URL || LIVE_DEFAULT_RPC;
     const walletId = process.env.NANO_WALLET_ID || readSavedLiveWalletId();
     if (HEX_64.test(walletId)) {
@@ -541,7 +552,7 @@ router.get('/wallet-seed', async (_req: Request, res: Response) => {
   }
 });
 
-router.post('/reset-dev-accounts', async (_req: Request, res: Response) => {
+router.post('/reset-dev-accounts', async (req: Request, res: Response) => {
   try {
     const removed = await prisma.$transaction(async (tx) => {
       const withdrawals = await tx.nanoWithdrawal.deleteMany({where: {network: 'dev'}});
@@ -553,6 +564,7 @@ router.post('/reset-dev-accounts', async (_req: Request, res: Response) => {
         withdrawals: withdrawals.count,
       };
     });
+    await recordAdminAction(req, 'DEV_ACCOUNTS_RESET', null, removed);
     return res.json({ removed });
   } catch (error) {
     return handleError(res, error, 500);

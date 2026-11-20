@@ -14,7 +14,7 @@ O caixa recebe e envia XNO por um nó Nano controlado pela própria casa. Não h
 | Caixa em produção | **Ativo em `LIVE`** (`NANO_ALLOW_HTTP_LIVE=true`, `ALLOW_REAL_BETTING=true`). Contas Nano `live` derivadas para os usuários. |
 | Frontend (`NanoCashier.tsx`, `wallet/page.tsx`, `admin.html`) | Publicado no processo PM2 `matrix-frontend-v6` (porta `13008`). |
 | Painel de gestão | Disponível em `/admin.html` e `/api/crypto-admin`. Exige sessão ADMIN desde a 5.0; **nesta homologação está com `TEMP_ADMIN_NO_AUTH=true` (sem login)**, a pedido, enquanto o ambiente é de teste. Desativável com `DISABLE_TEMP_ADMIN=true`. |
-| Testes de integração (`scripts/nano-cashier/e2e.mjs`) | 15 cenários passando no código-fonte (`tsx`) e em `dist/main.js` contra `matrix_nano_test`. |
+| Testes de integração (`scripts/nano-cashier/e2e.mjs`) | 17 cenários passando em `dist/main.js`, já com a confirmação de e-mail e o código de saque. |
 | Backup do banco de produção | `/var/backups/xcyber-matrix-casino/pre-nano-cashier-20261119T181317Z.dump`, restaurado em banco separado com as mesmas contagens (6 usuários, 6 carteiras, 2.467 lançamentos, 1.381 rodadas, 3 migrations) |
 | Rollback | Release antigo `/opt/xcyber-matrix-casino-releases/mobile-demo.vaolDM` intacto. Configuração PM2 anterior em `/var/backups/xcyber-matrix-casino/pm2.pre-nano-cashier-20261119T181317Z.dump` |
 
@@ -44,7 +44,10 @@ No ambiente DEV/SIM, depósitos e saques movimentam apenas o saldo de demonstra�
 - **Depósito (cash in):** o backend lê o histórico da conta (`account_history`) e credita cada bloco de recebimento confirmado (`block_info`) uma única vez. A tabela `NanoDeposit` tem chave única por bloco. Depósitos recebidos automaticamente pelo nó também são creditados, na próxima consulta a `/account` ou `/receive`.
 - **Conversão:** crédito arredonda para baixo. Débito de saque arredonda para cima.
 - **Saque (cash out):** o valor mínimo de um novo saque é 10 XNO. O débito em `realBalance` é feito na mesma transação que cria o pedido de saque. Só então o envio é feito. Se o envio falhar, o pedido fica pendente com o débito reservado e é reenviado com o mesmo `requestId` na próxima consulta. Não há estorno automático.
-- **Idempotência:** repetir um saque com o mesmo `requestId` e os mesmos dados não debita nem envia de novo. Com outro valor ou destino, responde 409.
+- **E-mail confirmado:** depósito e saque exigem conta com e-mail confirmado (`403 EMAIL_NOT_VERIFIED`).
+- **Código de saque:** um saque novo só é criado com o código de 6 números enviado ao e-mail da conta por `POST /api/wallet/nano/withdraw/code`. O código vale 10 minutos, tem cinco tentativas e fica preso ao `requestId`, ao destino, ao valor e à rede. O pedido do código já confere mínimo, saldo e saque pendente, para não enviar e-mail de um saque que seria recusado; a conferência definitiva continua na transação do saque. Regras completas em [contas-e-email.md](contas-e-email.md).
+- **Idempotência:** repetir um saque com o mesmo `requestId` e os mesmos dados não debita nem envia de novo, e não pede outro código. Com outro valor ou destino, responde 409.
+- **Saque pela gestão:** `POST /api/crypto-admin/test-withdraw` é uma operação do painel e não passa pelo código do jogador. Fica no registro de ações.
 - **Ledger:** depósitos geram `DEPOSIT_CRYPTO` e saques geram `WITHDRAW_CRYPTO`, ambos com `mode = REAL`.
 
 ## Testes
@@ -74,7 +77,8 @@ O repositório também tem `scripts/test_nano_cashier.cjs`, que não foi criado 
 - A conciliação lê todo o histórico da conta a cada consulta. Aceitável com poucas contas; para volume maior, será preciso guardar um cursor por conta.
 - A idempotência do `send` com `id` ainda não foi confirmada com transação real de saque em Mainnet. Ela depende disso para não duplicar um envio em caso de timeout.
 - O nó Nano `live` (`matrix-nano-live`) está em sincronização contínua da Mainnet; depósitos e saques reais dependem de o bloco relevante estar processado e cimentado pelo nó.
-- `NANO_ALLOW_HTTP_LIVE=true`, `TEMP_ADMIN_NO_AUTH=true` e o painel `/admin.html` (`/api/crypto-admin`) estão habilitados para homologação em HTTP na porta 80. Antes da abertura pública: configurar domínio com HTTPS/TLS, remover `NANO_ALLOW_HTTP_LIVE` e `TEMP_ADMIN_NO_AUTH` e definir `DISABLE_TEMP_ADMIN=true`.
+- `NANO_ALLOW_HTTP_LIVE=true`, `TEMP_ADMIN_NO_AUTH=true` e o painel `/admin.html` (`/api/crypto-admin`) estão habilitados para homologação em HTTP na porta 80. Antes da abertura pública: configurar domínio com HTTPS/TLS, remover `NANO_ALLOW_HTTP_LIVE` e `TEMP_ADMIN_NO_AUTH` (o painel passa a exigir uma conta ADMIN) e restringir `/admin.html` e `/api/crypto-admin` por IP no proxy. `DISABLE_TEMP_ADMIN=true` desliga o painel inteiro, inclusive a gestão de contas.
+- **Nenhum e-mail sai deste servidor.** Não há SMTP configurado nem domínio próprio; os códigos de confirmação e de saque aparecem só na caixa de saída do painel (`E-mails enviados`). Antes da abertura pública: configurar `SMTP_HOST` com um domínio com SPF e DKIM e definir `EMAIL_KEEP_BODY=false`.
 - **A base do nó Nano cresce sem parar durante a sincronização da rede principal** (`/var/lib/nano-live`, cerca de 540 MB por hora em 20/11/2026). O disco do servidor chegou a 100% nesse dia e foi ampliado de 30 GB para 40 GB. A rede principal completa não cabe nesse volume: é preciso um disco dedicado, poda da base ou parar a sincronização enquanto o ambiente for só de teste.
 - `backend/src/modules/webhooks/webhook.service.ts` ainda chama `creditDeposit`. Continua inacessível por causa do 503 em `/api/webhooks`. Pode ser removido.
 - `APP_REVISION` acompanha a versão publicada: `/api/health` mostra `revision: "v6.0"`.

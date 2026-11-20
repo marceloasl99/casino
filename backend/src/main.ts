@@ -17,6 +17,7 @@ import adminRouter from './modules/admin/admin.router';
 import { rateLimit, redis } from './utils/redis';
 import { TokenPayload } from './modules/auth/auth.service';
 import { accountState } from './modules/auth/account-state';
+import { emailStatus, purgeEmailData } from './modules/email/mailer';
 import { setIO } from './utils/socket';
 import { warmLiveFeedFromDb } from './utils/liveFeed';
 import prisma from './utils/db';
@@ -178,4 +179,18 @@ server.listen(PORT, process.env.BIND_HOST || '0.0.0.0', () => {
   warmLiveFeedFromDb().catch((err) => {
     console.warn('[LIVE_FEED] Warmup error:', err?.message);
   });
+
+  // E-mails: avisa como o envio está configurado e limpa códigos e textos antigos a cada seis horas.
+  const mail = emailStatus();
+  if (mail.transport === 'outbox') {
+    console.warn('[EMAIL] Sem SMTP_HOST: os e-mails não saem do servidor, ficam só na caixa de saída do painel de gestão.');
+  } else {
+    console.log(`[EMAIL] Envio por SMTP em ${mail.host}:${mail.port}, remetente ${mail.from}`);
+  }
+  if (mail.keepBody && process.env.NODE_ENV === 'production') {
+    console.warn('[EMAIL] O texto dos e-mails (com os códigos) está sendo guardado. Em operação real, defina EMAIL_KEEP_BODY=false.');
+  }
+  const purge = () => purgeEmailData().catch((error) => console.error('[EMAIL] Falha na limpeza:', error?.message));
+  purge();
+  setInterval(purge, 6 * 3600_000).unref();
 });

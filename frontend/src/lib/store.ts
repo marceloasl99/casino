@@ -1,6 +1,6 @@
 import haptics from './haptics';
 import { create } from 'zustand';
-import apiRequest, { ApiError } from './api';
+import apiRequest, { ApiError, onSessionEnd } from './api';
 import sounds from './sound';
 
 export interface UserPreferences {
@@ -18,6 +18,15 @@ export interface UserProfile {
   username: string;
   role: 'USER' | 'ADMIN';
   preferences?: UserPreferences;
+  /** Nulo em contas antigas, criadas antes do cadastro com e-mail. */
+  email?: string | null;
+  emailVerified?: boolean;
+  /** Endereço novo à espera de confirmação. */
+  pendingEmail?: string | null;
+  /** Falso em contas que entram por carteira Web3. */
+  hasPassword?: boolean;
+  createdAt?: string;
+  lastLoginAt?: string | null;
 }
 
 export interface ToastItem {
@@ -353,6 +362,7 @@ export const useCasinoStore = create<CasinoStore>((set, get) => ({
         }
       }
     } catch (error) {
+      // Conta bloqueada e sessões encerradas são tratadas por `onSessionEnd`, para qualquer chamada.
       if (get().token !== token || !(error instanceof ApiError) || error.status !== 401) return;
       // Expired or invalid token
       if (typeof window !== 'undefined') {
@@ -435,3 +445,17 @@ export const useCasinoStore = create<CasinoStore>((set, get) => ({
     }
   },
 }));
+
+// O servidor recusou a sessão em uso (conta bloqueada pela gestão, ou sessões encerradas pela troca de senha
+// ou pelo próprio dono): esta aba sai da conta e explica o motivo, em vez de falhar a cada clique.
+onSessionEnd((reason, token) => {
+  const state = useCasinoStore.getState();
+  if (state.token !== token) return;
+  if (typeof window !== 'undefined') localStorage.removeItem('matrix_auth_token');
+  useCasinoStore.setState({ token: null, user: null, realBalance: 0, demoBalance: 1000000 });
+  state.addToast({
+    type: 'error',
+    title: reason === 'blocked' ? 'Conta bloqueada' : 'Sessão encerrada',
+    message: reason === 'blocked' ? 'Fale com o suporte para saber o motivo.' : 'Entre de novo para continuar.',
+  });
+});

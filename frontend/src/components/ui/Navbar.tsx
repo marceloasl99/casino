@@ -78,6 +78,7 @@ export default function Navbar() {
         {token && (
           <div className="my-2 flex flex-wrap items-center gap-x-4 border-b border-emerald-900 pb-2">
             <span className="break-all text-sm">{user?.username}</span>
+            <Link href="/conta" className="focus-ring inline-flex min-h-11 items-center text-sm text-[#7afaa1]" onClick={() => dialog.current?.close()}>Minha conta</Link>
             {user?.role === 'ADMIN' && <Link href="/admin.html" className="focus-ring inline-flex min-h-11 items-center text-sm text-[#7afaa1]" onClick={() => dialog.current?.close()}>Administração</Link>}
             <button type="button" onClick={() => { logout(); dialog.current?.close(); }} className="focus-ring min-h-11 text-sm text-rose-300">Sair</button>
           </div>

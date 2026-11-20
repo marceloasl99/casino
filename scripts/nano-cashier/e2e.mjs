@@ -44,6 +44,8 @@ const env = {
   FRONTEND_URL: 'http://localhost', NODE_ENV: 'development',
   NANO_NETWORK: 'dev', NANO_RPC_URL: MOCK, NANO_WALLET_ID: WALLET, NANO_CENTS_PER_XNO: RATE,
   NANO_SIMULATOR: 'true', ALLOW_REAL_BETTING: 'true',
+  // Sem SMTP: os e-mails ficam na caixa de saída do banco de teste, de onde o teste lê os códigos.
+  SMTP_HOST: '', EMAIL_KEEP_BODY: 'true',
 };
 const child = RELEASE_DIR
   ? spawn('node', ['dist/main.js'], { cwd: BACKEND, env, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -60,15 +62,37 @@ try {
   }
 
   const username = 'nano_e2e_' + Date.now();
-  const reg = await api('/api/auth/register', { body: { username, password: 'Passw0rd-teste-1' } });
+  const email = username + '@exemplo.test';
+  const reg = await api('/api/auth/register', { body: { username, email, password: 'Passw0rd-teste-1' } });
   assert.equal(reg.status, 201, JSON.stringify(reg.body));
   const token = reg.body.token;
   const userId = sql(`SELECT id FROM "User" WHERE username='${username}'`);
+  /** Código do e-mail mais recente daquele tipo, lido da caixa de saída do banco de teste. */
+  const mailCode = (purpose) => {
+    const body = sql(`SELECT body FROM "EmailMessage" WHERE "to"='${email}' AND purpose='${purpose}' ORDER BY "createdAt" DESC LIMIT 1`);
+    return body.match(/\b(\d{6})\b/)[1];
+  };
+
+  // 0. Caixa fechado até o e-mail ser confirmado
+  const closed = await api('/api/wallet/nano/account', { body: {}, token });
+  assert.equal(closed.status, 403); assert.equal(closed.body.code, 'EMAIL_NOT_VERIFIED');
+  const confirmed = await api('/api/auth/email/confirm', { body: { code: mailCode('VERIFY_EMAIL') }, token });
+  assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
+  log('caixa fechado antes da confirmação do e-mail; código do e-mail confirma a conta');
   const realWallet = () => sql(`SELECT "realBalance" FROM "Wallet" WHERE "userId"='${userId}'`);
   sql(`UPDATE "Wallet" SET "demoBalance"=0 WHERE "userId"='${userId}'`);
   const wallet = () => sql(`SELECT "demoBalance" FROM "Wallet" WHERE "userId"='${userId}'`);
   const deposits = () => Number(sql(`SELECT count(*) FROM "NanoDeposit" WHERE "userId"='${userId}'`));
   const nano = (p, body) => api('/api/wallet/nano/' + p, { body: body || {}, token });
+  /** Pede o código de saque (pulando a espera de 60 s entre códigos, só neste banco de teste) e devolve o código do e-mail. */
+  const withdrawCode = async (order) => {
+    sql(`UPDATE "EmailToken" SET "createdAt" = "createdAt" - interval '2 minutes' WHERE "userId"='${userId}'`);
+    const issued = await nano('withdraw/code', order);
+    assert.equal(issued.status, 200, JSON.stringify(issued.body));
+    return mailCode('WITHDRAW');
+  };
+  /** Saque completo: código por e-mail e criação do saque com ele. */
+  const withdraw = async (order) => nano('withdraw', { ...order, code: await withdrawCode(order) });
 
   const status = await api('/api/wallet/nano/status', { method: 'GET', token });
   assert.equal(status.body.network, 'dev');
@@ -122,9 +146,20 @@ try {
   // 6. Saque de 10 XNO
   const dest = addressFor(999);
   const req1 = hex32();
-  const tooSmall = await nano('withdraw', {destination: dest, amount: '9.999999999999999999999999999999', requestId: hex32()});
+  const tooSmall = await nano('withdraw/code', {destination: dest, amount: '9.999999999999999999999999999999', requestId: hex32()});
   assert.equal(tooSmall.status, 400); assert.match(tooSmall.body.error, /mínimo/);
-  const w1 = await nano('withdraw', { destination: dest, amount: '10', requestId: req1 });
+  // Saque novo exige o código enviado ao e-mail, preso a este pedido (identificador, destino e valor).
+  const order1 = { destination: dest, amount: '10', requestId: req1 };
+  const noCode = await nano('withdraw', order1);
+  assert.equal(noCode.status, 400); assert.equal(noCode.body.code, 'CODE_FORMAT');
+  const code1 = await withdrawCode(order1);
+  const otherAmount = await nano('withdraw', { ...order1, amount: '11', code: code1 });
+  assert.equal(otherAmount.status, 409); assert.equal(otherAmount.body.code, 'CODE_MISMATCH');
+  const wrongCode = await nano('withdraw', { ...order1, code: code1 === '000000' ? '111111' : '000000' });
+  assert.equal(wrongCode.status, 400); assert.equal(wrongCode.body.code, 'CODE_WRONG');
+  assert.equal(wallet(), '5000000', 'nada debitado sem o código certo');
+  log('saque sem código, com código de outro valor ou com código errado → recusado, nada debitado');
+  const w1 = await nano('withdraw', { ...order1, code: code1 });
   assert.equal(w1.status, 200, JSON.stringify(w1.body));
   assert.equal(w1.body.status, 'CONFIRMED');
   assert.equal(wallet(), '4000000');
@@ -147,7 +182,7 @@ try {
   // 9. Falha de envio: débito reservado, pedido reenviado na consulta seguinte
   await ctl({ op: 'failSend', n: 1 });
   const req2 = hex32();
-  const w2 = await nano('withdraw', { destination: dest, amount: '10', requestId: req2 });
+  const w2 = await withdraw({ destination: dest, amount: '10', requestId: req2 });
   assert.equal(w2.status, 503);
   assert.equal(wallet(), '3000000');
   assert.equal(sql(`SELECT block IS NULL FROM "NanoWithdrawal" WHERE "requestId"='${req2}'`), 't');
@@ -159,10 +194,19 @@ try {
 
   // 10. Saldo de teste insuficiente bloqueia o saque
   sql(`UPDATE "Wallet" SET "demoBalance"=1000 WHERE "userId"='${userId}'`);
-  const w3 = await nano('withdraw', { destination: dest, amount: '10', requestId: hex32() });
+  const w3 = await nano('withdraw/code', { destination: dest, amount: '10', requestId: hex32() });
   assert.equal(w3.status, 400); assert.match(w3.body.error, /Saldo de teste insuficiente/);
   sql(`UPDATE "Wallet" SET "demoBalance"=3000000 WHERE "userId"='${userId}'`);
-  log('saldo de teste insuficiente → 400, nada enviado');
+  // Código válido não dispensa a conferência final: o saldo some depois do código e o saque é recusado.
+  const order3 = { destination: dest, amount: '10', requestId: hex32() };
+  const code3 = await withdrawCode(order3);
+  sql(`UPDATE "Wallet" SET "demoBalance"=1000 WHERE "userId"='${userId}'`);
+  const sendsBefore = (await ctl({ op: 'stats' })).sendCalls;
+  const w3b = await nano('withdraw', { ...order3, code: code3 });
+  assert.equal(w3b.status, 400); assert.match(w3b.body.error, /Saldo de teste insuficiente/);
+  assert.equal((await ctl({ op: 'stats' })).sendCalls, sendsBefore);
+  sql(`UPDATE "Wallet" SET "demoBalance"=3000000 WHERE "userId"='${userId}'`);
+  log('saldo de teste insuficiente → 400 já no pedido do código e também com código válido; nada enviado');
 
   // 11. Invariantes finais
   r = await nano('account');
@@ -212,7 +256,7 @@ try {
   const htmlRes = await fetch(API + '/admin.html');
   assert.equal(htmlRes.status, 200);
   const htmlText = await htmlRes.text();
-  assert.match(htmlText, /Gestão Crypto/);
+  assert.match(htmlText, /Painel de Gestão/);
 
   assert.equal((await api('/api/crypto-admin/state', {method:'GET'})).status, 401);
   const stateRes = await api('/api/crypto-admin/state', { method: 'GET', token: adminLogin.body.token });

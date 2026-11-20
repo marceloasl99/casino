@@ -4,6 +4,24 @@ As versões seguem a numeração usada nas entregas do projeto. Cada versão pub
 
 ## 6.0 (em homologação)
 
+### Contas, e-mail e gestão
+- **Cadastro com e-mail confirmado.** O cadastro pede usuário, e-mail e senha (8 caracteres ou mais) e envia um código de 6 números. Até confirmar, a conta joga no modo demonstração; depósito e saque ficam fechados.
+- **Saque com código por e-mail.** Cada saque novo pede um código enviado ao e-mail da conta, válido por 10 minutos e preso àquele pedido (valor, destino e rede).
+- **Minha conta** (`/conta`): confirmar ou trocar o e-mail, trocar a senha, encerrar as outras sessões. **Esqueci minha senha** (`/recuperar`). Login por usuário ou por e-mail.
+- **Gestão de contas no painel** (`/admin.html`): busca e filtros, ficha da conta, corrigir e-mail, marcar ou desmarcar a confirmação, bloquear com motivo, encerrar sessões, enviar redefinição de senha, caixa de saída dos e-mails e registro de quem fez o quê.
+- Bloqueio de conta e encerramento de sessões valem na hora, inclusive para abas abertas.
+- Envio por SMTP configurável (`SMTP_HOST` e afins). Sem SMTP, as mensagens ficam só na caixa de saída do painel.
+- Nomes de usuário novos aceitam só letras, números, ponto, hífen e sublinhado (3 a 24 caracteres).
+- Detalhes em [docs/contas-e-email.md](docs/contas-e-email.md).
+
+### Painel de gestão
+- **O painel `admin.html` não funcionava em nenhum navegador desde a 2.5.0**: um erro de sintaxe (`??` misturado com `||`) impedia o script inteiro de rodar, e a tela ficava em "Carregando…". Corrigido.
+- Com o script rodando, apareceram ações que mandavam dados diferentes do que a API espera. Corrigidas: o interruptor de apostas reais (enviava `enabled`, a API lê `allow`, então sempre desligava), o ajuste de saldo (agora em MXC), as tabelas de depósitos e saques, os números do nó e as estatísticas, que eram divididas por 100 uma segunda vez.
+- Nomes, e-mails e mensagens vindos do banco passam por escape antes de entrar na página.
+- Todas as operações que alteram algo (modo do caixa, apostas reais, ajuste de saldo, depósito simulado, saque pela gestão, carteira, consulta da seed) entram no registro de ações.
+- O usuário de teste criado pelo painel recebe uma senha sorteada, mostrada uma única vez, no lugar da senha fixa.
+- O painel não rola mais de lado no celular.
+
 ### Interface
 - Lobby em galeria: 16 cartões, um por mesa ou máquina, com capa própria, agrupados em Instantâneos, Mesa e Caça-níqueis. Filtro por tipo e busca por nome.
 - Favoritas e "jogadas por último" (guardadas no navegador), no lobby, no painel esquerdo e no cabeçalho de cada mesa.
@@ -33,8 +51,15 @@ As versões seguem a numeração usada nas entregas do projeto. Cada versão pub
 - A contribuição ao pote passou a ser uma única operação no Redis.
 
 ### Backend
+- Migration `20261120000000_user_accounts`: só acrescenta colunas em `User` e as tabelas `EmailToken`, `EmailMessage` e `AdminAction`.
+- Token de sessão com versão: trocar a senha ou encerrar sessões invalida os tokens anteriores. Tokens emitidos antes desta versão continuam válidos.
 - `GET /api/games/leaderboard` e `GET /api/games/stats/me` (agora agregado no banco, com quebra por jogo e por dia).
 - Plinko cria a sessão e debita a aposta na mesma transação.
+
+### Mudanças que pedem atenção
+- `POST /api/auth/register` passou a exigir `email`, e a senha mínima subiu de 6 para 8 caracteres (contas existentes continuam entrando com a senha que têm).
+- `POST /api/wallet/nano/withdraw` passou a exigir `code` para um saque novo; o código vem de `POST /api/wallet/nano/withdraw/code`.
+- Contas criadas antes desta versão não têm e-mail: continuam jogando, e precisam cadastrar e confirmar um e-mail em **Minha conta** para depositar ou sacar.
 
 ### Correções
 - A lista de rodadas do histórico vinha vazia com o filtro de jogo em "Todos".

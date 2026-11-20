@@ -159,10 +159,21 @@ REDIS_URL="redis://127.0.0.1:6379"
 # Segredo JWT (gere um novo com: openssl rand -hex 32)
 JWT_SECRET="GERAR_STRING_HEX_DE_64_CARACTERES"
 
-# SEGURANÇA CRÍTICA: desliga o painel de gestão do caixa (/admin.html e /api/crypto-admin).
-# Desde a v5.0 o painel já exige sessão ADMIN; em produção pública, mantenha-o desligado.
+# Painel de gestão (/admin.html e /api/crypto-admin): caixa, contas de usuário, e-mails e registro de ações.
+# Exige sessão ADMIN. DISABLE_TEMP_ADMIN=true desliga o painel inteiro, inclusive a gestão de contas.
+# Para usar a gestão de contas em produção, deixe false e restrinja o acesso por IP no proxy (seção 7).
 DISABLE_TEMP_ADMIN=true
 # Nunca defina TEMP_ADMIN_NO_AUTH=true em produção: remove o login do painel.
+
+# E-mails: confirmação de cadastro, código de saque e recuperação de senha (docs/contas-e-email.md).
+# Sem SMTP_HOST nenhum e-mail sai do servidor e ninguém consegue confirmar a conta nem sacar.
+SMTP_HOST=smtp.seuprovedor.com
+SMTP_PORT=587
+SMTP_USER=USUARIO_DO_SMTP
+SMTP_PASS=SENHA_DO_SMTP
+EMAIL_FROM="xCyber MatriX Casino <no-reply@seucassino.com>"
+EMAIL_KEEP_BODY=false   # true guarda o texto dos e-mails, com os códigos: só em teste
+SITE_URL=https://seucassino.com
 
 # Caixa Cripto Nano (XNO) - Modo Real (LIVE)
 NANO_NETWORK=live
@@ -175,7 +186,9 @@ NANO_ALLOW_HTTP_LIVE=false   # OBRIGA REQUISIÇÕES VIA HTTPS!
 ```
 
 > [!CAUTION]
-> **Atenção:** Mantenha `DISABLE_TEMP_ADMIN=true` e `NANO_ALLOW_HTTP_LIVE=false` em produção, e não defina `TEMP_ADMIN_NO_AUTH`. Com isso as rotas do painel de gestão respondem 404.
+> **Atenção:** Mantenha `NANO_ALLOW_HTTP_LIVE=false` em produção e não defina `TEMP_ADMIN_NO_AUTH`. Com `DISABLE_TEMP_ADMIN=true` as rotas do painel de gestão respondem 404, e a gestão de contas (bloqueio, e-mail, sessões) fica indisponível. Para usá-la, defina `DISABLE_TEMP_ADMIN=false`, mantenha uma conta ADMIN e libere o painel só para os IPs da operação.
+>
+> O remetente (`EMAIL_FROM`) precisa ser de um domínio seu com SPF e DKIM configurados no provedor de envio. Depois de subir, use **Enviar e-mail de teste** no painel.
 >
 > No build do frontend, defina `SITE_URL=https://seucassino.com` para que os links de compartilhamento usem o domínio público.
 
@@ -316,10 +329,27 @@ server {
         log_not_found off;
     }
 
-    # Bloqueio de painel temporário via proxy
+    # Painel de gestão: bloqueado por padrão.
     location = /admin.html {
         return 404;
     }
+    # Para usar o painel (gestão de contas, e-mails e caixa), troque o bloco acima por estes dois,
+    # com os IPs da operação, e defina DISABLE_TEMP_ADMIN=false no backend:
+    #
+    # location = /admin.html {
+    #     allow 203.0.113.10;   # IP da operação
+    #     deny all;
+    #     proxy_pass http://frontend_upstream;
+    # }
+    # location /api/crypto-admin/ {
+    #     allow 203.0.113.10;
+    #     deny all;
+    #     proxy_pass http://backend_upstream;
+    #     proxy_set_header Host $host;
+    #     proxy_set_header X-Real-IP $remote_addr;
+    #     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    #     proxy_set_header X-Forwarded-Proto https;
+    # }
 
     # Rotas de Autenticação com proteção contra força bruta
     location /api/auth/ {
@@ -393,7 +423,8 @@ sudo certbot renew --dry-run
 | **Motor de Jogos** | `node:crypto` para RNG; HMAC-SHA-256 para Provably Fair. Semente oculta até o fim da rodada. | Impede predição matemática de cartas, minas ou multiplicador de crash. |
 | **Jackpot Progressivo** | Contribuição e pagamento atômicos no Redis (scripts Lua), sorteio com `node:crypto` (1 em 10.000) e reinício do pote na semente. A API pública e o WebSocket expõem só o prêmio em jogo. | Os percentuais de contribuição e de divisão são internos (`jackpot.service.ts`) e não aparecem para o jogador. |
 | **Autenticação** | Senhas hasheadas com `bcryptjs` (custo 10); JWT com tempo de expiração e segredo forte. | `JWT_SECRET` deve possuir alta entropia (mínimo 32 caracteres). |
-| **Painel de Gestão** | Sessão ADMIN obrigatória em `/api/crypto-admin/*` (v5.0); `DISABLE_TEMP_ADMIN=true` desliga o painel. | **Obrigatório:** mantenha desligado em produção pública e nunca use `TEMP_ADMIN_NO_AUTH=true`. |
+| **Painel de Gestão** | Sessão ADMIN obrigatória em `/api/crypto-admin/*` (v5.0); registro de quem fez cada ação (v6.0); `DISABLE_TEMP_ADMIN=true` desliga o painel. | **Obrigatório:** nunca use `TEMP_ADMIN_NO_AUTH=true`. Mantenha o painel desligado ou liberado só para os IPs da operação. |
+| **Contas e e-mail** | E-mail confirmado para usar o caixa; código por e-mail em cada saque, preso ao pedido; códigos guardados só como HMAC, com cinco tentativas e limite de envios; sessões revogáveis; bloqueio de conta imediato (v6.0). | `SMTP_HOST` com domínio próprio (SPF e DKIM) e `EMAIL_KEEP_BODY=false`. |
 
 ---
 

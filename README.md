@@ -122,6 +122,14 @@ O sistema isola a lógica matemática em submódulos dedicados em `backend/src/m
 * **Ranking e resumo:** página `/ranking` e resumo no histórico, com resultado por dia e por jogo.
 * **Movimento e som:** animações quadro a quadro nos seis jogos e áudio sintetizado com música ambiente opcional. Tudo respeita a preferência "Reduzir movimento".
 * **Aplicativo instalável:** manifesto, ícones e imagem de compartilhamento. Defina `SITE_URL` no build do frontend para que os links de compartilhamento apontem para o domínio público.
+* **Minha conta:** página `/conta` com o e-mail da conta, troca de senha e encerramento de sessões; `/recuperar` para quem esqueceu a senha.
+
+### 2.8 Contas, e-mail e códigos de confirmação (v6.0)
+* **Cadastro com e-mail confirmado:** usuário, e-mail e senha. A conta recebe um código de 6 números e, até confirmar, joga só no modo demonstração: depósito e saque ficam fechados.
+* **Saque com código por e-mail:** cada saque novo pede um código enviado ao e-mail da conta, válido por 10 minutos e preso àquele pedido (valor, destino e rede).
+* **Recuperação de senha**, troca de e-mail com confirmação no endereço novo, login por usuário ou e-mail, bloqueio de conta e encerramento de sessões com efeito imediato.
+* **Gestão pelo painel (`/admin.html`):** busca e filtros de contas, ficha com e-mail, bloqueio, sessões e redefinição de senha, caixa de saída dos e-mails e registro de quem fez o quê.
+* Regras, variáveis do SMTP e API em [docs/contas-e-email.md](docs/contas-e-email.md). **Sem `SMTP_HOST` nenhum e-mail sai do servidor**: os códigos ficam visíveis só na caixa de saída do painel, o que serve para teste.
 
 ---
 
@@ -187,17 +195,24 @@ Regras de conciliação:
 
 ## 6. Contas de demonstração
 
-O cadastro pelo site cria um usuário comum com 10.000,00 MXC demo. Crie contas de teste exclusivas por ambiente. As permissões administrativas dependem do perfil atribuído no banco. Revise as contas legadas antes de publicar a versão.
+O cadastro pelo site cria um usuário comum com 10.000,00 MXC demo e pede a confirmação do e-mail. O botão **Criar usuário de teste** do painel gera uma conta com e-mail fictício já confirmado e senha sorteada. Crie contas de teste exclusivas por ambiente. As permissões administrativas dependem do perfil atribuído no banco. Revise as contas legadas antes de publicar a versão.
 
 ## 7. Referência Completa da API REST
 
 Todas as rotas sob `/api/*` operam com JSON. Rotas protegidas exigem o cabeçalho `Authorization: Bearer <TOKEN_JWT>`.
 
 ### 7.1 Autenticação e Perfil
-* `POST /api/auth/register` — Cria avatar com concessão de 10.000,00 MXC Demo;
-* `POST /api/auth/login` — Autentica credenciais e emite token JWT;
-* `GET /api/auth/me` — Retorna dados do usuário autenticado e preferências;
-* `PUT /api/auth/preferences` — Atualiza preferências (tema, volume, som mutado, reduced motion).
+* `POST /api/auth/register` — `{username, email, password}`. Cria a conta com 10.000,00 MXC Demo, envia o código de confirmação e devolve a sessão;
+* `POST /api/auth/login` — Autentica com usuário **ou e-mail** e senha e emite token JWT;
+* `GET /api/auth/me` — Retorna dados do usuário autenticado (inclui `email`, `emailVerified`, `pendingEmail`) e preferências;
+* `PUT /api/auth/preferences` — Atualiza preferências (tema, volume, som mutado, reduced motion);
+* `POST /api/auth/email/send-code` e `POST /api/auth/email/confirm` — Reenviam e conferem o código de confirmação do e-mail;
+* `POST /api/auth/email/change`, `/email/change/confirm` e `/email/change/cancel` — Cadastram ou trocam o e-mail (senha atual + código no endereço novo);
+* `POST /api/auth/password/change` — Troca a senha e encerra as outras sessões;
+* `POST /api/auth/password/forgot` e `POST /api/auth/password/reset` — Recuperação de senha por código (a resposta não revela se o e-mail tem conta);
+* `POST /api/auth/sessions/revoke` — Encerra as outras sessões.
+
+Sessão recusada: `401 SESSION_REVOKED` (sessões encerradas) ou `403 ACCOUNT_BLOCKED` (conta bloqueada pela gestão).
 
 ### 7.2 Carteira e Livro-Razão
 * `GET /api/wallet` — Consulta saldos atuais (`demoBalance` e `realBalance`);
@@ -205,10 +220,12 @@ Todas as rotas sob `/api/*` operam com JSON. Rotas protegidas exigem o cabeçalh
 * `GET /api/wallet/ledger?limit=50` — Histórico imutável de transações do CreditLedger.
 
 ### 7.2.1 Caixa Nano (XNO)
-* `GET /api/wallet/nano/status` — Rede configurada (ou `null` se o caixa estiver desligado);
+Todas as rotas `POST` do caixa exigem e-mail confirmado (`403 EMAIL_NOT_VERIFIED`).
+* `GET /api/wallet/nano/status` — Rede configurada (ou `null` se o caixa estiver desligado) e `emailVerified`;
 * `POST /api/wallet/nano/account` — Endereço de depósito, saldo on-chain, saldo real em MXC e saques recentes. Também credita depósitos confirmados;
 * `POST /api/wallet/nano/receive` — Recebe os blocos pendentes no nó e credita os depósitos;
-* `POST /api/wallet/nano/withdraw` — Saque com `destination`, `amount` (XNO) e `requestId` (32 hex). Repetir o mesmo `requestId` com os mesmos dados não debita nem envia de novo.
+* `POST /api/wallet/nano/withdraw/code` — Confere o saque (`destination`, `amount` em XNO, `requestId` de 32 hex) e envia ao e-mail da conta o código que autoriza só aquele pedido;
+* `POST /api/wallet/nano/withdraw` — Cria o saque com os mesmos campos mais `code`. Repetir o mesmo `requestId` com os mesmos dados só retoma o envio: não pede outro código, não debita nem envia de novo.
 
 ### 7.3 Carteira Web3 e pagamentos
 
@@ -247,7 +264,7 @@ O login Web3 pode ser habilitado com WEB3_ORIGIN em homologação HTTPS. Os endp
 * `GET /api/admin/rounds` — Inspeção global de rodadas de todos os jogadores para auditoria.
 * `GET /api/admin/invoices` — Faturas de cripto legadas (`CryptoInvoice`). Nenhuma fatura nova é gerada; o caixa Nano não usa esta tabela.
 * `GET|PUT /api/admin/game-odds` — Parâmetros de pagamento por jogo (valem na próxima inicialização);
-* `/api/crypto-admin/*` e `/admin.html` — Painel de gestão do caixa. Exige sessão ADMIN desde a v5.0. `DISABLE_TEMP_ADMIN=true` desliga o painel; `TEMP_ADMIN_NO_AUTH=true` remove a exigência de login e só deve ser usado em ambiente isolado.
+* `/api/crypto-admin/*` e `/admin.html` — Painel de gestão: caixa, contas de usuário, e-mails e registro de ações (rotas de contas em [docs/contas-e-email.md](docs/contas-e-email.md)). Exige sessão ADMIN desde a v5.0. `DISABLE_TEMP_ADMIN=true` desliga o painel inteiro; `TEMP_ADMIN_NO_AUTH=true` remove a exigência de login e só deve ser usado em ambiente isolado.
 
 ---
 
@@ -261,10 +278,11 @@ node scripts/test_e2e.mjs
 node scripts/test_mobile_demo.mjs
 ```
 
-Caixa Nano (usa Postgres e Redis descartáveis, com banco cujo nome contenha `test`):
+Caixa Nano e contas (usam Postgres e Redis descartáveis, com banco cujo nome contenha `test`; cada script sobe o próprio backend com o simulador do nó):
 
 ```bash
 NANO_TEST_DATABASE_URL=postgresql://... NANO_TEST_REDIS_URL=redis://... node scripts/nano-cashier/e2e.mjs
+MATRIX_TEST_DATABASE_URL=postgresql://... MATRIX_TEST_REDIS_URL=redis://... node scripts/accounts/e2e.mjs
 ```
 
 A suíte móvel usa Playwright e Chromium. Consulte os detalhes da [homologação](docs/mobile-demo.md).

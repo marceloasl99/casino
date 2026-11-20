@@ -16,6 +16,8 @@ const VALID_MINUTES: Record<EmailPurpose, number> = { VERIFY_EMAIL: 30, CHANGE_E
 const MAX_ATTEMPTS = 5;
 const RESEND_SECONDS = 60;
 const MAX_PER_HOUR = 6;
+// Teto diário por conta e tipo: com 5 tentativas por código, limita a 100 palpites por dia em 1.000.000 de códigos.
+const MAX_PER_DAY = 20;
 
 /** Só o HMAC do código vai para o banco, preso ao id do registro: um mesmo código não serve para outro pedido. */
 function hashCode(tokenId: string, code: string) {
@@ -33,7 +35,7 @@ export interface IssuedCode {
 
 /**
  * Gera um código de 6 dígitos, invalida os anteriores do mesmo tipo e envia por e-mail.
- * Limites por conta e tipo: um envio a cada 60 s e seis por hora.
+ * Limites por conta e tipo: um envio a cada 60 s, seis por hora e vinte por dia.
  */
 export async function issueCode(input: {
   user: { id: string; username: string };
@@ -44,18 +46,22 @@ export async function issueCode(input: {
 }): Promise<IssuedCode> {
   const { user, purpose, email } = input;
   const now = Date.now();
-  const recent = await prisma.emailToken.findMany({
-    where: { userId: user.id, purpose, createdAt: { gte: new Date(now - 3600_000) } },
+  const today = await prisma.emailToken.findMany({
+    where: { userId: user.id, purpose, createdAt: { gte: new Date(now - 86_400_000) } },
     orderBy: { createdAt: 'desc' },
     select: { createdAt: true },
   });
-  const sinceLast = recent[0] ? (now - recent[0].createdAt.getTime()) / 1000 : Infinity;
+  const sinceLast = today[0] ? (now - today[0].createdAt.getTime()) / 1000 : Infinity;
   if (sinceLast < RESEND_SECONDS) {
     const wait = Math.ceil(RESEND_SECONDS - sinceLast);
     throw new CodeError(429, `Aguarde ${wait} s para pedir outro código.`, 'CODE_COOLDOWN', { retryInSeconds: wait });
   }
-  if (recent.length >= MAX_PER_HOUR) {
+  const lastHour = today.filter((token) => token.createdAt.getTime() >= now - 3600_000).length;
+  if (lastHour >= MAX_PER_HOUR) {
     throw new CodeError(429, 'Muitos códigos pedidos nesta hora. Tente de novo mais tarde.', 'CODE_LIMIT');
+  }
+  if (today.length >= MAX_PER_DAY) {
+    throw new CodeError(429, 'Muitos códigos pedidos hoje. Tente de novo amanhã ou fale com o suporte.', 'CODE_LIMIT');
   }
 
   const id = randomUUID();

@@ -215,6 +215,8 @@ export class AuthService {
 
     const lastLoginAt = new Date();
     await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt } });
+    // Quem acabou de entrar não herda o estado em cache: papel ou situação mudados direto no banco já valem.
+    forgetAccountState(user.id);
     return this.issueSession({ ...user, lastLoginAt });
   }
 
@@ -240,6 +242,7 @@ export class AuthService {
     if (user.status === 'BLOCKED') throw new AuthError(403, 'Conta bloqueada. Fale com o suporte.', 'ACCOUNT_BLOCKED');
     const lastLoginAt = new Date();
     await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt } });
+    forgetAccountState(user.id);
     return this.issueSession({ ...user, lastLoginAt });
   }
 
@@ -388,7 +391,8 @@ export class AuthService {
     if (!email) throw new AuthError(400, 'Informe um e-mail válido.', 'INVALID_EMAIL');
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user || user.ethAddress || user.status === 'BLOCKED') return;
-    await issueCode({ user, purpose: 'RESET_PASSWORD', email }).catch(() => undefined);
+    // Sem esperar o envio: o tempo de resposta também não pode dizer se o e-mail tem conta.
+    void issueCode({ user, purpose: 'RESET_PASSWORD', email }).catch(() => undefined);
   }
 
   /** Define a senha nova com o código recebido. Quem conclui provou acesso ao e-mail, que fica confirmado. */

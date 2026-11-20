@@ -10,6 +10,7 @@ import ToastContainer from '../components/ui/ToastContainer';
 import LeftRail from '../components/shell/LeftRail';
 import RightRail from '../components/shell/RightRail';
 import QuickSearch from '../components/shell/QuickSearch';
+import EmailBanner from '../components/ui/EmailBanner';
 
 // SITE_URL (lido no build) define o endereço público usado nos links de compartilhamento.
 export const metadata: Metadata = {
@@ -60,6 +61,7 @@ export default function RootLayout({
           <div className="app-shell">
             <LeftRail />
             <main id="main-content" className="app-main">
+              <EmailBanner />
               {children}
             </main>
             <RightRail />

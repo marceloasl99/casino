@@ -1,10 +1,15 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import apiRequest from '../../lib/api';
+import apiRequest, { ApiError } from '../../lib/api';
 import { useCasinoStore } from '../../lib/store';
+import { useCountdown } from '../../lib/useCountdown';
+import CodeInput from './CodeInput';
 
 type Order = { requestId: string; amount: string; destination: string; status: string; block?: string };
+/** Resposta do servidor ao enviar o código de saque para o e-mail da conta. */
+type Issued = { sentTo: string; expiresInSeconds: number; resendInSeconds: number; delivery: 'email' | 'outbox' };
 type Account = {
   network: string;
   address: string;
@@ -51,6 +56,11 @@ export default function NanoCashier({ token }: { token: string }) {
   const [destination, setDestination] = useState('');
   const [review, setReview] = useState<Order>();
   const [copied, setCopied] = useState(false);
+  // O caixa só abre com o e-mail confirmado, e cada saque novo pede um código enviado para ele.
+  const [emailVerified, setEmailVerified] = useState(true);
+  const [codeStep, setCodeStep] = useState<Issued | null>(null);
+  const [code, setCode] = useState('');
+  const resend = useCountdown();
 
   const post = (path: string, data = {}) =>
     apiRequest('/wallet/nano/' + path, { method: 'POST', body: JSON.stringify({ ...data, network }) }, token);
@@ -63,7 +73,9 @@ export default function NanoCashier({ token }: { token: string }) {
         const net = data.network || '';
         setNetwork(net);
         setSimulator(Boolean(data.simulator));
-        if (net) {
+        const verified = data.emailVerified !== false;
+        setEmailVerified(verified);
+        if (net && verified) {
           setBusy(true);
           try {
             const acc = await apiRequest(
@@ -114,18 +126,42 @@ export default function NanoCashier({ token }: { token: string }) {
     }
   }
 
-  async function send(order: Order) {
+  /** Pede ao servidor o código de autorização deste saque, enviado ao e-mail da conta. */
+  async function requestCode(order: Order) {
     setBusy(true);
     setError('');
     try {
-      await post('withdraw', order);
+      const issued: Issued = await post('withdraw/code', order);
+      setCodeStep(issued);
+      setCode('');
+      resend.start(issued.resendInSeconds);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Não foi possível enviar o código.');
+      if (e instanceof ApiError && typeof e.data.retryInSeconds === 'number') resend.start(e.data.retryInSeconds);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Cria o saque com o código do e-mail. Sem código, só retoma um saque que já existe no servidor. */
+  async function send(order: Order, emailCode?: string) {
+    setBusy(true);
+    setError('');
+    try {
+      await post('withdraw', emailCode ? { ...order, code: emailCode } : order);
       setAccount(await post('account'));
       await fetchWallet();
       setReview(undefined);
+      setCodeStep(null);
+      setCode('');
       setAmount('');
       setDestination('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Atualize a situação do saque.');
+      setCode('');
+      // Um erro de digitação mantém o código valendo; qualquer outra falha pede um código novo.
+      const typo = e instanceof ApiError && (e.data.code === 'CODE_WRONG' || e.data.code === 'CODE_FORMAT');
+      if (!typo) setCodeStep(null);
       try {
         setAccount(await post('account'));
         await fetchWallet();
@@ -138,6 +174,19 @@ export default function NanoCashier({ token }: { token: string }) {
   }
 
   if (!network) return null;
+  if (!emailVerified) {
+    return (
+      <section className="space-y-3 rounded-2xl border border-emerald-800 bg-[#0a1510] p-5 text-center">
+        <h2 className="text-lg font-bold text-white">Caixa fechado até a confirmação do e-mail</h2>
+        <p className="mx-auto max-w-md text-sm text-[#c5d3ca]">
+          Depósitos e saques em XNO abrem assim que o e-mail da conta for confirmado. É por ele que chegam os códigos que autorizam cada saque.
+        </p>
+        <div className="flex justify-center pt-1">
+          <Link href="/conta" className={actionClass}>Confirmar e-mail em Minha conta</Link>
+        </div>
+      </section>
+    );
+  }
   const pending = account?.withdrawals.find((item) => item.status !== 'CONFIRMED');
   const isLive = network !== 'dev';
   const mxcBalance = isLive ? realBalance : demoBalance;
@@ -330,7 +379,7 @@ export default function NanoCashier({ token }: { token: string }) {
           </form>
 
           {/* Revisão de Saque */}
-          {review && !pending && (
+          {review && !pending && !codeStep && (
             <div className="rounded-xl border border-emerald-700 bg-emerald-950/40 p-4 text-center space-y-2.5">
               <p className="text-sm text-white">
                 Confirmar envio de <strong className="text-[#7afaa1] font-mono text-base">{review.amount} XNO</strong>
@@ -345,9 +394,10 @@ export default function NanoCashier({ token }: { token: string }) {
                 })}{' '}
                 MXC
               </p>
-              <div className="flex justify-center gap-2.5 pt-1">
-                <button disabled={busy} className={actionClass} onClick={() => send(review)}>
-                  {busy ? 'Enviando…' : '✓ Confirmar envio'}
+              <p className="text-xs text-[#abbeb3]">Para autorizar, enviamos um código de 6 números ao e-mail da sua conta.</p>
+              <div className="flex flex-wrap justify-center gap-2.5 pt-1">
+                <button disabled={busy || resend.left > 0} className={actionClass} onClick={() => requestCode(review)}>
+                  {busy ? 'Enviando…' : resend.left > 0 ? `Enviar código em ${resend.left} s` : 'Enviar código por e-mail'}
                 </button>
                 <button
                   disabled={busy}
@@ -358,6 +408,54 @@ export default function NanoCashier({ token }: { token: string }) {
                 </button>
               </div>
             </div>
+          )}
+
+          {/* Código de autorização do saque, recebido por e-mail */}
+          {review && !pending && codeStep && (
+            <form
+              className="rounded-xl border border-emerald-700 bg-emerald-950/40 p-4 text-center space-y-2.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send(review, code);
+              }}
+            >
+              <p className="text-sm text-white">
+                Enviamos um código para <strong className="text-[#7afaa1]">{codeStep.sentTo}</strong>
+              </p>
+              <p className="mx-auto max-w-md text-xs text-[#abbeb3]">
+                Ele autoriza só este saque de <strong className="font-mono text-white">{review.amount} XNO</strong> e vale por{' '}
+                {Math.round(codeStep.expiresInSeconds / 60)} minutos.
+              </p>
+              <p className="text-xs font-mono text-[#abbeb3] break-all max-w-md mx-auto">Destino: {review.destination}</p>
+              {codeStep.delivery === 'outbox' && (
+                <p className="text-xs text-amber-200">Este ambiente não envia e-mails. O código está na caixa de saída do painel de gestão.</p>
+              )}
+              <div className="flex flex-col items-center gap-1.5 pt-1">
+                <label htmlFor="withdraw-code" className="text-xs font-semibold uppercase tracking-wider text-[#6b8c7a]">
+                  Código recebido por e-mail
+                </label>
+                <CodeInput id="withdraw-code" value={code} onChange={setCode} disabled={busy} autoFocus />
+              </div>
+              <div className="flex flex-wrap justify-center gap-2.5 pt-1">
+                <button type="submit" disabled={busy || code.length !== 6} className={actionClass}>
+                  {busy ? 'Enviando…' : '✓ Confirmar saque'}
+                </button>
+                <button type="button" disabled={busy || resend.left > 0} className={actionClass} onClick={() => requestCode(review)}>
+                  {resend.left > 0 ? `Reenviar em ${resend.left} s` : 'Reenviar código'}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  className={`${actionClass} border-neutral-700 text-neutral-300 hover:bg-neutral-800/60`}
+                  onClick={() => {
+                    setCodeStep(null);
+                    setCode('');
+                  }}
+                >
+                  Voltar
+                </button>
+              </div>
+            </form>
           )}
 
           {pending?.status === 'PENDING' && (

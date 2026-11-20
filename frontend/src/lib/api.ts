@@ -6,6 +6,14 @@ export class ApiError extends Error {
   }
 }
 
+type SessionEnd = (reason: 'blocked' | 'revoked', token: string) => void;
+let sessionEnd: SessionEnd | null = null;
+
+/** Registra quem deve ser avisado quando o servidor recusa a sessão em uso: conta bloqueada ou sessões encerradas. */
+export function onSessionEnd(handler: SessionEnd) {
+  sessionEnd = handler;
+}
+
 export async function apiRequest<T = any>(
   endpoint: string,
   options: RequestInit = {},
@@ -33,6 +41,9 @@ export async function apiRequest<T = any>(
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
+    const sent = headers['Authorization']?.slice('Bearer '.length);
+    if (sent && response.status === 403 && data.code === 'ACCOUNT_BLOCKED') sessionEnd?.('blocked', sent);
+    if (sent && response.status === 401 && data.code === 'SESSION_REVOKED') sessionEnd?.('revoked', sent);
     throw new ApiError(response.status, data);
   }
 

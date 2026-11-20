@@ -46,6 +46,15 @@ services:
       NANO_SIMULATOR: ${NANO_SIMULATOR:-false}
       ALLOW_REAL_BETTING: ${ALLOW_REAL_BETTING:-false}
       DISABLE_TEMP_ADMIN: ${DISABLE_TEMP_ADMIN:-true}
+      # E-mails: sem SMTP_HOST nada é enviado e as mensagens ficam só na caixa de saída do painel.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      EMAIL_KEEP_BODY: ${EMAIL_KEEP_BODY:-}
+      SITE_URL: ${SITE_URL:-}
       APP_REVISION: ${APP_REVISION:-local}
     networks:
       - matrix_net
