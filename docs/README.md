@@ -1,11 +1,12 @@
 # Documentação
 
-Versão 8.0. Cada documento responde a uma pergunta; comece pelo que você precisa fazer.
+Versão 8.1. Cada documento responde a uma pergunta; comece pelo que você precisa fazer.
 
 ## Por onde começar
 
 | Quero… | Leia |
 | :--- | :--- |
+| Plano completo para produção, segurança, hardware (50+ jogadores), jurisdição, negócio e Waves | [Plano mestre (`plano.md`)](../plano.md) |
 | Entender o que é o sistema e rodá-lo na minha máquina | [README](../README.md) |
 | Instalar em um servidor, com HTTPS | [Manual de instalação e segurança](manual-de-instalacao-e-seguranca.md) |
 | Operar o dia a dia: contas, e-mails, caixa, banca | [Painel de gestão](painel-de-gestao.md) |
@@ -47,7 +48,8 @@ Versão 8.0. Cada documento responde a uma pergunta; comece pelo que você preci
 
 | Documento | Conteúdo |
 | :--- | :--- |
-| [roteiro.md](roteiro.md) | O que falta fazer, por prioridade. |
+| [plano.md](../plano.md) | Plano mestre de produção: tesouraria Nano Hot/Cold, segurança, SMTP, hardware, jurisdição, plano de negócio e Waves 0–5. |
+| [roteiro.md](roteiro.md) | O que falta fazer, por prioridade e mapeado nas Waves. |
 | [CHANGELOG](../CHANGELOG.md) | O que mudou em cada versão. |
 | [historico/publicacoes.md](historico/publicacoes.md) | Diário do servidor de homologação: o que está no ar, backups e como voltar atrás. |
 | [historico/plano-v6.0.md](historico/plano-v6.0.md), [historico/plano-v5.0.md](historico/plano-v5.0.md) | Planos das versões anteriores, como foram escritos. |

@@ -1,6 +1,6 @@
-# xCyber MatriX Casino — v8.0
+# xCyber MatriX Casino — v8.1
 
-Cassino autohospedado com seis jogos, saldo de demonstração e saldo real em Nano (XNO). **Versão 8.0.**
+Cassino autohospedado com seis jogos, saldo de demonstração e saldo real em Nano (XNO). **Versão 8.1.**
 
 O backend decide tudo o que envolve dinheiro: aposta, sorteio, prêmio e saldo. O site só envia a jogada e mostra a resposta. Com saldo real, uma aposta só é aceita quando a banca do cassino tem saldo reservado para o maior prêmio que ela pode pagar.
 
@@ -13,7 +13,7 @@ O backend decide tudo o que envolve dinheiro: aposta, sorteio, prêmio e saldo. 
 - **Banca do cassino:** base inicial configurável em XNO (`100 XNO = 100.000 MXC`), controle em três pilares (banca total + passivo de jogadores, saldo de prêmios & livre para apostas, lucro retido & jackpot), teto automático por mesa e retenção configurável do lucro.
 - **Odds selecionáveis por jogo e escolha:** ajuste fino de `0` a `100` (padrão `60%` acerto / `40%` lucro do cassino) para Roleta (por tipo de aposta), Blackjack, Mines, Crash, Plinko e Caça-níqueis em `backend/src/config/winRates.ts` e no painel.
 - **Console Técnico FullHD (`/admin.html`):** telemetria fixa no topo, menu lateral esquerdo **LIVE CLIENTS** com filtros/expansão e **Inspector LIVE** por jogador (atividade atual, tempo online, saldo, gasto, ganho, quebra por jogo, rodadas e razão), além de simulador de códigos por e-mail e acesso admin em 1 clique.
-- **Site:** lobby em galeria, ranking, histórico com resumo, busca rápida, instalação como aplicativo, animações e som sintetizado.
+- **Site:** lobby em galeria, cockpit **FullHD sem rolagem vertical** em todos os jogos, roda de roleta vetorial em alta definição com bola 3D, ranking, histórico com resumo, busca rápida, instalação como aplicativo, animações e som sintetizado.
 
 ## Documentação
 
@@ -21,6 +21,7 @@ O índice completo está em [docs/README.md](docs/README.md).
 
 | Quero… | Leia |
 | :--- | :--- |
+| Plano completo para produção (carteira XNO, segurança, SMTP, hardware, jurisdição, negócio e Waves) | [Plano mestre de produção e negócio](plano.md) |
 | Instalar em um servidor, com HTTPS | [Manual de instalação e segurança](docs/manual-de-instalacao-e-seguranca.md) |
 | Operar o painel | [Painel de gestão](docs/painel-de-gestao.md) |
 | Liberar apostas com saldo real | [Banca do cassino](docs/banca.md) |
@@ -150,8 +151,8 @@ O sistema roda apostas com saldo real, mas ainda não está pronto para abrir ao
 - **Duas máquinas devolvem perto de 50%.** Red Pill e Matrix Code.
 - **Autorização.** A regra de cada país para receber criptoativos de jogadores precisa ser conferida.
 
-A lista completa está em [docs/roteiro.md](docs/roteiro.md), e a conferência de instalação, no [manual](docs/manual-de-instalacao-e-seguranca.md#11-antes-de-abrir-ao-público).
+A arquitetura completa de transição (tesouraria Hot/Cold, hardening de segurança, SMTP transacional, dimensionamento de hardware, análise jurídica, plano de negócio e Waves 0–5) está em [plano.md](plano.md). A lista resumida de pendências técnicas fica em [docs/roteiro.md](docs/roteiro.md), e a conferência de instalação, no [manual](docs/manual-de-instalacao-e-seguranca.md#11-antes-de-abrir-ao-público).
 
 ## Versões
 
-Cada versão publicada tem uma tag no git (`v3.0`, `v5.0`, `v6.0`, `v7.0`, `v8.0`) e pacote compactado ([`v8.0.zip`](v8.0.zip)). O que mudou em cada uma está no [CHANGELOG](CHANGELOG.md).
+Cada versão publicada tem uma tag no git (`v3.0`, `v5.0`, `v6.0`, `v7.0`, `v8.0`, `v8.1`) e pacote compactado ([`v8.1.zip`](v8.1.zip)). O que mudou em cada uma está no [CHANGELOG](CHANGELOG.md).

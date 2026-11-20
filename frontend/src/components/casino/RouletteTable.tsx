@@ -1,6 +1,5 @@
 'use client';
 
-import GameOptions from '../ui/GameOptions';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import { useReducedMotion } from '../../lib/motion';
@@ -10,6 +9,12 @@ import apiRequest from '../../lib/api';
 import sounds from '../../lib/sound';
 import haptics from '../../lib/haptics';
 import ProvablyFairModal from '../ui/ProvablyFairModal';
+import RouletteWheel, {
+  DEFLECTOR_RADIUS,
+  POCKET_RADIUS,
+  TRACK_RADIUS,
+  WHEEL_VIEWBOX,
+} from './RouletteWheel';
 import { RotateCw, Trash2, RotateCcw, Undo2, ShieldCheck, Sparkles } from 'lucide-react';
 
 export interface BetItem {
@@ -49,6 +54,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
   const [betStack, setBetStack] = useState<{ type: string; value: any; amountCents: number }[]>([]);
   const [lastSpinBets, setLastSpinBets] = useState<BetItem[]>([]);
   const [spinning, setSpinning] = useState(false);
+  const [landedPocketIdx, setLandedPocketIdx] = useState<number | null>(null);
   const [lastResult, setLastResult] = useState<any | null>(null);
   const [history, setHistory] = useState<{ num: string; color: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -58,22 +64,37 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
   const sliceAngle = 360 / pockets.length;
 
   // A roda e a bola são movidas direto no DOM, quadro a quadro, sem renderizar o componente.
-  const wheelEl = useRef<HTMLImageElement>(null);
+  const wheelEl = useRef<HTMLDivElement>(null);
   const orbitEl = useRef<HTMLDivElement>(null);
-  const ballEl = useRef<HTMLElement>(null);
+  const ballEl = useRef<HTMLDivElement>(null);
+  const shadowEl = useRef<HTMLDivElement>(null);
+  const trailEl = useRef<HTMLDivElement>(null);
   const wheelAngle = useRef(0);
   const frame = useRef(0);
   const revealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const place = useCallback((wheel: number, ball: number, radius: number) => {
+  const place = useCallback((wheel: number, ball: number, radius: number, speed = 0) => {
     if (wheelEl.current) wheelEl.current.style.transform = `rotate(${wheel}deg)`;
     if (orbitEl.current) orbitEl.current.style.transform = `rotate(${ball}deg)`;
-    if (ballEl.current) ballEl.current.style.top = `${50 - radius / 2.8}%`;
+    const topPct = 50 - (radius / WHEEL_VIEWBOX) * 100;
+    if (ballEl.current) ballEl.current.style.top = `${topPct}%`;
+
+    const elev = Math.max(0, Math.min(1, (radius - POCKET_RADIUS) / (TRACK_RADIUS - POCKET_RADIUS)));
+    if (shadowEl.current) {
+      shadowEl.current.style.top = `${topPct + 0.55 + elev * 1.15}%`;
+      shadowEl.current.style.transform = `translate(${-46 + elev * 12}%, -46%) scale(${1.04 + elev * 0.28})`;
+      shadowEl.current.style.opacity = String((0.7 - elev * 0.22).toFixed(3));
+    }
+    if (trailEl.current) {
+      trailEl.current.style.setProperty('--ball-top', `${topPct}%`);
+      trailEl.current.style.opacity = String(Math.max(0, Math.min(0.85, speed * 0.92)).toFixed(3));
+    }
   }, []);
 
   useEffect(() => {
     wheelAngle.current = 0;
-    place(0, 0, 112);
+    setLandedPocketIdx(null);
+    place(0, 0, TRACK_RADIUS, 0);
   }, [variant, place]);
 
   useEffect(() => () => {
@@ -83,8 +104,8 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
   }, []);
 
   /**
-   * Gira a roda (horário) e a bola (anti-horário). A bola perde velocidade, desce da pista,
-   * cai na casa sorteada e a partir daí acompanha a roda até ela parar com essa casa no topo.
+   * Gira a roda (horário) e a bola (anti-horário). A bola perde velocidade, cruza os defletores,
+   * cai com quique na casa sorteada e acompanha a roda até parar com a casa no topo.
    */
   const animateSpin = (pocketIdx: number, onLanded: () => void, onDone: () => void) => {
     const fast = variant === 'speed';
@@ -108,12 +129,21 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
       const wheel = wheelAt(ms);
       let ball: number;
       let radius: number;
+      let trailSpeed = 0;
       if (ms < landAt) {
         const u = ms / landAt;
         ball = travel * ballEase(u);
-        const inward = Math.max(0, (u - 0.5) / 0.5);
-        radius = 114 - 18 * inward ** 2 + (inward > 0 ? 3.5 * Math.abs(Math.sin(inward * Math.PI * 3)) * (1 - inward) : 0);
+        const dropStart = 0.48;
+        if (u < dropStart) {
+          radius = TRACK_RADIUS;
+        } else {
+          const inward = (u - dropStart) / (1 - dropStart);
+          const baseRadius = TRACK_RADIUS - (TRACK_RADIUS - POCKET_RADIUS) * inward ** 1.85;
+          const deflectorBounce = 7.5 * Math.abs(Math.sin(inward * Math.PI * 3)) * (1 - inward);
+          radius = Math.min(TRACK_RADIUS, Math.max(POCKET_RADIUS - 2, baseRadius + (inward > 0.12 && baseRadius > DEFLECTOR_RADIUS - 32 ? deflectorBounce : 0)));
+        }
         const speed = 1 - u;
+        trailSpeed = speed;
         sounds.setRouletteRoll(speed);
         const pocket = Math.floor((ball - wheel) / sliceAngle);
         if (pocket !== lastPocket) {
@@ -126,18 +156,20 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
           sounds.stopRouletteRoll();
           sounds.playBallDrop();
           haptics.cardDeal();
+          setLandedPocketIdx(pocketIdx);
           onLanded();
         }
         const seconds = (ms - landAt) / 1000;
-        ball = wheel - endWheel;
-        radius = 94 + 6 * Math.exp(-5 * seconds) * Math.abs(Math.cos(13 * seconds));
+        const rattle = 2.4 * Math.exp(-7.5 * seconds) * Math.sin(24 * seconds);
+        ball = wheel - endWheel + rattle;
+        radius = POCKET_RADIUS + 11 * Math.exp(-6.5 * seconds) * Math.abs(Math.cos(16 * seconds));
       }
-      place(wheel, ball, radius);
+      place(wheel, ball, radius, trailSpeed);
       if (ms < duration) {
         frame.current = requestAnimationFrame(step);
       } else {
         wheelAngle.current = endWheel;
-        place(endWheel, 0, 94);
+        place(endWheel, 0, POCKET_RADIUS, 0);
         onDone();
       }
     };
@@ -232,6 +264,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
     }
     sounds.playChip();
     setSpinning(true);
+    setLandedPocketIdx(null);
     setError(null);
     setLastResult(null);
     setLastSpinBets(bets.map((b) => ({ ...b })));
@@ -277,7 +310,8 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
       if (reducedMotion) {
         const desired = (360 - ((pocketIdx * sliceAngle) % 360)) % 360;
         wheelAngle.current = desired;
-        place(desired, 0, 94);
+        place(desired, 0, POCKET_RADIUS, 0);
+        setLandedPocketIdx(pocketIdx);
         reveal();
         setSpinning(false);
         return;
@@ -338,417 +372,478 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
         </div>
       )}
 
-      {/* Wheel & Outcome Panel */}
-      <div
-        className={`matrix-stage matrix-wheel-stage ${getThemeClass()}`}
-      >
-        <div className="matrix-wheel relative shrink-0 flex items-center justify-center">
-          <div className="absolute -top-2 z-20 text-[#00d9ff] font-bold text-xl" aria-hidden="true">
-            ▼
-          </div>
-
-          <img ref={wheelEl} src={`/matrix/art/wheel-${variant === 'american' ? 'american' : 'european'}.webp`}
-            alt="Roda da roleta" width="400" height="400" className="roulette-wheel w-full h-full" />
-          <div ref={orbitEl} aria-hidden="true" className="roulette-orbit absolute inset-0">
-            <i ref={ballEl} className="roulette-ball" />
-          </div>
-        </div>
-
-        {/* Center Outcome & Telemetry */}
-        <div className="min-w-0 flex-1 text-center space-y-2 sm:space-y-3" aria-live="polite">
-          <div className="text-xs text-[#9BB0A5] tracking-widest uppercase">
-            {spinning && !lastResult ? 'Girando…' : 'Último resultado'}
-          </div>
-
-          <div className="flex items-center justify-center">
-            {lastResult ? (
-              <div
-                key={`${lastResult.serverSeedHash ?? ''}${lastResult.winningNumber}`}
-                className={`roulette-result w-14 h-14 sm:w-20 sm:h-20 rounded-xl border-2 flex flex-col items-center justify-center font-extrabold text-3xl shadow-neon-green tabular-nums ${
-                  lastResult.color === 'green'
-                    ? 'border-emerald-400 bg-emerald-950/90 text-emerald-300'
-                    : lastResult.color === 'red'
-                    ? 'border-rose-500 bg-rose-950/90 text-rose-300'
-                    : 'border-zinc-400 bg-black text-white'
+      {/* FullHD Cockpit: Wheel Left | Telemetry & Betting Felt + Controls Right */}
+      <div className="matrix-roulette-cockpit">
+        {/* Wheel Showcase Stage */}
+        <div className={`matrix-stage matrix-wheel-stage ${getThemeClass()}`}>
+          <div className="matrix-wheel-topbar" aria-live="polite">
+            <div className="flex items-center gap-2 text-xs text-[#c7d7cd] tracking-wider uppercase font-semibold">
+              <span
+                className={`inline-block w-2 h-2 rounded-full ${
+                  spinning
+                    ? 'bg-[#00ff41] shadow-[0_0_8px_#00ff41] animate-pulse'
+                    : lastResult
+                    ? 'bg-[#edcf85]'
+                    : 'bg-[#6c8277]'
                 }`}
-              >
-                <span>{lastResult.winningNumber}</span>
-                <span className="text-[10px]">{lastResult.color === 'red' ? 'Vermelho' : lastResult.color === 'black' ? 'Preto' : 'Verde'}</span>
-              </div>
-            ) : (
-              <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-xl border-2 border-dashed border-[#00FF41]/25 flex items-center justify-center text-[#9BB0A5] text-2xl font-bold">
-                {spinning ? '…' : '–'}
-              </div>
-            )}
+                aria-hidden="true"
+              />
+              <span>
+                {spinning && landedPocketIdx === null
+                  ? 'Bola em jogo…'
+                  : landedPocketIdx !== null && spinning
+                  ? 'Acomodando na casa…'
+                  : lastResult
+                  ? 'Casa sorteada'
+                  : 'Faça suas apostas'}
+              </span>
+            </div>
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-black/45 border border-white/15 text-[#e6d5a3] tabular-nums">
+              {variant === 'american'
+                ? 'Americana · 38 casas'
+                : variant === 'speed'
+                ? 'Rápida · 37 casas'
+                : 'Europeia · 37 casas'}
+            </span>
           </div>
 
-          {lastResult && (
-            <div className="space-y-1.5 tabular-nums">
-              <div className="text-sm font-bold">
-                {lastResult.totalWinCents > 0 ? (
-                  <span className="text-[#00ff41]">
-                    Retorno {formatMxc(lastResult.totalWinCents)}
-                  </span>
-                ) : (
-                  <span className="text-rose-400">Sem retorno</span>
-                )}
-              </div>
-              {lastResult.betOutcomes?.some((o: any) => o.won) && (
-                <div className="flex flex-wrap justify-center gap-1.5 text-[10px]">
-                  {lastResult.betOutcomes
-                    .filter((o: any) => o.won)
-                    .map((o: any, idx: number) => (
-                      <span
-                        key={idx}
-                        className="px-2 py-0.5 rounded bg-[#00FF41]/15 border border-[#00FF41]/40 text-[#00FF41]"
-                      >
-                        {betName(o.bet.type)} (+{(o.payoutCents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })})
-                      </span>
-                    ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="hidden sm:block max-w-xs mx-auto space-y-1 text-[10px] text-[#9BB0A5] tabular-nums">
-            <div className="flex justify-between">
-              <span className="text-rose-400">Vermelho {redPct}%</span>
-              <span className="text-emerald-400">Zero {greenPct}%</span>
-              <span className="text-gray-200">Preto {blackPct}%</span>
-            </div>
-            <div className="w-full h-1.5 rounded-full overflow-hidden flex bg-zinc-900">
-              <div style={{ width: `${redPct}%` }} className="bg-rose-500" />
-              <div style={{ width: `${greenPct}%` }} className="bg-emerald-400" />
-              <div style={{ width: `${blackPct}%` }} className="bg-zinc-400" />
-            </div>
+          <div className="matrix-wheel-showcase">
+            <RouletteWheel
+              pockets={pockets}
+              variant={variant}
+              visualStyle={visualStyle}
+              spinning={spinning}
+              landedPocketIdx={landedPocketIdx}
+              winningColor={!spinning && lastResult ? lastResult.color : null}
+              wheelRef={wheelEl}
+              orbitRef={orbitEl}
+              ballRef={ballEl}
+              shadowRef={shadowEl}
+              trailRef={trailEl}
+            />
           </div>
         </div>
 
-        {/* History Ticker */}
-        {history.length > 0 && <div className="matrix-wheel-history min-w-0 bg-black/45 border border-[#00FF41]/20 rounded-xl p-3">
-          <div className="text-[10px] text-[#9BB0A5] mb-2 font-bold tracking-wider">
-            Resultados recentes
-          </div>
-            <div className="flex lg:flex-wrap gap-1.5 overflow-x-auto no-scrollbar">
-              {history.map((h, idx) => (
+        {/* Telemetry & Recent Numbers */}
+        <section
+          aria-label="Resultado e histórico"
+          aria-live="polite"
+          className="matrix-panel matrix-roulette-telemetry"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              {lastResult ? (
                 <div
-                  key={idx}
-                  className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs border shrink-0 tabular-nums ${
-                    h.color === 'red'
-                      ? 'bg-rose-950/90 border-rose-500/70 text-rose-300'
-                      : h.color === 'black'
-                      ? 'bg-zinc-900 border-zinc-500 text-white'
-                      : 'bg-emerald-950 border-emerald-500 text-emerald-300'
+                  key={`${lastResult.serverSeedHash ?? ''}${lastResult.winningNumber}`}
+                  className={`roulette-result w-16 h-16 rounded-xl border-2 flex flex-col items-center justify-center font-extrabold shadow-neon-green tabular-nums shrink-0 ${
+                    lastResult.color === 'green'
+                      ? 'border-emerald-400 bg-gradient-to-b from-emerald-900/95 to-emerald-950 text-emerald-200'
+                      : lastResult.color === 'red'
+                      ? 'border-rose-500 bg-gradient-to-b from-rose-900/95 to-rose-950 text-rose-200'
+                      : 'border-zinc-400 bg-gradient-to-b from-zinc-800 to-black text-white'
                   }`}
                 >
-                  {h.num}
-                </div>
-              ))}
-            </div>
-        </div>}
-      </div>
-
-      <div className="matrix-roulette-layout">
-        <div className="min-w-0 space-y-3">
-          <section aria-label="Fichas" className="matrix-panel">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="w-full text-sm text-[#9BB0A5]">Valor da ficha</span>
-          {[
-            { val: 100, label: '1' },
-            { val: 500, label: '5' },
-            { val: 1000, label: '10' },
-            { val: 2500, label: '25' },
-            { val: 10000, label: '100' },
-          ].map((c) => (
-            <button
-              key={c.val}
-              type="button"
-              disabled={spinning}
-              aria-pressed={chipAmount === c.val}
-              onClick={() => {
-                sounds.playChip();
-                setChipAmount(c.val);
-              }}
-              className={`w-11 h-11 rounded-full border-2 font-bold text-xs flex flex-col items-center justify-center transition-colors tabular-nums focus-ring cursor-pointer ${
-                chipAmount === c.val
-                  ? 'border-[#00ff41] bg-[#00ff41]/25 text-[#00ff41] shadow-neon-green'
-                  : 'border-[#00FF41]/25 bg-[#080E0B] text-[#F2F7F4] hover:border-[#00FF41]/60'
-              }`}
-            >
-              <span>{c.label}</span>
-              <span className="text-[8px] text-[#9BB0A5]">MXC</span>
-            </button>
-          ))}
-        </div>
-
-          </section>
-      <section className="lg:hidden matrix-panel">
-        <label htmlFor="roulette-pocket" className="text-sm">Número ou grupo</label>
-        <div className="mt-1 flex gap-2">
-          <select id="roulette-pocket" className="matrix-input focus-ring" value={mobileSelection} disabled={spinning}
-            onChange={event => setMobileSelection(event.target.value)}>
-            <optgroup label="Números">
-              {(variant === 'american' ? ['00'] : []).concat(Array.from({ length: 37 }, (_, index) => String(index))).map(n =>
-                <option key={n} value={`straight:${n}`}>{n}</option>)}
-            </optgroup>
-            <optgroup label="Grupos">
-              {outsideBets.map(b => <option key={b.type} value={`${b.type}:${b.val}`}>{b.label}</option>)}
-              {[1, 2, 3].map(n => <option key={n} value={`column:${n}`}>Coluna {n}</option>)}
-              {[1, 2, 3].map(n => <option key={n} value={`dozen:${n}`}>{n}ª dúzia</option>)}
-            </optgroup>
-          </select>
-          <button type="button" className="matrix-choice focus-ring" disabled={spinning} onClick={() => {
-            const [type, value] = mobileSelection.split(':');
-            addBet(type, type === 'column' || type === 'dozen' ? Number(value) : value);
-          }}>Adicionar ficha</button>
-        </div>
-      </section>
-      {/* DESKTOP HORIZONTAL ROULETTE BOARD */}
-      <div className="hidden lg:block cyber-panel border border-[#00ff41]/35 rounded-2xl p-6 shadow-neon-green">
-        <div className="space-y-1.5">
-          <div className="flex">
-            <div className="w-14 flex flex-col gap-1 mr-1">
-              <button
-                type="button"
-                disabled={spinning}
-                onClick={() => addBet('straight', '0')}
-                className={`flex-1 bg-emerald-950 border rounded hover:bg-emerald-900 flex flex-col items-center justify-center p-2 relative text-emerald-300 font-bold text-sm transition-colors focus-ring cursor-pointer ${
-                  !spinning && lastResult?.winningNumber === '0'
-                    ? 'border-[#00FF41] ring-2 ring-[#00FF41]'
-                    : 'border-emerald-500/80'
-                }`}
-              >
-                0
-                {getBetForSlot('straight', '0') > 0 && (
-                  <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
-                    {getBetForSlot('straight', '0') / 100}
+                  <span className="text-2xl leading-none">{lastResult.winningNumber}</span>
+                  <span className="text-[10px] uppercase tracking-wider mt-0.5 opacity-90">
+                    {lastResult.color === 'red' ? 'Vermelho' : lastResult.color === 'black' ? 'Preto' : 'Zero'}
                   </span>
+                </div>
+              ) : (
+                <div className="w-16 h-16 rounded-xl border-2 border-dashed border-[#00FF41]/30 bg-black/30 flex flex-col items-center justify-center text-[#9BB0A5] shrink-0">
+                  <span className="text-2xl font-bold leading-none">{spinning ? '…' : '–'}</span>
+                  <span className="text-[9px] mt-0.5 tracking-wider uppercase opacity-75">
+                    {spinning ? 'Girando' : 'Aguard.'}
+                  </span>
+                </div>
+              )}
+
+              <div className="flex-1 min-w-0">
+                {lastResult ? (
+                  <div className="space-y-1 tabular-nums">
+                    <div className="text-base font-extrabold leading-tight">
+                      {lastResult.totalWinCents > 0 ? (
+                        <span className="text-[#00ff41]">
+                          Retorno {formatMxc(lastResult.totalWinCents)}
+                        </span>
+                      ) : (
+                        <span className="text-rose-400">Sem retorno nesta rodada</span>
+                      )}
+                    </div>
+                    <div className="text-xs text-[#9BB0A5]">
+                      Total apostado: {formatMxc(lastResult.totalBetCents ?? 0)}
+                    </div>
+                    {lastResult.betOutcomes?.some((o: any) => o.won) && (
+                      <div className="flex flex-wrap gap-1 text-[10px]">
+                        {lastResult.betOutcomes
+                          .filter((o: any) => o.won)
+                          .slice(0, 4)
+                          .map((o: any, idx: number) => (
+                            <span
+                              key={idx}
+                              className="px-1.5 py-0.5 rounded bg-[#00FF41]/15 border border-[#00FF41]/40 text-[#00FF41]"
+                            >
+                              {betName(o.bet.type)} (+{(o.payoutCents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })})
+                            </span>
+                          ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-semibold text-[#eefaf1]">
+                      {spinning ? 'Roda em movimento' : 'Escolha suas fichas no tapete'}
+                    </p>
+                    <p className="text-xs text-[#9BB0A5]">
+                      {spinning
+                        ? 'Acompanhe a esfera percorrendo a pista até travar na casa vencedora.'
+                        : 'Marque números, dúzias ou cores ao lado e confirme o giro.'}
+                    </p>
+                  </div>
                 )}
-              </button>
-              {variant === 'american' && (
-                <button
-                  type="button"
-                  disabled={spinning}
-                  onClick={() => addBet('straight', '00')}
-                  className={`flex-1 bg-emerald-950 border rounded hover:bg-emerald-900 flex flex-col items-center justify-center p-2 relative text-emerald-300 font-bold text-sm transition-colors focus-ring cursor-pointer ${
-                    !spinning && lastResult?.winningNumber === '00'
-                      ? 'border-[#00FF41] ring-2 ring-[#00FF41]'
-                      : 'border-emerald-500/80'
-                  }`}
-                >
-                  00
-                  {getBetForSlot('straight', '00') > 0 && (
-                    <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
-                      {getBetForSlot('straight', '00') / 100}
-                    </span>
-                  )}
-                </button>
+              </div>
+            </div>
+
+            <div className="sm:max-w-[21rem] w-full space-y-1.5 shrink-0">
+              <div className="space-y-1 text-[10px] text-[#9BB0A5] tabular-nums bg-black/35 border border-white/10 rounded-lg px-2.5 py-1.5">
+                <div className="flex justify-between font-medium">
+                  <span className="text-rose-400">Vermelho {redPct}%</span>
+                  <span className="text-emerald-400">Zero {greenPct}%</span>
+                  <span className="text-gray-200">Preto {blackPct}%</span>
+                </div>
+                <div className="w-full h-1.5 rounded-full overflow-hidden flex bg-zinc-900">
+                  <div style={{ width: `${redPct}%` }} className="bg-rose-500 transition-[width]" />
+                  <div style={{ width: `${greenPct}%` }} className="bg-emerald-400 transition-[width]" />
+                  <div style={{ width: `${blackPct}%` }} className="bg-zinc-400 transition-[width]" />
+                </div>
+              </div>
+
+              {history.length > 0 && (
+                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pt-0.5" aria-label="Resultados recentes">
+                  {history.slice(0, 12).map((h, idx) => (
+                    <div
+                      key={idx}
+                      className={`w-7 h-7 rounded-md flex items-center justify-center font-bold text-[11px] border shrink-0 tabular-nums ${
+                        idx === 0 ? 'ring-1 ring-[#edcf85]/80' : ''
+                      } ${
+                        h.color === 'red'
+                          ? 'bg-rose-950/90 border-rose-500/70 text-rose-300'
+                          : h.color === 'black'
+                          ? 'bg-zinc-900 border-zinc-500 text-white'
+                          : 'bg-emerald-950 border-emerald-500 text-emerald-300'
+                      }`}
+                    >
+                      {h.num}
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
+          </div>
+        </section>
 
-            <div className="flex-1 grid grid-cols-12 gap-1">
-              {[
-                [3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36],
-                [2, 5, 8, 11, 14, 17, 20, 23, 26, 29, 32, 35],
-                [1, 4, 7, 10, 13, 16, 19, 22, 25, 28, 31, 34],
-              ].flat().map((num) => {
-                const isRed = RED_NUMS.has(num);
-                const betVal = getBetForSlot('straight', num.toString());
-                const isWinner = !spinning && lastResult?.winningNumber === num.toString();
-                return (
+        {/* Play Surface: Betting Board + Chip & Spin Controls */}
+        <div className="matrix-roulette-play min-w-0 space-y-2.5">
+          <section className="lg:hidden matrix-panel">
+            <label htmlFor="roulette-pocket" className="text-sm">Número ou grupo</label>
+            <div className="mt-1 flex gap-2">
+              <select id="roulette-pocket" className="matrix-input focus-ring" value={mobileSelection} disabled={spinning}
+                onChange={event => setMobileSelection(event.target.value)}>
+                <optgroup label="Números">
+                  {(variant === 'american' ? ['00'] : []).concat(Array.from({ length: 37 }, (_, index) => String(index))).map(n =>
+                    <option key={n} value={`straight:${n}`}>{n}</option>)}
+                </optgroup>
+                <optgroup label="Grupos">
+                  {outsideBets.map(b => <option key={b.type} value={`${b.type}:${b.val}`}>{b.label}</option>)}
+                  {[1, 2, 3].map(n => <option key={n} value={`column:${n}`}>Coluna {n}</option>)}
+                  {[1, 2, 3].map(n => <option key={n} value={`dozen:${n}`}>{n}ª dúzia</option>)}
+                </optgroup>
+              </select>
+              <button type="button" className="matrix-choice focus-ring" disabled={spinning} onClick={() => {
+                const [type, value] = mobileSelection.split(':');
+                addBet(type, type === 'column' || type === 'dozen' ? Number(value) : value);
+              }}>Adicionar ficha</button>
+            </div>
+          </section>
+
+          {/* DESKTOP HORIZONTAL ROULETTE BOARD */}
+          <div className="hidden lg:block cyber-panel matrix-roulette-felt border border-[#00ff41]/35 rounded-xl p-3 shadow-neon-green">
+            <div className="space-y-1">
+              <div className="flex">
+                <div className="w-11 flex flex-col gap-1 mr-1">
                   <button
-                    key={num}
                     type="button"
                     disabled={spinning}
-                    onClick={() => addBet('straight', num.toString())}
-                    className={`h-11 rounded border flex flex-col items-center justify-center relative font-bold text-xs tabular-nums transition-colors focus-ring cursor-pointer ${
-                      isWinner ? 'ring-2 ring-[#00FF41] border-[#00FF41] shadow-neon-green z-10' : ''
-                    } ${
-                      isRed
-                        ? 'bg-rose-950/85 border-rose-500/80 text-rose-300 hover:bg-rose-900'
-                        : 'bg-zinc-900 border-zinc-600 text-white hover:bg-zinc-800'
+                    onClick={() => addBet('straight', '0')}
+                    className={`flex-1 bg-emerald-950 border rounded hover:bg-emerald-900 flex flex-col items-center justify-center p-1 relative text-emerald-300 font-bold text-sm transition-colors focus-ring cursor-pointer ${
+                      !spinning && lastResult?.winningNumber === '0'
+                        ? 'border-[#00FF41] ring-2 ring-[#00FF41]'
+                        : 'border-emerald-500/80'
                     }`}
                   >
-                    {num}
-                    {betVal > 0 && (
-                      <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full">
-                        {betVal / 100}
+                    0
+                    {getBetForSlot('straight', '0') > 0 && (
+                      <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
+                        {getBetForSlot('straight', '0') / 100}
                       </span>
                     )}
                   </button>
-                );
-              })}
-            </div>
-
-            <div className="w-14 flex flex-col gap-1 ml-1">
-              {[3, 2, 1].map((col) => (
-                <button
-                  key={col}
-                  type="button"
-                  disabled={spinning}
-                  onClick={() => addBet('column', col)}
-                  className="flex-1 bg-[#080E0B] border border-[#00FF41]/25 rounded hover:border-[#00ff41] text-[10px] text-[#F2F7F4] font-bold relative transition-colors focus-ring cursor-pointer"
-                >
-                  2:1
-                  {getBetForSlot('column', col) > 0 && (
-                    <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
-                      {getBetForSlot('column', col) / 100}
-                    </span>
+                  {variant === 'american' && (
+                    <button
+                      type="button"
+                      disabled={spinning}
+                      onClick={() => addBet('straight', '00')}
+                      className={`flex-1 bg-emerald-950 border rounded hover:bg-emerald-900 flex flex-col items-center justify-center p-1 relative text-emerald-300 font-bold text-sm transition-colors focus-ring cursor-pointer ${
+                        !spinning && lastResult?.winningNumber === '00'
+                          ? 'border-[#00FF41] ring-2 ring-[#00FF41]'
+                          : 'border-emerald-500/80'
+                      }`}
+                    >
+                      00
+                      {getBetForSlot('straight', '00') > 0 && (
+                        <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
+                          {getBetForSlot('straight', '00') / 100}
+                        </span>
+                      )}
+                    </button>
                   )}
-                </button>
-              ))}
+                </div>
+
+                <div className="flex-1 grid grid-cols-12 gap-1">
+                  {[
+                    [3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36],
+                    [2, 5, 8, 11, 14, 17, 20, 23, 26, 29, 32, 35],
+                    [1, 4, 7, 10, 13, 16, 19, 22, 25, 28, 31, 34],
+                  ].flat().map((num) => {
+                    const isRed = RED_NUMS.has(num);
+                    const betVal = getBetForSlot('straight', num.toString());
+                    const isWinner = !spinning && lastResult?.winningNumber === num.toString();
+                    return (
+                      <button
+                        key={num}
+                        type="button"
+                        disabled={spinning}
+                        onClick={() => addBet('straight', num.toString())}
+                        className={`h-9 rounded border flex flex-col items-center justify-center relative font-bold text-xs tabular-nums transition-colors focus-ring cursor-pointer ${
+                          isWinner ? 'ring-2 ring-[#00FF41] border-[#00FF41] shadow-neon-green z-10' : ''
+                        } ${
+                          isRed
+                            ? 'bg-rose-950/85 border-rose-500/80 text-rose-300 hover:bg-rose-900'
+                            : 'bg-zinc-900 border-zinc-600 text-white hover:bg-zinc-800'
+                        }`}
+                      >
+                        {num}
+                        {betVal > 0 && (
+                          <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full">
+                            {betVal / 100}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="w-11 flex flex-col gap-1 ml-1">
+                  {[3, 2, 1].map((col) => (
+                    <button
+                      key={col}
+                      type="button"
+                      disabled={spinning}
+                      onClick={() => addBet('column', col)}
+                      className="flex-1 bg-[#080E0B] border border-[#00FF41]/25 rounded hover:border-[#00ff41] text-[10px] text-[#F2F7F4] font-bold relative transition-colors focus-ring cursor-pointer"
+                    >
+                      2:1
+                      {getBetForSlot('column', col) > 0 && (
+                        <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
+                          {getBetForSlot('column', col) / 100}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-12 gap-1 pl-[3rem] pr-[3rem]">
+                {Array.from({ length: 12 }, (_, k) => {
+                  const street = [k * 3 + 1, k * 3 + 2, k * 3 + 3];
+                  const val = getBetForSlot('street', street);
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      disabled={spinning}
+                      onClick={() => addBet('street', street)}
+                      title={`Rua ${street[0]} a ${street[2]} (paga 11 para 1)`}
+                      aria-label={`Rua ${street[0]} a ${street[2]}`}
+                      className="py-1 bg-[#080E0B] border border-[#00FF41]/20 rounded hover:border-[#00d9ff] text-[9px] text-[#9BB0A5] hover:text-[#00d9ff] relative transition-colors focus-ring cursor-pointer"
+                    >
+                      Rua
+                      {val > 0 && (
+                        <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00d9ff] text-black text-[8px] font-bold rounded-full tabular-nums">
+                          {val / 100}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-3 gap-1 pl-[3rem] pr-[3rem]">
+                {[
+                  { val: 1, label: '1ª dúzia (1 a 12)' },
+                  { val: 2, label: '2ª dúzia (13 a 24)' },
+                  { val: 3, label: '3ª dúzia (25 a 36)' },
+                ].map((d) => (
+                  <button
+                    key={d.val}
+                    type="button"
+                    disabled={spinning}
+                    onClick={() => addBet('dozen', d.val)}
+                    className="py-1.5 bg-[#080E0B] border border-[#00FF41]/25 rounded hover:border-[#00ff41] text-xs text-[#F2F7F4] font-bold relative transition-colors focus-ring cursor-pointer"
+                  >
+                    {d.label}
+                    {getBetForSlot('dozen', d.val) > 0 && (
+                      <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
+                        {getBetForSlot('dozen', d.val) / 100}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-6 gap-1 pl-[3rem] pr-[3rem]">
+                {outsideBets.map((b) => (
+                  <button
+                    key={b.type}
+                    type="button"
+                    disabled={spinning}
+                    onClick={() => addBet(b.type, b.val)}
+                    className={`py-2 bg-[#080E0B] border rounded hover:border-[#00ff41] text-xs font-bold relative transition-colors focus-ring cursor-pointer ${
+                      b.colorClass || 'border-[#00FF41]/25 text-[#F2F7F4]'
+                    }`}
+                  >
+                    {b.label}
+                    {getBetForSlot(b.type, b.val) > 0 && (
+                      <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
+                        {getBetForSlot(b.type, b.val) / 100}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-12 gap-1 pl-[3.75rem] pr-[3.75rem]">
-            {Array.from({ length: 12 }, (_, k) => {
-              const street = [k * 3 + 1, k * 3 + 2, k * 3 + 3];
-              const val = getBetForSlot('street', street);
-              return (
+          {/* Unified Chips, Edit Actions & Confirm Panel */}
+          <section aria-label="Aposta na roleta" className="matrix-panel matrix-roulette-controls space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5" aria-label="Fichas">
+                <span className="text-xs text-[#9BB0A5] mr-1">Ficha</span>
+                {[
+                  { val: 100, label: '1' },
+                  { val: 500, label: '5' },
+                  { val: 1000, label: '10' },
+                  { val: 2500, label: '25' },
+                  { val: 10000, label: '100' },
+                ].map((c) => (
+                  <button
+                    key={c.val}
+                    type="button"
+                    disabled={spinning}
+                    aria-pressed={chipAmount === c.val}
+                    onClick={() => {
+                      sounds.playChip();
+                      setChipAmount(c.val);
+                    }}
+                    className={`w-11 h-11 lg:w-10 lg:h-10 rounded-full border-2 font-bold text-xs flex flex-col items-center justify-center transition-colors tabular-nums focus-ring cursor-pointer ${
+                      chipAmount === c.val
+                        ? 'border-[#00ff41] bg-[#00ff41]/25 text-[#00ff41] shadow-neon-green'
+                        : 'border-[#00FF41]/25 bg-[#080E0B] text-[#F2F7F4] hover:border-[#00FF41]/60'
+                    }`}
+                  >
+                    <span>{c.label}</span>
+                    <span className="text-[7px] text-[#9BB0A5] leading-none">MXC</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
-                  key={k}
                   type="button"
-                  disabled={spinning}
-                  onClick={() => addBet('street', street)}
-                  title={`Rua ${street[0]} a ${street[2]} (paga 11 para 1)`}
-                  aria-label={`Rua ${street[0]} a ${street[2]}`}
-                  className="py-1 bg-[#080E0B] border border-[#00FF41]/20 rounded hover:border-[#00d9ff] text-[9px] text-[#9BB0A5] hover:text-[#00d9ff] relative transition-colors focus-ring cursor-pointer"
+                  onClick={undoLastBet}
+                  disabled={spinning || betStack.length === 0}
+                  className="min-h-[44px] lg:min-h-[38px] px-2.5 py-1.5 border border-[#00FF41]/25 text-[#F2F7F4] rounded-lg text-xs hover:border-[#00FF41] disabled:opacity-40 flex items-center gap-1 transition-colors focus-ring cursor-pointer"
                 >
-                  Rua
-                  {val > 0 && (
-                    <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00d9ff] text-black text-[8px] font-bold rounded-full tabular-nums">
-                      {val / 100}
-                    </span>
-                  )}
+                  <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Desfazer</span>
                 </button>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-3 gap-1 pl-[3.75rem] pr-[3.75rem]">
-            {[
-              { val: 1, label: '1ª dúzia (1 a 12)' },
-              { val: 2, label: '2ª dúzia (13 a 24)' },
-              { val: 3, label: '3ª dúzia (25 a 36)' },
-            ].map((d) => (
-              <button
-                key={d.val}
-                type="button"
-                disabled={spinning}
-                onClick={() => addBet('dozen', d.val)}
-                className="py-2 bg-[#080E0B] border border-[#00FF41]/25 rounded hover:border-[#00ff41] text-xs text-[#F2F7F4] font-bold relative transition-colors focus-ring cursor-pointer"
-              >
-                {d.label}
-                {getBetForSlot('dozen', d.val) > 0 && (
-                  <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
-                    {getBetForSlot('dozen', d.val) / 100}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-6 gap-1 pl-[3.75rem] pr-[3.75rem]">
-            {outsideBets.map((b) => (
-              <button
-                key={b.type}
-                type="button"
-                disabled={spinning}
-                onClick={() => addBet(b.type, b.val)}
-                className={`py-2.5 bg-[#080E0B] border rounded hover:border-[#00ff41] text-xs font-bold relative transition-colors focus-ring cursor-pointer ${
-                  b.colorClass || 'border-[#00FF41]/25 text-[#F2F7F4]'
-                }`}
-              >
-                {b.label}
-                {getBetForSlot(b.type, b.val) > 0 && (
-                  <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
-                    {getBetForSlot(b.type, b.val) / 100}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      </div>
-      <section aria-label="Aposta na roleta" className="matrix-panel matrix-panel--sticky space-y-4">
-        <div className="matrix-control-heading"><RotateCw size={17} aria-hidden="true" /><h2 className="matrix-panel-title">Confirmar aposta</h2></div>
-      {bets.length > 0 && (
-        <details className="rounded-xl border border-emerald-900 bg-[#0a1510] px-3 text-sm">
-          <summary className="focus-ring flex min-h-11 cursor-pointer items-center font-semibold">
-            Conferir {bets.length} {bets.length === 1 ? 'aposta' : 'apostas'} · {formatMxc(totalBetCents)}
-          </summary>
-          <ul className="space-y-1 border-t border-emerald-900 py-2 text-[#abbeb3]">
-            {bets.map((bet) => (
-              <li key={`${bet.type}:${String(bet.value)}`} className="flex flex-wrap justify-between gap-x-3">
-                <span>{betName(bet.type)}{['red', 'black', 'even', 'odd', 'low', 'high'].includes(bet.type) ? '' : ` ${Array.isArray(bet.value) ? bet.value.join(', ') : String(bet.value)}`}</span>
-                <span>{formatMxc(bet.amountCents)}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-        <GameOptions summary="Editar fichas">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={undoLastBet}
-            disabled={spinning || betStack.length === 0}
-            className="min-h-[44px] px-3 py-2 border border-[#00FF41]/25 text-[#F2F7F4] rounded-lg text-xs hover:border-[#00FF41] disabled:opacity-40 flex items-center gap-1 transition-colors focus-ring cursor-pointer"
-          >
-            <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Desfazer</span>
-          </button>
-          <button
-            type="button"
-            onClick={rebetLast}
-            disabled={spinning || lastSpinBets.length === 0}
-            className="min-h-[44px] px-3 py-2 border border-[#00FF41]/25 text-[#F2F7F4] rounded-lg text-xs hover:border-[#00ff41] hover:text-[#00ff41] disabled:opacity-40 flex items-center gap-1 transition-colors focus-ring cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Repetir</span>
-          </button>
-          <button
-            type="button"
-            onClick={clearBets}
-            disabled={spinning || bets.length === 0}
-            className="min-h-[44px] px-3 py-2 border border-rose-500/50 text-rose-400 rounded-lg text-xs hover:bg-rose-500/10 disabled:opacity-40 flex items-center space-x-1 transition-colors focus-ring cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Limpar</span>
-          </button>
-          <button
-            type="button"
-            onClick={doubleBets}
-            disabled={spinning || bets.length === 0}
-            className="min-h-[44px] px-3.5 py-2 border border-[#00d9ff]/50 text-[#00d9ff] rounded-lg text-xs hover:bg-[#00d9ff]/10 disabled:opacity-40 transition-colors focus-ring cursor-pointer"
-          >
-            2X
-          </button>
-        </div>
-
-        </GameOptions>
-        <div className="matrix-roulette-submit" data-floating={!!token && bets.length > 0}>
-          <div className="matrix-metrics tabular-nums" role="status">
-            <div className="text-[10px] text-[#9BB0A5]">Aposta total</div>
-            <div className="text-sm font-extrabold text-[#00ff41]">
-              {formatMxc(totalBetCents)}
+                <button
+                  type="button"
+                  onClick={rebetLast}
+                  disabled={spinning || lastSpinBets.length === 0}
+                  className="min-h-[44px] lg:min-h-[38px] px-2.5 py-1.5 border border-[#00FF41]/25 text-[#F2F7F4] rounded-lg text-xs hover:border-[#00ff41] hover:text-[#00ff41] disabled:opacity-40 flex items-center gap-1 transition-colors focus-ring cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Repetir</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={clearBets}
+                  disabled={spinning || bets.length === 0}
+                  className="min-h-[44px] lg:min-h-[38px] px-2.5 py-1.5 border border-rose-500/50 text-rose-400 rounded-lg text-xs hover:bg-rose-500/10 disabled:opacity-40 flex items-center gap-1 transition-colors focus-ring cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Limpar</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={doubleBets}
+                  disabled={spinning || bets.length === 0}
+                  className="min-h-[44px] lg:min-h-[38px] px-3 py-1.5 border border-[#00d9ff]/50 text-[#00d9ff] rounded-lg text-xs hover:bg-[#00d9ff]/10 disabled:opacity-40 font-bold transition-colors focus-ring cursor-pointer"
+                >
+                  2X
+                </button>
+              </div>
             </div>
-          </div>
 
-          <button
-            type="button"
-            onClick={handleSpin}
-            disabled={spinning || bets.length === 0}
-            className="matrix-primary focus-ring w-full"
-          >
-            <RotateCw className={`w-4 h-4 ${spinning ? 'animate-spin' : ''}`} aria-hidden="true" />
-            <span>{spinning ? 'Girando…' : 'Confirmar e girar'}</span>
-          </button>
+            {bets.length > 0 && (
+              <details className="rounded-lg border border-emerald-900 bg-[#0a1510] px-3 text-xs">
+                <summary className="focus-ring flex min-h-9 cursor-pointer items-center font-semibold">
+                  Conferir {bets.length} {bets.length === 1 ? 'aposta' : 'apostas'} · {formatMxc(totalBetCents)}
+                </summary>
+                <ul className="space-y-1 border-t border-emerald-900 py-1.5 text-[#abbeb3] max-h-28 overflow-y-auto">
+                  {bets.map((bet) => (
+                    <li key={`${bet.type}:${String(bet.value)}`} className="flex flex-wrap justify-between gap-x-3">
+                      <span>{betName(bet.type)}{['red', 'black', 'even', 'odd', 'low', 'high'].includes(bet.type) ? '' : ` ${Array.isArray(bet.value) ? bet.value.join(', ') : String(bet.value)}`}</span>
+                      <span>{formatMxc(bet.amountCents)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+
+            <div className="matrix-roulette-submit" data-floating={!!token && bets.length > 0}>
+              <div className="matrix-metrics tabular-nums" role="status">
+                <div className="text-[10px] text-[#9BB0A5]">Aposta total</div>
+                <div className="text-sm font-extrabold text-[#00ff41]">
+                  {formatMxc(totalBetCents)}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleSpin}
+                disabled={spinning || bets.length === 0}
+                className="matrix-primary focus-ring w-full"
+              >
+                <RotateCw className={`w-4 h-4 ${spinning ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>{spinning ? 'Girando…' : 'Confirmar e girar'}</span>
+              </button>
+            </div>
+          </section>
         </div>
-      </section>
       </div>
+
+      <div className="matrix-roulette-extras">
       <details className="matrix-settings matrix-panel">
         <summary className="focus-ring">Apostas avançadas</summary>
       {/* Call Bets Horizontal Ribbon */}
@@ -884,6 +979,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
       </div>
 
       </details>
+      </div>
 
       <ProvablyFairModal
         isOpen={fairOpen}

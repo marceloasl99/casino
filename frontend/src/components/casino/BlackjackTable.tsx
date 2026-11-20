@@ -443,7 +443,7 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
       <div className="matrix-game-columns">
       {/* Main Table Felt */}
       <div
-        className={`matrix-stage matrix-felt w-full ${theme.feltBorder} ${theme.tableBg} px-4 py-5 sm:p-7 flex flex-col justify-between overflow-hidden`}
+        className={`matrix-stage matrix-felt w-full ${theme.feltBorder} ${theme.tableBg} px-4 py-4 sm:px-6 sm:py-5 flex flex-col justify-between overflow-hidden`}
       >
         <div className="matrix-felt-mark absolute inset-0 flex items-center justify-center pointer-events-none" aria-hidden="true">
           <span className="font-display text-5xl sm:text-8xl font-black tracking-widest text-white">
@@ -475,7 +475,7 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
         </div>
 
         {/* Status Banner */}
-        <div aria-live="polite" className="relative z-10 text-center my-3">
+        <div aria-live="polite" className="relative z-10 text-center my-2">
           {settled && (
             <motion.div
               initial={reducedMotion ? false : { opacity: 0, scale: 0.8 }}
@@ -491,7 +491,7 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
         </div>
 
         {/* Player Hands Zone */}
-        <div ref={handsTrack} className="matrix-hands relative z-10 flex flex-wrap justify-center gap-4 sm:gap-6 items-end mt-2">
+        <div ref={handsTrack} className="matrix-hands relative z-10 flex flex-wrap lg:flex-nowrap justify-center gap-3 sm:gap-4 items-end mt-1.5">
           {(game
             ? game.hands
             : handBets.map((b) => ({
@@ -507,7 +507,7 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
             return (
               <div
                 key={idx}
-                className={`w-full max-w-[270px] flex flex-col items-center p-3.5 sm:p-4 rounded-xl border transition-colors ${
+                className={`flex-1 min-w-0 max-w-[260px] flex flex-col items-center p-3 rounded-xl border transition-colors ${
                   isCurrent
                     ? 'border-[#00ff41] bg-[#00ff41]/10 shadow-neon-green ring-2 ring-[#00ff41]'
                     : 'border-[#00FF41]/20 bg-black/55'

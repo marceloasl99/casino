@@ -49,7 +49,7 @@ Isso tem três consequências que a operação precisa conhecer:
 - **O XNO de quem perde fica parado no endereço de quem perdeu.** Ele pertence à casa (a chave está na carteira do nó), mas não vai sozinho para lugar nenhum.
 - **Não há carteira central nem varredura.** Mover XNO entre endereços da carteira é feito à mão, pelo RPC do nó (`send`), fora do sistema.
 
-A [banca](banca.md) é a contabilidade em MXC: ela não sabe quanto XNO existe em cada endereço. Antes de liberar valores, concilie o saldo real de cada conta com o saldo do endereço dela no nó. Uma tesouraria com carteira central está no [roteiro](roteiro.md), entre os itens a resolver antes de abrir apostas reais ao público.
+A [banca](banca.md) é a contabilidade em MXC: ela não sabe quanto XNO existe em cada endereço. Antes de liberar valores, concilie o saldo real de cada conta com o saldo do endereço dela no nó. A especificação completa da **tesouraria de produção (Hot/Cold Wallet, Sweep Worker, saques em 3 Tiers, PoW dedicado e reconciliação com Circuit Breaker)** está na Wave 2 de [plano.md](../plano.md#2-produção-da-carteira-e-tesouraria-nano-xno) e no [roteiro](roteiro.md).
 
 ## Modos e configuração
 

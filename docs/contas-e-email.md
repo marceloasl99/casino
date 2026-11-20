@@ -162,7 +162,7 @@ O teste sobe um backend próprio com o simulador do nó Nano e percorre cadastro
 
 ## Antes de abrir ao público
 
-1. Configure o envio pelo painel com um domínio seu (SPF e DKIM) e confirme a entrega com o e-mail de teste.
+1. Configure o envio pelo painel com um domínio próprio (subdomínio dedicado com SPF `-all`, DKIM 2048-bit e DMARC `p=reject`) via provedor transacional aprovado para iGaming, conforme detalhado em [plano.md](../plano.md#4-e-mails-transacionais-em-produção-cadastro-recuperação-e-cashout-smtp), e confirme a entrega com o e-mail de teste.
 2. Desmarque "Guardar o texto dos e-mails" (`EMAIL_KEEP_BODY=false`).
 3. Clique em **Exigir login de administrador** no painel (`TEMP_ADMIN_NO_AUTH=false`).
 4. `TRUST_LOOPBACK_PROXY=true` quando houver proxy na frente, para os limites por IP usarem o endereço real do visitante.

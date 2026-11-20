@@ -307,7 +307,7 @@ export const PlinkoGame: React.FC<{ initialVariant?: string }> = ({
       <div className="matrix-game-columns">
         <section aria-label="Tabuleiro de Plinko" className="matrix-stage matrix-plinko-stage p-3 sm:p-5">
           <div className="matrix-stage-label mb-2">Pirâmide de {rows} fileiras</div>
-          <canvas ref={canvasRef} aria-hidden="true" className="block h-[210px] w-full sm:h-[310px]" />
+          <canvas ref={canvasRef} aria-hidden="true" className="matrix-plinko-canvas block w-full" />
           <div aria-label="Tabela de multiplicadores" className="plinko-bins" style={{ '--bin-w': binWidth ? `${binWidth}px` : undefined } as CSSProperties}>
             {multipliers.map((multiplier, index) => (
               <div key={hitBin?.index === index ? `${index}-${hitBin.at}` : index} className="plinko-bin tabular-nums"

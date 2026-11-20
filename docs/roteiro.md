@@ -1,26 +1,28 @@
 # Roteiro
 
-O que falta fazer, em ordem de prioridade. Reúne as propostas ainda abertas da versão 6.0 e o que apareceu na 7.0 e na revisão da documentação. O que já foi entregue está no [CHANGELOG](../CHANGELOG.md); os planos antigos, em [historico/](historico/).
+O que falta fazer, em ordem de prioridade. Reúne as propostas ainda abertas da versão 6.0, o que apareceu na 7.0/8.0 e os itens levantados na revisão de produção. Para o **plano estratégico e operacional completo** (tesouraria Hot/Cold, segurança Web/Auth, SMTP, hardware para 50+ simultâneos, análise jurídica/domínio, plano de negócio e **Waves 0 a 5**), consulte o [Plano Mestre (`plano.md`)](../plano.md). O que já foi entregue está no [CHANGELOG](../CHANGELOG.md); os planos antigos, em [historico/](historico/).
 
-Esforço: **P** até dois dias, **M** até duas semanas, **G** mais que isso. A coluna "Origem" indica o número da proposta no [plano da 6.0](historico/plano-v6.0.md), quando há.
+Esforço: **P** até dois dias, **M** até duas semanas, **G** mais que isso. A coluna "Origem / Wave" indica a origem ou a Wave correspondente em [plano.md](../plano.md).
 
 ## 1. Antes de abrir apostas reais ao público
 
 Estes itens são riscos de dinheiro, de segurança ou legais. Nenhum é opcional para operar com valores de terceiros.
 
-| Item | Por quê | Esforço | Origem |
+| Item | Por quê | Esforço | Origem / Wave |
 | :--- | :--- | :--- | :--- |
-| **Tesouraria em XNO: carteira central e pagamento de ganhos** | Hoje o saque sai do endereço Nano da própria conta. Quem ganha mais do que depositou não consegue sacar o ganho até alguém mover XNO à mão, e o XNO de quem perde fica parado no endereço de quem perdeu. Falta uma carteira da casa, a varredura dos depósitos para ela e o saque a partir dela. Ver [nano-cashier.md](nano-cashier.md#onde-ficam-os-xno). | M | novo |
-| **Conciliação entre banca, saldos e XNO** | A banca é contábil, em MXC. Nada confere se o saldo real das contas e o saldo de prêmios existem em XNO na carteira do nó. | M | novo |
-| **Limites de depósito, de perda e de tempo; pausa e autoexclusão** | Requisito básico de jogo responsável, aplicado no servidor. | M | 14 |
-| **Verificação de idade e aceite de termos registrados** | Exigência legal conforme a jurisdição. Hoje há só o aviso no rodapé. | G | 16 |
-| **Limite de saque e aprovação manual acima de um valor** | Limita a perda em caso de invasão de conta ou de erro. | M | 24 |
-| **Tirar `backend/.env` do git e trocar os segredos** | O arquivo está versionado desde o primeiro commit. | P | 30 |
-| **Provedor de envio de e-mail com domínio próprio** | Sem SPF e DKIM os códigos não chegam. A configuração já é feita pelo painel; falta contratar e configurar. | P | 35 |
-| **Decidir o retorno de Red Pill e Matrix Code** | Devolvem 46% e 51%, contra cerca de 94% das outras máquinas. Ou se ajusta a tabela, ou se assume e se informa. | P | novo |
-| **Ajuste de saldo real com controle** | O painel credita saldo real sem depósito, com um clique. Exigir motivo obrigatório e segunda aprovação, ou restringir a correções com referência a um depósito. | P | novo |
-| **O painel não deve liberar o caixa em HTTP sozinho** | Ativar LIVE pelo painel liga `NANO_ALLOW_HTTP_LIVE=true`. Em produção isso precisa ser desfeito à mão. | P | novo |
-| **Segundo fator no login e no saque (aplicativo autenticador)** | O saque já pede código por e-mail; o login não tem segundo fator. | M | 21 |
+| **Tesouraria em XNO: Hot/Cold Wallet, sweep e saque em tiers** | Hoje o saque sai do endereço Nano da própria conta. Quem ganha mais do que depositou não saca até envio manual, e falta separação Hot (5–15%) / Cold (85–95%) com aprovação por valor. Ver [nano-cashier.md](nano-cashier.md#onde-ficam-os-xno) e [plano.md](../plano.md#2-produção-da-carteira-e-tesouraria-nano-xno). | G | Wave 2 |
+| **Conciliação on-chain vs. PostgreSQL + Circuit Breaker** | A banca é contábil, em MXC. Precisa conferir automaticamente (15/15 min) se `Hot + Cold + não varrido` cobre `realBalance + prizePool + jackpotPot + retained`, travando saques se divergir. | M | Wave 2 |
+| **Remover `wallet-seed.txt` em disco e acesso HTTP à seed** | `temp-admin.router.ts` grava seed em texto puro no disco; em produção o backup da seed deve ser 100% offline/fora do datacenter. | P | Wave 2 |
+| **Migrar JWT do `localStorage` para cookies `HttpOnly` + CSRF + CSP + `zod`** | Evita sequestro de sessão por XSS, habilita `Content-Security-Policy` estrita no `helmet` e valida entradas em todas as rotas. | M | Wave 0 |
+| **Trava estrita de boot em produção** | Recusar boot se `TEMP_ADMIN_NO_AUTH=true`, `NANO_ALLOW_HTTP_LIVE=true` ou `EMAIL_KEEP_BODY=true` com `NODE_ENV=production`. | P | Wave 0 |
+| **Limites de depósito, de perda e de tempo; pausa e autoexclusão** | Requisito básico de jogo responsável, aplicado no servidor. | M | 14 · Wave 3 |
+| **Verificação de idade (+18), KYC/AML escalonado, Geo-Blocking e aceite de termos** | Exigência legal internacional e mitigação de risco regulatório (ex.: mercados onde cripto/aposta sem licença local são vedados). Ver [plano.md](../plano.md#6-jurisdição-licenciamento-domínio-e-servidor). | G | 16 · Wave 3 |
+| **Limite de saque, whitelist de endereços (24h) e aprovação manual** | Limita a perda em caso de invasão de conta ou erro operacional. | M | 24 · Wave 1/2 |
+| **Tirar `backend/.env` do git e trocar os segredos** | O arquivo está versionado desde o primeiro commit; inclui rotação completa e criação de `EMAIL_CODE_SECRET`. | P | 30 · Wave 0 |
+| **Provedor de envio de e-mail (SMTP) com domínio próprio + fila BullMQ + fallback** | Subdomínio isolado com SPF `-all`, DKIM 2048-bit e DMARC `p=reject`, provedor aprovado para iGaming e fila com failover. | P | 35 · Wave 1 |
+| **Decidir o retorno de Red Pill/Matrix Code e alinhar `winRates` em produção** | Red Pill (46%) e Matrix Code (51%) estão muito abaixo do mercado; fator padrão `60%` (40% de margem) em `winRates.ts` deve ir a `100%` (RTP transparente) em produção aberta. Ver [plano.md](../plano.md#72-revisão-crítica-da-economia-do-jogo-margem-de-40-vs-mercado). | P | Wave 3 |
+| **Ajuste de saldo real com controle** | O painel credita saldo real sem depósito, com um clique. Exigir motivo obrigatório e segunda aprovação, ou restringir a correções com referência a um depósito. | P | Wave 2 |
+| **Segundo fator TOTP no login (obrigatório p/ admin) e proteção anti-bot (Turnstile)** | O saque já pede código por e-mail; falta TOTP e mitigação anti-bot no cadastro, login e recuperação de senha. | M | 21 · Wave 1 |
 
 ## 2. Operação
 
@@ -31,8 +33,8 @@ Estes itens são riscos de dinheiro, de segurança ou legais. Nenhum é opcional
 | **Painel único em `/admin`**, absorvendo o `admin.html` | O painel atual é um arquivo estático fora do build, sem testes, e já ficou quebrado sem ninguém notar. A página `/admin` do site está em inglês e cobre pouco. | M | 25 |
 | **Liga e desliga por mesa e modo manutenção** | Tirar uma mesa do ar sem publicar versão. | P | 29 |
 | **Jackpot no livro-razão** | O pote real já fica no PostgreSQL, dentro da banca. Falta lançar contribuição e prêmio como linhas próprias. | P | 26 |
-| **Poda ou disco dedicado para o nó Nano** | A base da rede principal não cabe no disco do servidor de homologação. | P | 34 |
-| **Conciliação Nano com cursor por conta** | A leitura do histórico inteiro a cada consulta não escala. | M | 33 |
+| **PoW dedicado + servidor isolado para o nó Nano** | O ledger mainnet cresce rápido e PoW local trava CPU em picos; separar nó + `nano-work-server` via WireGuard em NVMe dedicado (250–400 GB). | M | 34 · Wave 2/4 |
+| **Conciliação Nano com cursor por conta e WebSocket** | A leitura do histórico inteiro a cada consulta não escala. | M | 33 · Wave 2 |
 | **Docker Compose apto a produção** | Repassar as variáveis que faltam e permitir confiar em um proxy que não está na mesma máquina. Ver [configuracao.md](configuracao.md#docker-compose). | P | novo |
 | **Exportar histórico, extrato e extrato da banca (CSV)** | Pedido recorrente e útil para auditoria. | P | 17 |
 

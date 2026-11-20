@@ -1,6 +1,17 @@
 # Histórico de versões
 
-As versões seguem a numeração usada nas entregas do projeto. Cada versão publicada tem uma tag no git (`v3.0`, `v5.0`, `v6.0`, `v7.0`, `v8.0`). O que ainda falta fazer está no [roteiro](docs/roteiro.md).
+As versões seguem a numeração usada nas entregas do projeto. Cada versão publicada tem uma tag no git (`v3.0`, `v5.0`, `v6.0`, `v7.0`, `v8.0`, `v8.1`). O que ainda falta fazer está no [roteiro](docs/roteiro.md).
+
+## 8.1 (20/11/2026)
+
+### Visual e Experiência FullHD nos Jogos
+- **Roda de Roleta em Alta Definição (`frontend/src/components/casino/RouletteWheel.tsx`):** roda vetorial SVG em camadas com madeira laqueada por estilo (`neon`, `holo`, `classic`, `retro`), frisos metálicos em latão, 8 defletores (canoas e losangos), torre central de 4 braços, destaque luminoso na casa sorteada e ponteiro superior de 12 horas.
+- **Bola 3D maior com física aprimorada (`frontend/src/components/casino/RouletteTable.tsx`):** esfera perlada/marfim ampliada (`5.8%` do diâmetro), sombra de contato dinâmica por elevação radial, rastro luminoso proporcional à velocidade e quique amortecido ao encaixar no poço.
+- **Tela única FullHD sem rolagem vertical (`1920×900+`):** cockpit lado a lado na Roleta (roda à esquerda; telemetria, tapete completo, fichas e confirmação à direita) e adaptação responsiva por `100dvh` no **Blackjack** (3 mãos do *Multi-Hand* em 1 linha horizontal), **Mines**, **Crash**, **Plinko** (`16` fileiras via `.matrix-plinko-canvas`) e **Caça-níqueis** (*Morpheus MegaWays* em `4` linhas sem desfoque na carga inicial).
+
+### Plano Mestre de Produção, Arquitetura e Documentação
+- **`plano.md`:** auditoria da v8.0, arquitetura de tesouraria Nano (`XNO`) com Hot/Cold Wallet, Sweep Worker e aprovação em 3 Tiers, hardening backend/frontend (`HttpOnly` + CSRF, CSP, `zod`, TOTP 2FA, Turnstile, PITR), SMTP transacional (SPF/DKIM/DMARC + BullMQ + fallback), dimensionamento para `50` a `500+` jogadores simultâneos, análise jurídica/jurisdicional (Lei nº 14.790/2023 e opções internacionais licenciadas), plano de negócio e **Waves 0 a 5**.
+- Atualização cruzada de `README.md`, `docs/README.md`, `docs/roteiro.md`, `docs/manual-de-instalacao-e-seguranca.md`, `docs/nano-cashier.md` e `docs/contas-e-email.md`.
 
 ## 8.0 (20/11/2026)
 

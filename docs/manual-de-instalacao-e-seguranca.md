@@ -1,8 +1,8 @@
 # Manual de instalação e segurança
 
-Como instalar o xCyber MatriX Casino (versão 7.0) em um servidor Linux, publicá-lo em HTTPS e deixá-lo pronto para operar. Vale para Ubuntu 22.04 ou 24.04, com instalação nativa: Nginx, PM2, PostgreSQL, Redis e, se houver caixa, um nó Nano em contêiner.
+Como instalar o xCyber MatriX Casino (versão 8.0) em um servidor Linux, publicá-lo em HTTPS e deixá-lo pronto para operar. Vale para Ubuntu 22.04 ou 24.04, com instalação nativa: Nginx, PM2, PostgreSQL, Redis e, se houver caixa, um nó Nano em contêiner.
 
-Para subir só uma demonstração com Docker Compose, veja [configuracao.md](configuracao.md#docker-compose). Para entender as peças, [arquitetura.md](arquitetura.md).
+Para subir só uma demonstração com Docker Compose, veja [configuracao.md](configuracao.md#docker-compose). Para entender as peças, [arquitetura.md](arquitetura.md). Para a arquitetura alvo de produção (2 servidores com WireGuard, Cloudflare WAF, tesouraria Hot/Cold, dimensionamento em escala e plano de negócio), leia o [Plano Mestre (`plano.md`)](../plano.md).
 
 | Seção | Assunto |
 | :--- | :--- |
@@ -53,12 +53,27 @@ flowchart TD
 
 **Regra de exposição.** Para a internet: só 80, 443, 22 e, com nó Nano, 7075. As portas 3000, 3001, 5432, 6379 e 7076 respondem só em `127.0.0.1`. O RPC do nó Nano (7076) não tem autenticação: quem o alcança movimenta os fundos.
 
-## 2. Requisitos
+## 2. Requisitos e Dimensionamento
+
+### Mínimo para homologação / demonstração
 
 | Parte | Mínimo |
 | :--- | :--- |
 | Cassino (site, API, PostgreSQL, Redis) | 2 vCPUs, 4 GB de RAM, 40 GB de SSD |
 | Nó Nano da rede principal | Mais 2 a 4 vCPUs, 8 GB de RAM e 120 GB de NVMe **dedicados** à base do nó |
+
+### Recomendado para produção com ~50 jogadores simultâneos
+
+A arquitetura recomendada separa o aplicativo/banco do nó Nano por meio de rede privada (WireGuard):
+
+| Host | Especificação | Observação |
+| :--- | :--- | :--- |
+| **Servidor 1 — App, Banco e Proxy** | **4 vCPUs**, **8 GB RAM**, **80–100 GB NVMe**, 1 Gbps (>= 2 TB/mês) | Nginx, Next.js 14, Backend Node.js, PostgreSQL 16 e Redis 7. |
+| **Servidor 2 — Nó Nano + PoW** | **4 vCPUs**, **8–16 GB RAM**, **250–400 GB NVMe dedicado**, 1 Gbps (5–10 TB/mês) | `nano_node` + `nano-work-server` com RPC `:7076` acessível só via WireGuard. |
+
+*(Em caso de servidor único para MVP, usar no mínimo **6–8 vCPUs**, **16 GB RAM**, **80 GB NVMe** para sistema/banco e um **segundo volume NVMe separado de 250–300 GB** montado exclusivamente em `/var/lib/nano-live`.)*
+
+Detalhamento de cálculo, contenção da `HouseBank` e dimensionamento para **200 e 500+ jogadores simultâneos**: [plano.md — Dimensionamento de Hardware](../plano.md#5-dimensionamento-de-hardware-para-50-jogadores-simultâneos-e-escala).
 
 O nó pode ficar em outro servidor, em rede privada. A base da rede principal cresce durante a sincronização e já encheu o disco de um servidor de homologação: não a coloque no mesmo volume do banco.
 
@@ -123,7 +138,7 @@ PORT=3001
 BIND_HOST=127.0.0.1
 TRUST_LOOPBACK_PROXY=true
 FRONTEND_URL=https://seucassino.com
-APP_REVISION=v7.0
+APP_REVISION=v8.0
 
 DATABASE_URL="postgresql://postgres:UMA_SENHA_FORTE@127.0.0.1:5432/matrix_casino?schema=public"
 REDIS_URL="redis://127.0.0.1:6379"
@@ -173,7 +188,7 @@ pm2 startup
 Confira:
 
 ```bash
-curl -s http://127.0.0.1:3001/api/health    # "status":"ONLINE","version":"7.0.0"
+curl -s http://127.0.0.1:3001/api/health    # "status":"ONLINE","version":"8.0.0"
 curl -s http://127.0.0.1:3001/api/ready     # "status":"READY"
 curl -sI http://127.0.0.1:3000/lobby        # HTTP 200
 ```

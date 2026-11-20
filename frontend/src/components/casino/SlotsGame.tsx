@@ -424,7 +424,7 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
       <div
         className={`matrix-stage matrix-slots-stage p-3 sm:p-5 ${activeMachineMeta.accent} overflow-hidden`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#00ff41]/25 pb-3.5 mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#00ff41]/25 pb-2.5 mb-3">
           <div>
             <h2 className="text-lg font-bold text-white sm:text-xl">{activeMachineMeta.name}</h2>
             <div className="text-[11px] sm:text-xs text-[#9BB0A5]">{cols} rolos de {rows} símbolos</div>
@@ -486,7 +486,7 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
         </div>
 
         {/* Rolos e linhas de pagamento */}
-        <div className="matrix-reels relative max-w-4xl mx-auto p-2 sm:p-3" data-anticipation={anticipation || undefined}
+        <div className="matrix-reels relative max-w-4xl mx-auto p-2 sm:p-3" data-rows={rows} data-anticipation={anticipation || undefined}
           style={{ '--cols': cols } as CSSProperties}>
           <div className="reel-area">
           <div className="reel-grid">
@@ -496,7 +496,7 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
               return (
                 <div key={colIdx} className="reel" data-spinning={isColSpinning} data-turbo={turboMode}>
                   <div key={`${landings[colIdx] ?? 0}:${cascadeStep}`} className="reel-cells"
-                    data-landed={cascadeStep === 0 || undefined} data-cascade={cascadeStep > 0 || undefined}>
+                    data-landed={((landings[colIdx] ?? 0) > 0 && cascadeStep === 0) || undefined} data-cascade={cascadeStep > 0 || undefined}>
                     {col.map((symId, rowIdx) => {
                       const winning = !isColSpinning && isPositionWinning(colIdx, rowIdx);
                       return <ReelCell key={rowIdx} symbolId={symId} row={rowIdx} winning={winning}
