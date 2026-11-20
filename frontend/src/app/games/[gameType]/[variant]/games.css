@@ -675,3 +675,56 @@ body:has(.matrix-game[data-expanded=true]) { overflow:hidden; }
 .slots-jackpot-prize small { font-size: .8125rem; color: #9be4b3; }
 .slots-jackpot-continue { width: 100%; min-height: 3rem; border-radius: .7rem; background: linear-gradient(90deg, #f5b800, #ffd84d); color: #1a1300; font-weight: 800; }
 .slots-jackpot-continue:hover { filter: brightness(1.08); }
+
+/* ── v6.0: roleta ──────────────────────────────────────────────────────────── */
+.roulette-wheel, .roulette-orbit { will-change: transform; }
+.roulette-ball { top: 10%; box-shadow: 0 2px 3px #000a, 0 0 6px #fff6; }
+.matrix-wheel::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 32% 26%, #ffffff1f, transparent 42%), radial-gradient(circle at 50% 50%, transparent 62%, #0000008c 100%);
+}
+.matrix-game[data-motion=full] .roulette-result { animation: pop-in .42s var(--ease-spring); }
+.matrix-game[data-motion=full] .bet-badge { animation: pop-in .26s var(--ease-spring); }
+@media (min-width: 768px) { .matrix-wheel-stage .matrix-wheel { width: clamp(7rem, 22vh, 13rem); height: clamp(7rem, 22vh, 13rem); } }
+
+/* ── v6.0: plinko ──────────────────────────────────────────────────────────
+   As faixas têm a mesma largura do espaçamento entre pinos (--bin-w, medido no canvas),
+   então cada uma fica exatamente sob a coluna em que a peça cai. */
+.plinko-bins { display: flex; justify-content: center; margin-top: .15rem; }
+.plinko-bin {
+  flex: 0 0 var(--bin-w, auto); min-width: 0; padding: .3rem 0; margin-inline: 1px; overflow: hidden;
+  border: 1px solid; border-radius: .3rem; text-align: center; white-space: nowrap;
+  font: 700 clamp(7.5px, calc(var(--bin-w, 40px) * .29), 12px)/1.2 'JetBrains Mono', ui-monospace, monospace;
+  flex-basis: calc(var(--bin-w, 40px) - 2px);
+}
+.plinko-bin[data-tone=low] { border-color: #3f3f46; background: #18181b99; color: #a1a1aa; }
+.plinko-bin[data-tone=even] { border-color: #00ff414d; background: #00ff411a; color: #d4d4d8; }
+.plinko-bin[data-tone=good] { border-color: #00ff41; background: #00ff4133; color: #7dffa0; }
+.plinko-bin[data-tone=high] { border-color: #00d9ff; background: #00d9ff33; color: #7beaff; }
+.plinko-bin[data-tone=top] { border-color: #fbbf24; background: #f59e0b40; color: #fcd34d; box-shadow: 0 0 12px #f5b80059; }
+.plinko-bin[data-hit] { outline: 2px solid #fff; outline-offset: 1px; }
+.matrix-game[data-motion=full] .plinko-bin[data-hit] { animation: bin-hit .5s var(--ease-spring); }
+@keyframes bin-hit { 0% { transform: translateY(0); } 30% { transform: translateY(6px) scale(1.12); filter: brightness(1.8); } 100% { transform: none; } }
+
+/* ── v6.0: crash ───────────────────────────────────────────────────────────── */
+.matrix-crash-display { background: radial-gradient(ellipse at 52% 69%, #0e363c, #070e12 82%); }
+.matrix-crash-display[data-status=CRASHED] { background: radial-gradient(ellipse at 52% 69%, #3a1420, #0f0709 82%); }
+.matrix-crash-display[data-status=WON] { background: radial-gradient(ellipse at 52% 69%, #0f3a26, #070f0b 82%); }
+.matrix-crash-display[data-status=WON] .matrix-crash-value { color: #7afaa1; text-shadow: 0 0 25px #7afaa144; }
+.matrix-game[data-motion=full] .matrix-crash-display[data-status=CRASHED] { animation: crash-shake .42s var(--ease-out); }
+.matrix-game[data-motion=full] .matrix-crash-display[data-status=CRASHED] .matrix-crash-value,
+.matrix-game[data-motion=full] .matrix-crash-display[data-status=WON] .matrix-crash-value { animation: pop-in .4s var(--ease-spring); }
+@keyframes crash-shake { 15% { transform: translate(-5px, 2px); } 35% { transform: translate(5px, -3px); } 55% { transform: translate(-3px, 1px); } 80% { transform: translate(2px, 0); } }
+.matrix-crash-display[data-countdown] .matrix-crash-value { opacity: .55; }
+.crash-recent {
+  position: absolute; top: .8rem; right: .9rem; left: 9.5rem; display: flex; justify-content: flex-end; gap: .3rem; overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 2.5rem); mask-image: linear-gradient(90deg, transparent, #000 2.5rem);
+}
+.crash-recent li { flex: none; padding: .16rem .45rem; border-radius: 999px; border: 1px solid; background: #05090bcc; font: 600 .6875rem/1.3 'JetBrains Mono', ui-monospace, monospace; }
+.crash-recent li[data-tier=low] { color: #ff9fb0; border-color: #ff8fa34d; }
+.crash-recent li[data-tier=mid] { color: #8be9f7; border-color: #56e8fa4d; }
+.crash-recent li[data-tier=high] { color: #ffd98a; border-color: #ffd07480; }
+.matrix-game[data-motion=full] .crash-recent li:first-child { animation: pop-in .35s var(--ease-spring); }
+.crash-live-payout { display: grid; gap: .15rem; font-size: .875rem; color: #d7e8ea; }
+.crash-live-payout strong { color: #fff; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+.crash-live-payout span { font-size: .75rem; color: #9fb9bb; }

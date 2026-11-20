@@ -1,7 +1,7 @@
 'use client';
 
 import GameOptions from '../ui/GameOptions';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import { useReducedMotion } from '../../lib/motion';
 import { formatMxc } from '../../lib/format';
@@ -51,14 +51,98 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
   const [spinning, setSpinning] = useState(false);
   const [lastResult, setLastResult] = useState<any | null>(null);
   const [history, setHistory] = useState<{ num: string; color: string }[]>([]);
-  const [wheelAngle, setWheelAngle] = useState<number>(0);
-  const [ballAngle, setBallAngle] = useState<number>(0);
-  const [ballRadius, setBallRadius] = useState<number>(112);
   const [error, setError] = useState<string | null>(null);
   const [fairOpen, setFairOpen] = useState(false);
 
   const pockets = variant === 'american' ? AMERICAN_POCKETS : EUROPEAN_POCKETS;
   const sliceAngle = 360 / pockets.length;
+
+  // A roda e a bola são movidas direto no DOM, quadro a quadro, sem renderizar o componente.
+  const wheelEl = useRef<HTMLImageElement>(null);
+  const orbitEl = useRef<HTMLDivElement>(null);
+  const ballEl = useRef<HTMLElement>(null);
+  const wheelAngle = useRef(0);
+  const frame = useRef(0);
+  const revealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const place = useCallback((wheel: number, ball: number, radius: number) => {
+    if (wheelEl.current) wheelEl.current.style.transform = `rotate(${wheel}deg)`;
+    if (orbitEl.current) orbitEl.current.style.transform = `rotate(${ball}deg)`;
+    if (ballEl.current) ballEl.current.style.top = `${50 - radius / 2.8}%`;
+  }, []);
+
+  useEffect(() => {
+    wheelAngle.current = 0;
+    place(0, 0, 112);
+  }, [variant, place]);
+
+  useEffect(() => () => {
+    cancelAnimationFrame(frame.current);
+    if (revealTimer.current) clearTimeout(revealTimer.current);
+    sounds.stopRouletteRoll();
+  }, []);
+
+  /**
+   * Gira a roda (horário) e a bola (anti-horário). A bola perde velocidade, desce da pista,
+   * cai na casa sorteada e a partir daí acompanha a roda até ela parar com essa casa no topo.
+   */
+  const animateSpin = (pocketIdx: number, onLanded: () => void, onDone: () => void) => {
+    const fast = variant === 'speed';
+    const duration = fast ? 2600 : 5400;
+    const landAt = duration * 0.7;
+    const startWheel = wheelAngle.current;
+    const desired = (360 - ((pocketIdx * sliceAngle) % 360)) % 360;
+    const current = ((startWheel % 360) + 360) % 360;
+    const endWheel = startWheel + 360 * (fast ? 2 : 3) + ((desired - current + 360) % 360);
+    const wheelAt = (ms: number) => startWheel + (endWheel - startWheel) * (1 - (1 - Math.min(1, ms / duration)) ** 3);
+    const landBall = wheelAt(landAt) - endWheel;
+    const travel = landBall - 360 * (fast ? 3 : 6);
+    const ballEase = (u: number) => 0.86 * (1 - (1 - u) ** 2.6) + 0.14 * u;
+    const started = performance.now();
+    let lastPocket = 0;
+    let landed = false;
+    sounds.startRouletteRoll();
+
+    const step = (now: number) => {
+      const ms = now - started;
+      const wheel = wheelAt(ms);
+      let ball: number;
+      let radius: number;
+      if (ms < landAt) {
+        const u = ms / landAt;
+        ball = travel * ballEase(u);
+        const inward = Math.max(0, (u - 0.5) / 0.5);
+        radius = 114 - 18 * inward ** 2 + (inward > 0 ? 3.5 * Math.abs(Math.sin(inward * Math.PI * 3)) * (1 - inward) : 0);
+        const speed = 1 - u;
+        sounds.setRouletteRoll(speed);
+        const pocket = Math.floor((ball - wheel) / sliceAngle);
+        if (pocket !== lastPocket) {
+          lastPocket = pocket;
+          sounds.playBallTick(720 + 480 * speed);
+        }
+      } else {
+        if (!landed) {
+          landed = true;
+          sounds.stopRouletteRoll();
+          sounds.playBallDrop();
+          haptics.cardDeal();
+          onLanded();
+        }
+        const seconds = (ms - landAt) / 1000;
+        ball = wheel - endWheel;
+        radius = 94 + 6 * Math.exp(-5 * seconds) * Math.abs(Math.cos(13 * seconds));
+      }
+      place(wheel, ball, radius);
+      if (ms < duration) {
+        frame.current = requestAnimationFrame(step);
+      } else {
+        wheelAngle.current = endWheel;
+        place(endWheel, 0, 94);
+        onDone();
+      }
+    };
+    frame.current = requestAnimationFrame(step);
+  };
 
   useEffect(() => {
     if (!token) return;
@@ -143,7 +227,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
 
   const handleSpin = async () => {
     if (bets.length === 0) {
-      setError('Place at least one bet on the board first!');
+      setError('Coloque pelo menos uma ficha na mesa antes de girar.');
       return;
     }
     sounds.playChip();
@@ -167,38 +251,17 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
       const winningColor = res.spinResult.color;
       const pocketIdx = Math.max(0, pockets.indexOf(winningNum));
 
-      const rotations = variant === 'speed' ? 3 : 6;
-      const desiredWheelMod = (360 - ((pocketIdx * sliceAngle) % 360)) % 360;
-      const currentWheelMod = ((wheelAngle % 360) + 360) % 360;
-      const deltaMod = (desiredWheelMod - currentWheelMod + 360) % 360;
-      const nextWheelAngle = wheelAngle + 360 * rotations + deltaMod;
-
-      setWheelAngle(nextWheelAngle);
-      setBallRadius(114);
-      setBallAngle((prev) => prev - 360 * (rotations + 2) - (prev % 360));
-
-      const delay = reducedMotion ? 0 : variant === 'speed' ? 850 : 1900;
-
-      const tickCount = reducedMotion ? 0 : variant === 'speed' ? 4 : 7;
-      for (let t = 0; t < tickCount; t++) {
-        setTimeout(() => {
-          sounds.playBallTick(1050 - t * 40);
-        }, Math.floor((delay / tickCount) * t));
-      }
-
-      setTimeout(() => {
-        setBallRadius(94);
-      }, Math.floor(delay * 0.68));
-
-      setTimeout(async () => {
-        setSpinning(false);
+      const reveal = () => {
         setLastResult(res.spinResult);
         setHistory((prev) => [{ num: winningNum, color: winningColor }, ...prev.slice(0, 14)]);
-        await fetchWallet();
+        void fetchWallet();
 
         if (res.spinResult.totalWinCents > 0) {
-          sounds.playWin();
-          if (!reducedMotion && res.spinResult.totalWinCents >= res.spinResult.totalBetCents * 10) {
+          const big = res.spinResult.totalWinCents >= res.spinResult.totalBetCents * 10;
+          if (big) sounds.playBigWin();
+          else sounds.playWin();
+          haptics.win();
+          if (!reducedMotion && big) {
             confetti({
               particleCount: 80,
               spread: 75,
@@ -209,9 +272,26 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
         } else {
           sounds.playLoss();
         }
-      }, delay);
+      };
+
+      if (reducedMotion) {
+        const desired = (360 - ((pocketIdx * sliceAngle) % 360)) % 360;
+        wheelAngle.current = desired;
+        place(desired, 0, 94);
+        reveal();
+        setSpinning(false);
+        return;
+      }
+
+      animateSpin(
+        pocketIdx,
+        // O número aparece logo depois que a bola assenta; a mesa reabre quando a roda para.
+        () => { revealTimer.current = setTimeout(reveal, 550); },
+        () => setSpinning(false),
+      );
     } catch (err: any) {
-      setError(err.message || 'Spin failed');
+      sounds.playError();
+      setError(err.message || 'Não foi possível girar. Tente de novo.');
       setSpinning(false);
     }
   };
@@ -235,8 +315,11 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
   const blackPct = totalHist > 0 ? Math.round((history.filter((h) => h.color === 'black').length / totalHist) * 100) : 48;
   const greenPct = totalHist > 0 ? Math.max(0, 100 - redPct - blackPct) : 4;
 
-  const spinDurationClass =
-    reducedMotion ? 'duration-0' : variant === 'speed' ? 'duration-[850ms]' : 'duration-[1900ms]';
+  const betNames: Record<string, string> = {
+    straight: 'Número', split: 'Dupla', street: 'Rua', corner: 'Quadra', sixline: 'Linha dupla', six_line: 'Linha dupla',
+    column: 'Coluna', dozen: 'Dúzia', red: 'Vermelho', black: 'Preto', even: 'Par', odd: 'Ímpar', low: '1 a 18', high: '19 a 36',
+  };
+  const betName = (type: string) => betNames[type] ?? type;
 
   const outsideBets = [
     { type: 'low', val: '1-18', label: '1 a 18' },
@@ -264,26 +347,24 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
             ▼
           </div>
 
-          <img src={`/matrix/art/wheel-${variant === 'american' ? 'american' : 'european'}.webp`}
-            alt="Roda da roleta" width="400" height="400"
-            className={`w-full h-full transition-transform ${spinDurationClass} ease-[cubic-bezier(0.16,1,0.3,1)]`}
-            style={{ transform: `rotate(${wheelAngle}deg)` }} />
-          <div aria-hidden="true" className={`absolute inset-0 transition-transform ${spinDurationClass} ease-[cubic-bezier(0.18,0.88,0.28,1)]`}
-            style={{ transform: `rotate(${ballAngle}deg)` }}>
-            <i className="roulette-ball" style={{ top: `${50 - ballRadius / 2.8}%` }} />
+          <img ref={wheelEl} src={`/matrix/art/wheel-${variant === 'american' ? 'american' : 'european'}.webp`}
+            alt="Roda da roleta" width="400" height="400" className="roulette-wheel w-full h-full" />
+          <div ref={orbitEl} aria-hidden="true" className="roulette-orbit absolute inset-0">
+            <i ref={ballEl} className="roulette-ball" />
           </div>
         </div>
 
         {/* Center Outcome & Telemetry */}
         <div className="min-w-0 flex-1 text-center space-y-2 sm:space-y-3" aria-live="polite">
           <div className="text-xs text-[#9BB0A5] tracking-widest uppercase">
-            {spinning ? 'Rodando…' : 'Último resultado'}
+            {spinning && !lastResult ? 'Girando…' : 'Último resultado'}
           </div>
 
           <div className="flex items-center justify-center">
             {lastResult ? (
               <div
-                className={`w-14 h-14 sm:w-20 sm:h-20 rounded-xl border-2 flex flex-col items-center justify-center font-extrabold text-3xl shadow-neon-green tabular-nums ${
+                key={`${lastResult.serverSeedHash ?? ''}${lastResult.winningNumber}`}
+                className={`roulette-result w-14 h-14 sm:w-20 sm:h-20 rounded-xl border-2 flex flex-col items-center justify-center font-extrabold text-3xl shadow-neon-green tabular-nums ${
                   lastResult.color === 'green'
                     ? 'border-emerald-400 bg-emerald-950/90 text-emerald-300'
                     : lastResult.color === 'red'
@@ -321,7 +402,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
                         key={idx}
                         className="px-2 py-0.5 rounded bg-[#00FF41]/15 border border-[#00FF41]/40 text-[#00FF41]"
                       >
-                        {o.bet.type.toUpperCase()} (+{(o.payoutCents / 100).toFixed(2)})
+                        {betName(o.bet.type)} (+{(o.payoutCents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })})
                       </span>
                     ))}
                 </div>
@@ -331,9 +412,9 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
 
           <div className="hidden sm:block max-w-xs mx-auto space-y-1 text-[10px] text-[#9BB0A5] tabular-nums">
             <div className="flex justify-between">
-              <span className="text-rose-400">RED {redPct}%</span>
-              <span className="text-emerald-400">0 {greenPct}%</span>
-              <span className="text-gray-200">BLK {blackPct}%</span>
+              <span className="text-rose-400">Vermelho {redPct}%</span>
+              <span className="text-emerald-400">Zero {greenPct}%</span>
+              <span className="text-gray-200">Preto {blackPct}%</span>
             </div>
             <div className="w-full h-1.5 rounded-full overflow-hidden flex bg-zinc-900">
               <div style={{ width: `${redPct}%` }} className="bg-rose-500" />
@@ -439,7 +520,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
               >
                 0
                 {getBetForSlot('straight', '0') > 0 && (
-                  <span className="absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
+                  <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
                     {getBetForSlot('straight', '0') / 100}
                   </span>
                 )}
@@ -457,7 +538,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
                 >
                   00
                   {getBetForSlot('straight', '00') > 0 && (
-                    <span className="absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
+                    <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
                       {getBetForSlot('straight', '00') / 100}
                     </span>
                   )}
@@ -490,7 +571,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
                   >
                     {num}
                     {betVal > 0 && (
-                      <span className="absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full">
+                      <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full">
                         {betVal / 100}
                       </span>
                     )}
@@ -510,7 +591,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
                 >
                   2:1
                   {getBetForSlot('column', col) > 0 && (
-                    <span className="absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
+                    <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
                       {getBetForSlot('column', col) / 100}
                     </span>
                   )}
@@ -529,12 +610,13 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
                   type="button"
                   disabled={spinning}
                   onClick={() => addBet('street', street)}
-                  title={`Street ${street[0]}–${street[2]} (11:1)`}
+                  title={`Rua ${street[0]} a ${street[2]} (paga 11 para 1)`}
+                  aria-label={`Rua ${street[0]} a ${street[2]}`}
                   className="py-1 bg-[#080E0B] border border-[#00FF41]/20 rounded hover:border-[#00d9ff] text-[9px] text-[#9BB0A5] hover:text-[#00d9ff] relative transition-colors focus-ring cursor-pointer"
                 >
-                  STR
+                  Rua
                   {val > 0 && (
-                    <span className="absolute -top-1 -right-1 px-1 bg-[#00d9ff] text-black text-[8px] font-bold rounded-full tabular-nums">
+                    <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00d9ff] text-black text-[8px] font-bold rounded-full tabular-nums">
                       {val / 100}
                     </span>
                   )}
@@ -545,9 +627,9 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
 
           <div className="grid grid-cols-3 gap-1 pl-[3.75rem] pr-[3.75rem]">
             {[
-              { val: 1, label: '1st 12 (1–12)' },
-              { val: 2, label: '2nd 12 (13–24)' },
-              { val: 3, label: '3rd 12 (25–36)' },
+              { val: 1, label: '1ª dúzia (1 a 12)' },
+              { val: 2, label: '2ª dúzia (13 a 24)' },
+              { val: 3, label: '3ª dúzia (25 a 36)' },
             ].map((d) => (
               <button
                 key={d.val}
@@ -558,7 +640,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
               >
                 {d.label}
                 {getBetForSlot('dozen', d.val) > 0 && (
-                  <span className="absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
+                  <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
                     {getBetForSlot('dozen', d.val) / 100}
                   </span>
                 )}
@@ -579,7 +661,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
               >
                 {b.label}
                 {getBetForSlot(b.type, b.val) > 0 && (
-                  <span className="absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
+                  <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
                     {getBetForSlot(b.type, b.val) / 100}
                   </span>
                 )}
@@ -600,7 +682,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
           <ul className="space-y-1 border-t border-emerald-900 py-2 text-[#abbeb3]">
             {bets.map((bet) => (
               <li key={`${bet.type}:${String(bet.value)}`} className="flex flex-wrap justify-between gap-x-3">
-                <span>{bet.type === 'straight' ? 'Número' : bet.type === 'outside' ? 'Grupo' : bet.type} {Array.isArray(bet.value) ? bet.value.join(', ') : String(bet.value)}</span>
+                <span>{betName(bet.type)}{['red', 'black', 'even', 'odd', 'low', 'high'].includes(bet.type) ? '' : ` ${Array.isArray(bet.value) ? bet.value.join(', ') : String(bet.value)}`}</span>
                 <span>{formatMxc(bet.amountCents)}</span>
               </li>
             ))}
@@ -673,7 +755,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
       <div className="flex items-center gap-2 px-3.5 py-2.5 cyber-panel rounded-xl text-[11px] overflow-x-auto no-scrollbar">
         <span className="text-[#9BB0A5] flex items-center gap-1 shrink-0 mr-1">
           <Sparkles className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
-          <span>CALL BETS:</span>
+          <span>Apostas anunciadas</span>
         </span>
         {[
           {
@@ -710,7 +792,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
             ],
           },
           {
-            label: 'Zero Neighbors',
+            label: 'Vizinhos do zero',
             items: [
               { type: 'straight', value: '0' },
               { type: 'straight', value: '32' },
@@ -810,7 +892,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
         serverSeedHash={lastResult?.serverSeedHash}
         roundSummary={
           lastResult
-            ? `Roulette (${variant.toUpperCase()}) • Pocket: ${lastResult.winningNumber} (${lastResult.color})`
+            ? `Roleta (${variant === 'american' ? 'americana' : variant === 'speed' ? 'rápida' : 'europeia'}) · Casa ${lastResult.winningNumber}`
             : undefined
         }
       />
