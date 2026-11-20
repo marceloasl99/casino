@@ -7,8 +7,10 @@
 
 **xCyber MatriX Casino** é uma plataforma autohospedada de apostas e entretenimento de alta performance, concebida sob uma estética rigorosa de terminal hacker cyberpunk inspirada na franquia *Matrix*. O sistema opera em arquitetura híbrida com separação estrita de camadas: todo o motor de regras, cálculo de probabilidades, resolução matemática, controle de sessões e concorrência financeira reside no **Backend**, enquanto o **Frontend** atua estritamente como uma interface visual responsiva e interativa.
 
+> 🔒 **Manual de Produção e Segurança:**
+> Para subir em servidor de produção com HTTPS na porta 443, SSL/TLS, firewall UFW e nó Nano Mainnet, consulte o **[Manual de Instalação, Hardening de Segurança e Operação em Produção (HTTPS 443)](docs/manual-de-instalacao-e-seguranca.md)**.
 
-A entrega atual executa jogos em demonstração. Consulte a [jornada móvel, a homologação e o procedimento de publicação](docs/mobile-demo.md).
+A entrega atual executa jogos com suporte a demonstração e modo real cripto. Consulte também a [jornada móvel](docs/mobile-demo.md) e a [operação do caixa cripto](docs/implantacao-e-operacao-crypto.md).
 
 ---
 
