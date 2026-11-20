@@ -1,6 +1,6 @@
 {
   "name": "matrix-casino-backend",
-  "version": "2.0.0",
+  "version": "5.0.0",
   "description": "xCyber MatriX Casino Backend Engine",
   "main": "dist/main.js",
   "scripts": {

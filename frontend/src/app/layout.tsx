@@ -7,6 +7,8 @@ import MatrixRainBackground from '../components/matrix/MatrixRainBackground';
 import CRTCanvasShader from '../components/matrix/CRTCanvasShader';
 import AppBootstrap from '../components/ui/AppBootstrap';
 import ToastContainer from '../components/ui/ToastContainer';
+import LeftRail from '../components/shell/LeftRail';
+import RightRail from '../components/shell/RightRail';
 
 export const metadata: Metadata = {
   title: 'xCyber MatriX Casino',
@@ -48,14 +50,16 @@ export default function RootLayout({
         <ToastContainer />
         <div className="relative min-h-screen flex flex-col">
           <Navbar />
-          <main
-            id="main-content"
-            className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-10"
-          >
-            {children}
-          </main>
+          <div className="app-shell">
+            <LeftRail />
+            <main id="main-content" className="app-main">
+              {children}
+            </main>
+            <RightRail />
+          </div>
           <footer className="site-footer">
-            <span translate="no">xCyber MatriX Casino</span>
+            <span translate="no">xCyber MatriX Casino 5.0</span>
+            <span>Jogue com responsabilidade. Proibido para menores de 18 anos.</span>
             <nav aria-label="Informações e atendimento"><Link href="/lgpd">LGPD</Link><Link href="/disclaimer">Aviso de risco</Link><Link href="/suporte">Suporte</Link></nav>
           </footer>
           <MobileBottomNav />

@@ -11,6 +11,8 @@ import { MinesEngine } from './mines/mines.engine';
 import { CrashEngine } from './crash/crash.engine';
 import { hashSeed, verifyProvablyFair } from '../../utils/rng';
 import { getLiveFeed } from '../../utils/liveFeed';
+import { getIO } from '../../utils/socket';
+import { JackpotService } from './slots/jackpot.service';
 
 import { realBettingEnabled } from '../nano/cashier';
 
@@ -36,6 +38,57 @@ router.use('/plinko', plinkoRouter);
 router.get('/live-feed', (req: Request, res: Response) => {
   const limit = parseInt(req.query.limit as string) || 20;
   return res.json({ feed: getLiveFeed(limit) });
+});
+
+/**
+ * Public pulse of the house: connections, 24h volume and the biggest wins of the day.
+ * Cached for 15s so the side panels of every visitor share one set of queries.
+ */
+let pulseCache: { at: number; data: unknown } | null = null;
+router.get('/pulse', async (_req: Request, res: Response) => {
+  try {
+    if (pulseCache && Date.now() - pulseCache.at < 15000) return res.json(pulseCache.data);
+    const since = new Date(Date.now() - 86400000);
+    const [totals, top, jackpotDemo, jackpotReal] = await Promise.all([
+      prisma.gameRound.aggregate({
+        where: { createdAt: { gte: since } },
+        _count: { _all: true },
+        _sum: { betAmount: true, winAmount: true },
+      }),
+      prisma.gameRound.findMany({
+        where: { createdAt: { gte: since }, winAmount: { gt: 0 } },
+        orderBy: { winAmount: 'desc' },
+        take: 5,
+        select: {
+          id: true, betAmount: true, winAmount: true, createdAt: true,
+          session: { select: { gameType: true, variant: true, mode: true, user: { select: { username: true } } } },
+        },
+      }),
+      JackpotService.getJackpot('DEMO'),
+      JackpotService.getJackpot('REAL'),
+    ]);
+    const data = {
+      online: getIO()?.engine.clientsCount ?? 0,
+      rounds24h: totals._count._all,
+      wageredCents24h: Number(totals._sum.betAmount ?? 0n),
+      paidCents24h: Number(totals._sum.winAmount ?? 0n),
+      jackpotCents: { DEMO: jackpotDemo, REAL: jackpotReal },
+      topWins: top.map((r) => ({
+        id: r.id,
+        username: r.session.user.username,
+        gameType: r.session.gameType,
+        variant: r.session.variant,
+        mode: r.session.mode,
+        betCents: Number(r.betAmount),
+        winCents: Number(r.winAmount),
+        createdAt: r.createdAt,
+      })),
+    };
+    pulseCache = { at: Date.now(), data };
+    return res.json(data);
+  } catch (err: any) {
+    return res.status(500).json({ error: 'Pulso indisponível.' });
+  }
 });
 
 /**

@@ -25,7 +25,7 @@ export default function Navbar() {
   return (
     <header className="site-top sticky top-0 z-40 border-b border-emerald-900 bg-[#08100d] pt-[env(safe-area-inset-top)]">
       {dev && <div role="status" className="dev-bar">AMBIENTE DEV · Créditos de teste sem valor real</div>}
-      <div className="mx-auto flex min-h-11 max-w-7xl items-center justify-between gap-2 px-3.5 sm:px-6 lg:px-8">
+      <div className="mx-auto flex min-h-11 max-w-7xl items-center justify-between gap-2 px-3.5 sm:px-6 lg:px-8 xl:max-w-[120rem] xl:px-4">
         <Link href="/lobby" className="focus-ring flex min-h-11 shrink-0 items-center gap-2 rounded-lg font-display text-xs font-bold text-[#7afaa1] sm:text-sm" translate="no">
           <Terminal size={18} aria-hidden="true" /><span>xCyber MatriX<small className="mobile-rate"><ExchangeRate /></small></span>
         </Link>

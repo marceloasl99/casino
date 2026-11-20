@@ -1,5 +1,6 @@
 import { io, Socket } from 'socket.io-client';
 import { useCasinoStore, LiveRoundEvent } from './store';
+import { usePulse } from './pulse';
 
 let socket: Socket | null = null;
 let currentToken: string | null | undefined = undefined;
@@ -50,6 +51,10 @@ export function connectSocket(token: string | null): Socket | null {
 
   socket.on('casino:live_round', (event: LiveRoundEvent) => {
     useCasinoStore.getState().pushLiveRound(event);
+  });
+
+  socket.on('jackpot:update', (data: { mode: string; jackpotCents: number }) => {
+    if (Number.isFinite(data?.jackpotCents)) usePulse.getState().setJackpot(data.mode, data.jackpotCents);
   });
 
   socket.on('wallet:updated', (data: { demoBalance: number; realBalance: number }) => {

@@ -8,6 +8,7 @@ import { getIO } from '../../utils/socket';
 import { emitWalletUpdate } from '../../utils/liveFeed';
 import { AdminService } from '../admin/admin.service';
 import { AuthService } from '../auth/auth.service';
+import { requireAuth, requireAdmin } from '../auth/auth.middleware';
 import { WalletService } from '../wallet/wallet.service';
 import {
   accountFor, CENTS_PER_XNO, realBettingEnabled,
@@ -324,7 +325,14 @@ router.get(['/', '/panel'], (_req: Request, res: Response) => {
   return res.sendFile(htmlPath);
 });
 
-// Painel temporário sem autenticação — desative com DISABLE_TEMP_ADMIN=true quando for para produção pública
+// A página do painel é pública; todas as rotas de dados e de operação abaixo exigem sessão ADMIN.
+// TEMP_ADMIN_NO_AUTH=true devolve o acesso sem login e só deve ser usado em máquina isolada de desenvolvimento.
+if (process.env.TEMP_ADMIN_NO_AUTH === 'true') {
+  console.warn('[TEMP_ADMIN] TEMP_ADMIN_NO_AUTH=true: /api/crypto-admin está sem autenticação.');
+} else {
+  router.use(requireAuth, requireAdmin);
+}
+
 router.get('/state', async (_req: Request, res: Response) => {
   try {
     return res.json(await buildFullState());

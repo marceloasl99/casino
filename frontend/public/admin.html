@@ -500,7 +500,7 @@
   </details>
 
   <footer>
-    <p>xCyber MatriX Casino · Painel Temporário Admin · Desative com <code>DISABLE_TEMP_ADMIN=true</code> ao publicar · <a href="/api/crypto-admin/state" target="_blank">/api/crypto-admin/state</a></p>
+    <p>xCyber MatriX Casino · Painel de gestão · exige sessão ADMIN · desative com <code>DISABLE_TEMP_ADMIN=true</code> · <a href="/api/crypto-admin/state" target="_blank">/api/crypto-admin/state</a></p>
   </footer>
 
 </div>
@@ -528,13 +528,18 @@
   }
 
   // ── API ──
+  function sessionToken() {
+    try { return localStorage.getItem('matrix_auth_token') || ''; } catch { return ''; }
+  }
+
   async function api(path, opts = {}) {
     const base = getBase();
     const res = await fetch(`${base}/api/crypto-admin${path}`, {
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(sessionToken() ? { Authorization: `Bearer ${sessionToken()}` } : {}) },
       ...opts,
     });
     const data = await res.json().catch(() => ({}));
+    if (res.status === 401 || res.status === 403) throw new Error('Entre no site com uma conta ADMIN (menu Entrar) e recarregue este painel.');
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     return data;
   }

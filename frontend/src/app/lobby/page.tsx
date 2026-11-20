@@ -5,47 +5,20 @@ import { useEffect, useState } from 'react';
 import { Search, ArrowUpRight } from 'lucide-react';
 import { useCasinoStore } from '../../lib/store';
 import apiRequest from '../../lib/api';
-import { formatMxc } from '../../lib/format';
+import { catalog, groups, payoutFact, type GameGroup } from '../../lib/catalog';
+import { JackpotPanel, LiveRounds, MyStatsPanel, PulseFigures, TopWins } from '../../components/shell/RightRail';
 
-const games = [
-  { name: "Mines", description: "Abra casas seguras e retire o saldo da rodada antes de encontrar uma mina.", art: "mines", variants: [
-    { name: "Matrix Mines (ICE Breaker)", href: "/games/mines/sentinel" },
-    { name: "Sentinel High-Risk Mines", href: "/games/mines/highrisk" },
-  ] },
-  { name: "Blackjack", description: "Aproxime sua mão de 21 sem ultrapassar esse total.", art: "blackjack", variants: [
-    { name: "Classic Cyber-21", href: "/games/blackjack/classic" },
-    { name: "Multi-Hand Matrix", href: "/games/blackjack/multihand" },
-    { name: "Neo's Surrender", href: "/games/blackjack/surrender" },
-  ] },
-  { name: "Roleta", description: "Escolha números ou grupos e acompanhe a bola na roda.", art: "roulette", variants: [
-    { name: "Zion European Roulette", href: "/games/roulette/european" },
-    { name: "Agent American Roulette", href: "/games/roulette/american" },
-    { name: "Trinity Speed Roulette", href: "/games/roulette/speed" },
-  ] },
-  { name: "Caça-níqueis", description: "Gire os rolos e consulte as combinações da máquina.", art: "slots", variants: [
-    { name: "Red Pill / Blue Pill", href: "/games/slots/red_pill" },
-    { name: "Matrix Code Stream", href: "/games/slots/matrix_code" },
-    { name: "The Oracle", href: "/games/slots/oracle" },
-    { name: "Morpheus MegaWays", href: "/games/slots/morpheus" },
-    { name: "Cyber Fruits", href: "/games/slots/cyber_fruits" },
-    { name: "Neon Vault", href: "/games/slots/neon_vault" },
-  ] },
-  { name: "Crash", description: "Retire a aposta enquanto o multiplicador está subindo.", art: "crash", variants: [
-    { name: "Bullet Time Crash", href: "/games/crash/bullet_time" },
-  ] },
-  { name: "Plinko", description: "Escolha o risco e lance a peça em direção à faixa de multiplicadores.", art: "plinko", variants: [
-    { name: "Katakana Plinko (Cascade)", href: "/games/plinko/12_medium" },
-  ] },
-];
+type Filter = GameGroup | 'todos';
 
 export default function LobbyPage() {
   const token = useCasinoStore((s) => s.token);
-  const liveFeed = useCasinoStore((s) => s.liveFeed);
+  const username = useCasinoStore((s) => s.user?.username);
   const mode = useCasinoStore((s) => s.mode);
+  const gameOdds = useCasinoStore((s) => s.gameOdds);
   const realBettingEnabled = useCasinoStore((s) => s.realBettingEnabled);
   const isRealMode = realBettingEnabled || mode === 'REAL';
-  const [stats, setStats] = useState<{ totalRounds: number; netProfitCents: number } | null>(null);
   const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Filter>('todos');
   const [resumeHref, setResumeHref] = useState<string | null>(null);
 
   useEffect(() => {
@@ -53,9 +26,10 @@ export default function LobbyPage() {
     if (saved) {
       sessionStorage.removeItem('matrix_lobby_position');
       try {
-        const position = JSON.parse(saved) as { query: string; scroll: number };
+        const position = JSON.parse(saved) as { query: string; scroll: number; filter?: Filter };
         if (typeof position.query === 'string' && Number.isFinite(position.scroll)) {
           setQuery(position.query);
+          if (position.filter === 'todos' || groups.some((group) => group.id === position.filter)) setFilter(position.filter!);
           requestAnimationFrame(() => window.scrollTo(0, position.scroll));
         }
       } catch {
@@ -67,35 +41,34 @@ export default function LobbyPage() {
   useEffect(() => {
     if (!token) {
       setResumeHref(null);
-      setStats(null);
       return;
     }
     let current = true;
     apiRequest(`/games/mines/current?mode=${mode}`, {}, token).then(({ session }) => {
       if (current && session) setResumeHref(`/games/mines/${encodeURIComponent(session.variant)}`);
     }).catch(() => {});
-    apiRequest('/games/stats/me', {}, token).then((result) => {
-      if (current) setStats(result.stats);
-    }).catch(() => {});
     return () => { current = false; };
   }, [token, mode]);
 
-  const filtered = games.filter((game) =>
-    [game.name, game.description, ...game.variants.map((variant) => variant.name)]
-      .some((name) => name.toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR')))
+  const needle = query.trim().toLocaleLowerCase('pt-BR');
+  const filtered = catalog.filter((game) =>
+    (filter === 'todos' || game.group === filter) &&
+    [game.name, game.description, game.detail, ...game.variants.map((variant) => variant.name)]
+      .some((name) => name.toLocaleLowerCase('pt-BR').includes(needle))
   );
+  const tables = catalog.reduce((sum, game) => sum + game.variants.length, 0);
 
   function savePosition() {
-    sessionStorage.setItem('matrix_lobby_position', JSON.stringify({ query, scroll: window.scrollY }));
+    sessionStorage.setItem('matrix_lobby_position', JSON.stringify({ query, filter, scroll: window.scrollY }));
   }
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-6">
       <header className="lobby-mast">
         <div className="lobby-mast-inner">
           <div className="lobby-mast-copy">
             <p className="mb-3 text-sm font-medium text-[#9be4b3]">
-              {isRealMode ? 'Cassino Crypto · Nano (XNO)' : 'Cassino em demonstração'}
+              {username ? `Bem-vindo de volta, ${username}` : isRealMode ? 'Cassino cripto com Nano (XNO)' : 'Cassino em demonstração'}
             </p>
             <h1 className="lobby-title font-display">xCyber MatriX <span>Casino</span></h1>
             <p className="mt-4 max-w-md text-base leading-relaxed text-[#abbeb3]">
@@ -104,8 +77,7 @@ export default function LobbyPage() {
                 : 'Explore seis jogos com créditos virtuais. Crie uma conta para jogar, guardar seu saldo e consultar suas rodadas.'}
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
-              <Link className="focus-ring inline-flex min-h-12 items-center gap-2 rounded-lg bg-[#00ff41] px-4 font-bold text-[#04120a]"
-                href={resumeHref || '/games/mines/sentinel'} onClick={savePosition}>
+              <Link className="lobby-cta focus-ring" href={resumeHref || '/games/mines/sentinel'} onClick={savePosition}>
                 {resumeHref
                   ? 'Continuar rodada de Mines'
                   : isRealMode
@@ -113,12 +85,23 @@ export default function LobbyPage() {
                     : (token ? 'Jogar Mines em demo' : 'Explorar demonstração')}
                 <ArrowUpRight size={17} aria-hidden="true" />
               </Link>
-              {!token && <Link href="/login" className="focus-ring inline-flex min-h-12 items-center rounded-lg border border-emerald-700 px-4 font-semibold">Entrar</Link>}
+              {token
+                ? <Link href="/wallet" className="lobby-cta-quiet focus-ring">Abrir carteira</Link>
+                : <Link href="/login" className="lobby-cta-quiet focus-ring">Entrar</Link>}
             </div>
           </div>
-
+          <dl className="lobby-facts">
+            <div><dt>Mesas e máquinas</dt><dd className="tabular-nums">{tables}</dd></div>
+            <div><dt>Depósito e saque</dt><dd>Nano, taxa zero</dd></div>
+            <div><dt>Sorteio</dt><dd>Semente revelada a cada rodada</dd></div>
+          </dl>
         </div>
       </header>
+
+      <section className="lobby-pulse" aria-label="Jackpot e movimento da casa">
+        <JackpotPanel />
+        <PulseFigures />
+      </section>
 
       <section aria-labelledby="games-heading">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -131,52 +114,51 @@ export default function LobbyPage() {
               placeholder="Buscar jogo ou variante" />
           </label>
         </div>
-        {filtered.length === 0 && <p role="status" className="text-[#abbeb3]">Nenhum jogo corresponde à busca.</p>}
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map(({ name, description, art, variants }) => (
-            <article key={name} className="lobby-game-card min-w-0 self-start rounded-xl border border-emerald-900 bg-[#0a1510] p-4">
-              <Link className="lobby-cover focus-ring" href={variants[0].href} onClick={savePosition} aria-label={`Abrir ${name}`}><img src={`/matrix/art/${art}.webp`} loading="lazy" alt="" /></Link>
-              <div className="mb-2 flex items-center gap-3">
-                
-                <h3 className="text-lg font-bold text-white">{name}</h3>
-              </div>
-              <p className="mb-2 text-sm leading-relaxed text-[#abbeb3]">{description}</p>
-              {variants.length === 1 ? (
-                <Link href={variants[0].href} onClick={savePosition} className="focus-ring inline-flex min-h-11 items-center gap-1 font-semibold text-[#7afaa1]">Abrir {name} <ArrowUpRight size={15} aria-hidden="true" /></Link>
-              ) : (
-                <details open={query.trim() ? true : undefined}>
-                  <summary className="focus-ring flex min-h-11 cursor-pointer items-center font-semibold text-[#7afaa1]">Ver variantes de {name} ({variants.length})</summary>
-                  <ul className="border-t border-emerald-900 pt-1">
-                    {variants.map((variant) => (
-                      <li key={variant.href}><Link className="focus-ring flex min-h-11 items-center text-sm hover:text-[#7afaa1]" href={variant.href} onClick={savePosition}>{variant.name}</Link></li>
+        <div className="lobby-filters" role="group" aria-label="Filtrar por tipo de jogo">
+          {[{ id: 'todos' as Filter, label: 'Todos' }, ...groups].map((group) => (
+            <button key={group.id} type="button" className="focus-ring" aria-pressed={filter === group.id} onClick={() => setFilter(group.id)}>
+              {group.label}
+              <span className="tabular-nums">{group.id === 'todos' ? catalog.length : catalog.filter((game) => game.group === group.id).length}</span>
+            </button>
+          ))}
+        </div>
+        {filtered.length === 0 && <p role="status" className="text-[#abbeb3]">Nenhum jogo corresponde à busca. Limpe o campo ou escolha “Todos”.</p>}
+        <div className="lobby-grid">
+          {filtered.map((game) => {
+            const fact = payoutFact(game.id, gameOdds);
+            return (
+              <article key={game.id} className="lobby-game-card">
+                <Link className="lobby-cover focus-ring" href={game.variants[0].href} onClick={savePosition} aria-label={`Abrir ${game.name}`}>
+                  <img src={`/matrix/art/${game.id}.webp`} loading="lazy" alt="" />
+                </Link>
+                <div className="lobby-card-body">
+                  <h3>{game.name}</h3>
+                  <p>{game.description}</p>
+                  <ul className="lobby-card-facts">
+                    {fact && <li className="tabular-nums">{fact}</li>}
+                    <li>{game.detail}</li>
+                  </ul>
+                  <ul className="lobby-variants" aria-label={`Variantes de ${game.name}`}>
+                    {game.variants.map((variant) => (
+                      <li key={variant.href}>
+                        <Link className="focus-ring" href={variant.href} onClick={savePosition}>
+                          <span>{variant.name}</span><ArrowUpRight size={14} aria-hidden="true" />
+                        </Link>
+                      </li>
                     ))}
                   </ul>
-                </details>
-              )}
-            </article>
-          ))}
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
 
-      {stats && (
-        <section className="rounded-xl border border-emerald-900 bg-[#0a1510] px-4 py-3" aria-label="Resumo pessoal">
-          <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm text-[#abbeb3]">
-            <p><strong className="text-white">{stats.totalRounds}</strong> rodadas concluídas</p>
-            <p>Resultado líquido <strong className="text-white">{formatMxc(stats.netProfitCents, true)}</strong></p>
-          </div>
-        </section>
-      )}
-      <details className="rounded-xl border border-emerald-900 bg-[#0a1510] px-4">
-        <summary className="focus-ring flex min-h-11 cursor-pointer items-center text-sm font-semibold">Rodadas públicas recentes</summary>
-        {liveFeed.length ? <ul className="space-y-2 border-t border-emerald-900 py-3 text-sm text-[#abbeb3]">
-          {liveFeed.slice(0, 5).map((round) => (
-            <li key={round.id} className="flex flex-wrap justify-between gap-x-3">
-              <span className="break-all">{round.username} · {round.gameType}</span>
-              <span>{formatMxc(round.winCents - round.betCents, true)}</span>
-            </li>
-          ))}
-        </ul> : <p className="pb-3 text-sm text-[#abbeb3]">Nenhuma rodada recente.</p>}
-      </details>
+      <div className="lobby-inline-panels">
+        <MyStatsPanel />
+        <TopWins />
+        <LiveRounds limit={6} />
+      </div>
     </div>
   );
 }

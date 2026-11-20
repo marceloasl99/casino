@@ -1,6 +1,6 @@
-# xCyber MatriX Casino — Master Technical Documentation (v2.5.0)
+# xCyber MatriX Casino — Master Technical Documentation (v5.0)
 
-[![Matrix Core Status](https://img.shields.io/badge/Matrix%20Core-OPERATIONAL%20v2.5.0-00FF41.svg?style=flat-square)](http://localhost)
+[![Matrix Core Status](https://img.shields.io/badge/Matrix%20Core-OPERATIONAL%20v5.0-00FF41.svg?style=flat-square)](http://localhost)
 [![RNG Security](https://img.shields.io/badge/RNG-Cryptographic%20Node%20Crypto%20(No%20Math.random)-00D9FF.svg?style=flat-square)](http://localhost)
 [![Provably Fair](https://img.shields.io/badge/Fairness-SHA--256%20HMAC%20Provably%20Fair-FFB000.svg?style=flat-square)](http://localhost)
 [![Stack](https://img.shields.io/badge/Stack-Next.js%2014%20%7C%20Node.js%2022%20%7C%20Postgres%2016%20%7C%20Redis%207-00FF41.svg?style=flat-square)](http://localhost)
@@ -9,6 +9,8 @@
 
 > 🔒 **Manual de Produção e Segurança:**
 > Para subir em servidor de produção com HTTPS na porta 443, SSL/TLS, firewall UFW e nó Nano Mainnet, consulte o **[Manual de Instalação, Hardening de Segurança e Operação em Produção (HTTPS 443)](docs/manual-de-instalacao-e-seguranca.md)**.
+
+> 🧭 **Versão 5.0:** o que mudou e o que falta está em [docs/plano-v5.0.md](docs/plano-v5.0.md).
 
 A entrega atual executa jogos com suporte a demonstração e modo real cripto. Consulte também a [jornada móvel](docs/mobile-demo.md) e a [operação do caixa cripto](docs/implantacao-e-operacao-crypto.md).
 
@@ -210,6 +212,7 @@ O login Web3 pode ser habilitado com WEB3_ORIGIN em homologação HTTPS. Os endp
 * `POST /api/games/mines/reveal` — Revela nó do grid (0 a 24);
 * `POST /api/games/mines/cashout` — Realiza saque da premiação acumulada;
 * `GET /api/games/mines/current` — Recupera sessão ativa de Mines;
+* `GET /api/games/pulse` — Conexões, rodadas em 24 h, potes do jackpot e maiores prêmios do dia (público, cache de 15 s);
 * `GET /api/games/history?limit=50` — Consulta rodadas finalizadas com sementes de auditoria.
 
 ### 7.5 Administração e Auditoria Root (Requer Role ADMIN)

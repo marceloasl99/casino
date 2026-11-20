@@ -45,6 +45,7 @@ services:
       NANO_WALLET_ID: ${NANO_WALLET_ID:-}
       NANO_SIMULATOR: ${NANO_SIMULATOR:-false}
       ALLOW_REAL_BETTING: ${ALLOW_REAL_BETTING:-false}
+      DISABLE_TEMP_ADMIN: ${DISABLE_TEMP_ADMIN:-true}
       APP_REVISION: ${APP_REVISION:-local}
     networks:
       - matrix_net

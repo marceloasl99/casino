@@ -98,10 +98,10 @@ export class JackpotService {
   /**
    * Check if the spin hits the jackpot.
    * Very low probability: 1 in 10,000 (0.01%).
-   * Allows force trigger for test verification if clientSeed is 'FORCE_JACKPOT_TEST' in DEMO mode or development.
+   * O gatilho de teste (clientSeed 'FORCE_JACKPOT_TEST') só existe fora de produção e apenas em DEMO.
    */
   static checkJackpotHit(clientSeed?: string, mode?: string): boolean {
-    if (clientSeed === 'FORCE_JACKPOT_TEST' && (process.env.NODE_ENV !== 'production' || mode === 'DEMO')) {
+    if (clientSeed === 'FORCE_JACKPOT_TEST' && process.env.NODE_ENV !== 'production' && mode === 'DEMO') {
       return true;
     }
     const roll = crypto.randomInt(1, JACKPOT_ODDS_DENOMINATOR + 1);
@@ -115,7 +115,22 @@ export class JackpotService {
    */
   static async claimJackpot(mode: 'REAL' | 'DEMO'): Promise<JackpotClaimResult> {
     const key = getKey(mode);
-    let totalPotCents = await this.getJackpot(mode);
+    let totalPotCents = memoryJackpots.get(mode) ?? BASE_JACKPOT_CENTS;
+
+    // Lê e reinicia o pote em uma única operação: dois acertos simultâneos não pagam o mesmo pote.
+    if (redis.status === 'ready') {
+      try {
+        const taken = await redis.eval(
+          "local v = tonumber(redis.call('GET', KEYS[1])) or tonumber(ARGV[1]) redis.call('SET', KEYS[1], ARGV[1]) return v",
+          1, key, BASE_JACKPOT_CENTS.toString()
+        );
+        const parsed = Number(taken);
+        if (Number.isFinite(parsed)) totalPotCents = parsed;
+      } catch (err: any) {
+        console.warn('[JACKPOT] Redis claim error, fallback to memory:', err?.message);
+      }
+    }
+    memoryJackpots.set(mode, BASE_JACKPOT_CENTS);
 
     if (totalPotCents < BASE_JACKPOT_CENTS) {
       totalPotCents = BASE_JACKPOT_CENTS;
@@ -123,16 +138,6 @@ export class JackpotService {
 
     const casinoShareCents = Math.round(totalPotCents * (JACKPOT_CASINO_SHARE_PERCENT / 100));
     const playerPrizeCents = totalPotCents - casinoShareCents; // exactly 70%
-
-    // Reset pot to base seed
-    if (redis.status === 'ready') {
-      try {
-        await redis.set(key, BASE_JACKPOT_CENTS.toString());
-      } catch (err: any) {
-        console.warn('[JACKPOT] Redis reset error:', err?.message);
-      }
-    }
-    memoryJackpots.set(mode, BASE_JACKPOT_CENTS);
 
     this.broadcastJackpot(mode, BASE_JACKPOT_CENTS);
 
