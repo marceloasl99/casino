@@ -10,6 +10,25 @@ export interface AuthenticatedRequest extends Request {
 }
 
 /**
+ * Preenche `req.user` e `req.account` quando a requisição traz uma sessão válida, sem recusar nada.
+ * Serve para rotas que funcionam sem login mas querem saber quem está operando.
+ */
+export async function attachSession(req: AuthenticatedRequest): Promise<boolean> {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return false;
+  try {
+    const decoded = jwt.verify(authHeader.substring(7), JWT_SECRET) as TokenPayload;
+    const state = await accountState(decoded.userId);
+    if (!state || state.status === 'BLOCKED' || (decoded.tv ?? 0) !== state.tokenVersion) return false;
+    req.user = decoded;
+    req.account = state;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Exige um token válido de uma conta que ainda existe, não está bloqueada e não teve as sessões encerradas.
  * A versão do token (`tv`) é comparada com a da conta: trocar a senha ou encerrar sessões invalida os tokens antigos.
  */
@@ -51,9 +70,12 @@ export function requireVerifiedEmail(req: AuthenticatedRequest, res: Response, n
   return next();
 }
 
-/** Exige o papel ADMIN na conta, não só no token: rebaixar um administrador vale na hora. */
+/**
+ * Exige o papel ADMIN conforme está na conta agora, não o que o token dizia quando foi emitido:
+ * promover ou rebaixar uma conta vale na hora, sem a pessoa precisar entrar de novo.
+ */
 export function requireAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction) {
-  if (!req.user || req.user.role !== 'ADMIN' || req.account?.role !== 'ADMIN') {
+  if (!req.user || req.account?.role !== 'ADMIN') {
     return res.status(403).json({ error: 'Acesso administrativo necessário.' });
   }
   return next();

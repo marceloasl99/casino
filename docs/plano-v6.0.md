@@ -102,7 +102,7 @@ Esforço: **P** até dois dias, **M** até duas semanas, **G** mais que isso.
 
 | # | Proposta | Por que vale | Esforço |
 | :-- | :--- | :--- | :-- |
-| 35 | **Provedor de envio com domínio próprio** (SPF, DKIM) | Sem isso os e-mails não chegam à caixa de entrada. Hoje o servidor de homologação não envia e-mail nenhum | P |
+| 35 | **Provedor de envio com domínio próprio** (SPF, DKIM) | Sem isso os e-mails não chegam à caixa de entrada. Hoje o servidor de homologação não envia e-mail nenhum. A configuração já pode ser feita pelo painel; falta contratar o provedor | P |
 | 36 | **Aviso por e-mail de saque concluído e de login em aparelho novo** | A pessoa descobre cedo um acesso que não foi dela | P |
 | 37 | **Troca de e-mail em conta Web3 com código no endereço atual** | Nessas contas não há senha para proteger a troca | P |
 

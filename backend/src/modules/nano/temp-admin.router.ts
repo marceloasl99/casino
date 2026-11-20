@@ -8,7 +8,8 @@ import { getIO } from '../../utils/socket';
 import { emitWalletUpdate } from '../../utils/liveFeed';
 import { AdminService } from '../admin/admin.service';
 import { AuthService } from '../auth/auth.service';
-import { requireAuth, requireAdmin } from '../auth/auth.middleware';
+import { requireAuth, requireAdmin, attachSession, type AuthenticatedRequest } from '../auth/auth.middleware';
+import { persistEnvKey as writeEnvKey } from '../../utils/env-file';
 import accountsAdminRouter from '../admin/accounts.admin.router';
 import { recordAdminAction } from '../admin/audit';
 import { WalletService } from '../wallet/wallet.service';
@@ -160,21 +161,7 @@ function runCryptoMode(args: string[]): Promise<string> {
 }
 
 function persistEnvKey(key: string, value: string) {
-  const envFile = resolveEnvFile();
-  if (!fs.existsSync(envFile)) fs.writeFileSync(envFile, '', 'utf8');
-  const lines = fs.readFileSync(envFile, 'utf8').split(/\r?\n/);
-  let found = false;
-  const out = lines.map((line) => {
-    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/);
-    if (m && m[1] === key) {
-      found = true;
-      return `${key}=${value}`;
-    }
-    return line;
-  });
-  if (out.length && out[out.length - 1] === '') out.pop();
-  if (!found) out.push(`${key}=${value}`);
-  fs.writeFileSync(envFile, out.join('\n') + '\n', 'utf8');
+  writeEnvKey(key, value, resolveEnvFile());
 }
 
 function currentMode(): 'OFF' | 'SIM' | 'DEV' | 'LIVE' {
@@ -329,18 +316,51 @@ router.get(['/', '/panel'], (_req: Request, res: Response) => {
 
 // A página do painel é pública; todas as rotas de dados e de operação abaixo exigem sessão ADMIN.
 // TEMP_ADMIN_NO_AUTH=true devolve o acesso sem login e só deve ser usado em máquina isolada de desenvolvimento.
-if (process.env.TEMP_ADMIN_NO_AUTH === 'true') {
+// A conferência é feita a cada requisição: o painel pode passar a exigir login sem reiniciar o backend.
+const panelOpen = () => process.env.TEMP_ADMIN_NO_AUTH === 'true';
+if (panelOpen()) {
   console.warn('[TEMP_ADMIN] TEMP_ADMIN_NO_AUTH=true: /api/crypto-admin está sem autenticação.');
-} else {
-  router.use(requireAuth, requireAdmin);
 }
+router.use(async (req: AuthenticatedRequest, res: Response, next) => {
+  if (!panelOpen()) return requireAuth(req, res, () => requireAdmin(req, res, next));
+  // Painel aberto: ninguém é recusado, mas a sessão de quem opera (se houver) entra no registro de ações.
+  await attachSession(req);
+  return next();
+});
+
+/**
+ * Fecha o painel: daqui em diante só entra quem tem sessão de administrador. Só aceita o pedido de quem já
+ * está no site como administrador, para ninguém se trancar do lado de fora. O caminho de volta (painel sem
+ * login) não existe pela API: exige editar o .env no servidor.
+ */
+router.post('/require-login', async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (!req.user || req.account?.role !== 'ADMIN') {
+      return res.status(403).json({
+        error: 'Entre no site com uma conta administradora, neste navegador, antes de exigir login no painel.',
+        code: 'ADMIN_SESSION_REQUIRED',
+      });
+    }
+    process.env.TEMP_ADMIN_NO_AUTH = 'false';
+    persistEnvKey('TEMP_ADMIN_NO_AUTH', 'false');
+    await recordAdminAction(req, 'PANEL_LOGIN_REQUIRED', null);
+    return res.json({ ok: true });
+  } catch (error) {
+    return handleError(res, error, 500);
+  }
+});
 
 // Gestão de contas, e-mails e trilha de ações (seção "Usuários" do painel).
 router.use(accountsAdminRouter);
 
-router.get('/state', async (_req: Request, res: Response) => {
+router.get('/state', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    return res.json(await buildFullState());
+    // `access`: como o painel está protegido e quem está operando, para a tela avisar quando ele está aberto.
+    const access = {
+      noAuth: panelOpen(),
+      operator: req.user && req.account ? { username: req.user.username, role: req.account.role } : null,
+    };
+    return res.json({ ...(await buildFullState()), access });
   } catch (error) {
     return handleError(res, error, 500);
   }

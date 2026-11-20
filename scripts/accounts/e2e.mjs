@@ -8,6 +8,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import os from 'node:os';
 import assert from 'node:assert/strict';
 import { startMock } from '../nano-cashier/mock-nano.mjs';
 
@@ -65,6 +66,8 @@ const env = {
   NANO_NETWORK: 'dev', NANO_RPC_URL: `http://127.0.0.1:${MOCK_PORT}`, NANO_WALLET_ID: 'ab'.repeat(32), NANO_SIMULATOR: 'true',
   // Painel exigindo sessão ADMIN, como em produção; e-mails só na caixa de saída, com o texto guardado.
   TEMP_ADMIN_NO_AUTH: 'false', DISABLE_TEMP_ADMIN: 'false', SMTP_HOST: '', EMAIL_KEEP_BODY: 'true',
+  // O que o painel grava (configuração de e-mail, exigência de login) vai para um arquivo descartável, não para o .env do backend.
+  CRYPTO_ENV_FILE: path.join(os.tmpdir(), `matrix-accounts-e2e-${process.pid}.env`),
 };
 const child = RELEASE_DIR
   ? spawn('node', ['dist/main.js'], { cwd: BACKEND, env, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -297,6 +300,26 @@ try {
   assert.ok(r.body.password.length >= 10 && r.body.password !== 'Test1234!'); ok('usuário de teste nasce com e-mail confirmado e senha sorteada');
   r = await manage(`/users/${sql(`SELECT id FROM "User" WHERE username='${adminName}'`)}/block`, { body: { reason: 'x' } });
   assert.equal(r.status, 400); assert.equal(r.body.code, 'ADMIN_TARGET'); ok('conta administradora não é bloqueada pelo painel');
+
+  console.log('Papel de administrador e configuração do envio');
+  r = await manage(`/users/${userId}/role`, { body: { role: 'ADMIN' } });
+  assert.equal(r.status, 200);
+  r = await call('/auth/login', { body: { username, password: 'Recuperada-3' } });
+  const promoted = r.body.token;
+  r = await call('/admin/stats', { method: 'GET', token: promoted });
+  assert.equal(r.status, 200); ok('conta promovida pelo painel passa a ter acesso administrativo');
+  r = await call(`/crypto-admin/users/${userId}/role`, { body: { role: 'USER' }, token: promoted });
+  assert.equal(r.status, 400); assert.equal(r.body.code, 'SELF_DEMOTE');
+  r = await manage(`/users/${userId}/role`, { body: { role: 'USER' } });
+  assert.equal(r.status, 200);
+  r = await call('/admin/stats', { method: 'GET', token: promoted });
+  assert.equal(r.status, 403); ok('ninguém remove a própria administração; rebaixar por outra conta vale na hora');
+  r = await manage('/email-config', { body: { host: '127.0.0.1', port: 1, user: 'x', pass: 'y', from: 'Teste <t@exemplo.test>' } });
+  assert.equal(r.status, 400); assert.equal(r.body.code, 'SMTP_REJECTED');
+  r = await manage('/email-config', { method: 'GET' });
+  assert.equal(r.body.transport, 'outbox'); ok('configuração de envio que o servidor não aceita não é gravada');
+  r = await manage('/state', { method: 'GET' });
+  assert.equal(r.body.access.noAuth, false); assert.equal(r.body.access.operator.username, adminName); ok('o painel informa que exige login e quem está operando');
 
   console.log('Contas antigas, sem e-mail');
   const legacy = `antiga_${tag}`;

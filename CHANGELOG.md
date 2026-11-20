@@ -10,7 +10,8 @@ As versões seguem a numeração usada nas entregas do projeto. Cada versão pub
 - **Minha conta** (`/conta`): confirmar ou trocar o e-mail, trocar a senha, encerrar as outras sessões. **Esqueci minha senha** (`/recuperar`). Login por usuário ou por e-mail.
 - **Gestão de contas no painel** (`/admin.html`): busca e filtros, ficha da conta, corrigir e-mail, marcar ou desmarcar a confirmação, bloquear com motivo, encerrar sessões, enviar redefinição de senha, caixa de saída dos e-mails e registro de quem fez o quê.
 - Bloqueio de conta e encerramento de sessões valem na hora, inclusive para abas abertas.
-- Envio por SMTP configurável (`SMTP_HOST` e afins). Sem SMTP, as mensagens ficam só na caixa de saída do painel.
+- Envio por SMTP configurável (`SMTP_HOST` e afins), também **pelo próprio painel**: o servidor é conferido antes de gravar e a troca vale na hora. Sem SMTP, as mensagens ficam só na caixa de saída do painel.
+- **Papel de administrador** na ficha da conta (promover e rebaixar, com efeito imediato) e botão **Exigir login de administrador**, que só funciona para quem já está no site como administrador.
 - Nomes de usuário novos aceitam só letras, números, ponto, hífen e sublinhado (3 a 24 caracteres).
 - Detalhes em [docs/contas-e-email.md](docs/contas-e-email.md).
 

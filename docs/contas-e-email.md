@@ -63,6 +63,12 @@ SITE_URL=https://seucassino.com
 
 Depois de alterar o `.env`, reinicie o backend e use **Enviar e-mail de teste** no painel. Ao iniciar, o backend registra no log como o envio está configurado.
 
+### Configurar pelo painel, sem editar arquivos
+
+Em `/admin.html`, **E-mails enviados → Configurar o envio de e-mails**: informe servidor, porta, usuário, senha e remetente e clique em **Testar conexão e salvar**. O painel confere a conexão e o login no servidor SMTP antes de gravar; se o servidor recusar, nada muda. A configuração vale na hora e fica gravada no `.env` do backend. A senha nunca volta para a tela nem entra no registro de ações. **Desligar o envio** volta à caixa de saída e apaga a senha do servidor.
+
+Para testar com uma conta do Gmail: escolha o modelo **Gmail**, use o endereço completo como usuário e como remetente, e uma **senha de app** de 16 letras (Conta Google → Segurança → Verificação em duas etapas → Senhas de app). A senha normal da conta não funciona. Para operação real, prefira um provedor de envio com domínio próprio.
+
 Situações de cada mensagem na caixa de saída:
 
 | Situação | Significado |
@@ -86,6 +92,12 @@ A seção **Usuários** lista as contas com busca por usuário ou e-mail, filtro
 A seção **E-mails enviados** mostra como o envio está configurado, as últimas mensagens e o envio de teste. O **Registro das ações de gestão** guarda quem fez o quê e quando (tabela `AdminAction`).
 
 **Criar usuário de teste** gera uma conta com e-mail fictício já confirmado e senha sorteada, mostrada uma única vez.
+
+### Papel de administrador e acesso ao painel
+
+- Na ficha da conta, **Tornar administradora** e **Remover administração**. Vale na hora, sem novo login. Sempre resta pelo menos uma administradora ativa, ninguém remove a própria administração, e contas bloqueadas ou de carteira Web3 não podem ser promovidas.
+- Com `TEMP_ADMIN_NO_AUTH=true` o painel mostra, no alto, um aviso de que está aberto. Para fechá-lo sem se trancar do lado de fora: torne a sua conta administradora, entre no site com ela no mesmo navegador e clique em **Exigir login de administrador**. A troca vale na hora e fica gravada no `.env`. O caminho de volta não existe pelo painel: exige editar o `.env` no servidor.
+- Com login exigido, quem abre `/admin.html` sem sessão de administrador vê só o aviso e o link para entrar.
 
 As rotas ficam em `/api/crypto-admin` e seguem a regra do painel: exigem sessão ADMIN, salvo com `TEMP_ADMIN_NO_AUTH=true`. `DISABLE_TEMP_ADMIN=true` desliga o painel inteiro, inclusive a gestão de contas.
 
@@ -124,6 +136,9 @@ Gestão (em `/api/crypto-admin`):
 | `POST /users/:id/revoke-sessions` | Encerra as sessões. |
 | `POST /users/:id/send-password-reset` | Envia o código de redefinição. |
 | `GET /emails` · `GET /email-config` · `POST /email-test` | Caixa de saída, configuração e envio de teste. |
+| `POST /email-config` | `{host, port, secure, user, pass, from, keepBody, siteUrl}`. Confere no servidor SMTP e grava. `host` vazio desliga o envio. |
+| `POST /users/:id/role` | `{role: "ADMIN" \| "USER"}`. Promove ou rebaixa a conta. |
+| `POST /require-login` | Passa a exigir login no painel. Só aceita pedido de uma sessão de administrador. |
 | `GET /actions` | Registro das ações de gestão. |
 
 ## Banco de dados
@@ -145,7 +160,7 @@ O teste sobe um backend próprio com o simulador do nó Nano e percorre cadastro
 
 ## Antes de abrir ao público
 
-1. Configure o SMTP com um domínio seu (SPF e DKIM) e confirme a entrega com o e-mail de teste.
-2. `EMAIL_KEEP_BODY=false`.
-3. `TEMP_ADMIN_NO_AUTH=false`, para o painel exigir uma conta ADMIN.
+1. Configure o envio pelo painel com um domínio seu (SPF e DKIM) e confirme a entrega com o e-mail de teste.
+2. Desmarque "Guardar o texto dos e-mails" (`EMAIL_KEEP_BODY=false`).
+3. Clique em **Exigir login de administrador** no painel (`TEMP_ADMIN_NO_AUTH=false`).
 4. `TRUST_LOOPBACK_PROXY=true` quando houver proxy na frente, para os limites por IP usarem o endereço real do visitante.

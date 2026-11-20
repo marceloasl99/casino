@@ -288,6 +288,12 @@
       max-height: 320px; overflow: auto;
     }
     .notice-box { border: 1px solid var(--warn); background: rgba(250,204,21,.07); border-radius: 10px; padding: 10px 12px; font-size: .85rem; }
+    .notice-box.locked { border-color: var(--border-strong); background: rgba(0,255,65,.05); }
+    .notice-box ol { margin: 6px 0 0 20px; display: grid; gap: 2px; }
+    .notice-box a { color: var(--accent-soft); }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 14px; }
+    .result-ok { color: var(--accent-soft); }
+    .result-bad { color: var(--danger); }
     .check { display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; color: var(--text); cursor: pointer; }
     .check input { width: auto; min-height: auto; accent-color: var(--accent); cursor: pointer; }
 
@@ -324,6 +330,9 @@
       </button>
     </div>
   </div>
+
+  <!-- Como o painel está protegido -->
+  <div id="access-box" class="notice-box" style="display:none;"></div>
 
   <!-- Modo de operação -->
   <div class="card">
@@ -450,6 +459,46 @@
   <div class="card" id="emails-card">
     <h2><span class="ico">✉️</span> E-mails enviados</h2>
     <p class="muted" id="email-config">–</p>
+    <details id="email-settings" style="margin-top:6px;">
+      <summary>⚙ Configurar o envio de e-mails</summary>
+      <div class="col" style="gap:10px;">
+        <div class="form-grid">
+          <label>Provedor
+            <select id="mail-preset">
+              <option value="">Preencher para…</option>
+              <option value="gmail">Gmail (com senha de app)</option>
+              <option value="custom">Outro provedor (SMTP)</option>
+            </select>
+          </label>
+          <label>Servidor SMTP
+            <input id="mail-host" type="text" placeholder="smtp.seuprovedor.com" autocomplete="off" spellcheck="false" />
+          </label>
+          <label>Porta
+            <input id="mail-port" type="number" min="1" max="65535" placeholder="587" />
+          </label>
+          <label>Usuário
+            <input id="mail-user" type="text" placeholder="usuário do SMTP" autocomplete="off" spellcheck="false" />
+          </label>
+          <label>Senha
+            <input id="mail-pass" type="password" autocomplete="new-password" />
+          </label>
+          <label>Remetente
+            <input id="mail-from" type="text" placeholder="Nome do site &lt;no-reply@seudominio.com&gt;" autocomplete="off" spellcheck="false" />
+          </label>
+          <label>Endereço público do site (opcional)
+            <input id="mail-site" type="url" placeholder="https://seucassino.com" autocomplete="off" />
+          </label>
+        </div>
+        <label class="check"><input type="checkbox" id="mail-secure" /> TLS direto desde a conexão (porta 465). Na porta 587 deixe desmarcado.</label>
+        <label class="check"><input type="checkbox" id="mail-keep" /> Guardar o texto dos e-mails na caixa de saída (mostra os códigos aqui; só para teste)</label>
+        <p class="muted" id="mail-hint">O painel confere a conexão e o login no servidor antes de gravar. Se o servidor recusar, nada muda.</p>
+        <div class="row">
+          <button class="btn-live" id="mail-save">Testar conexão e salvar</button>
+          <button class="btn-warn" id="mail-off">Desligar o envio</button>
+        </div>
+        <p id="mail-result" class="muted" role="status"></p>
+      </div>
+    </details>
     <div class="toolbar" style="margin-top:10px;">
       <input id="email-test-to" type="email" placeholder="endereço para o teste" aria-label="Endereço para o e-mail de teste" style="width:min(100%,260px);" />
       <button class="btn-sm" onclick="sendTestEmail()">✉️ Enviar e-mail de teste</button>
@@ -660,8 +709,16 @@
       ...opts,
     });
     const data = await res.json().catch(() => ({}));
-    if (res.status === 401 || res.status === 403) throw new Error('Entre no site com uma conta ADMIN (menu Entrar) e recarregue este painel.');
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if ((res.status === 401 || res.status === 403) && !data.code) {
+      const denied = new Error('Entre no site com uma conta administradora (menu Entrar) e recarregue este painel.');
+      denied.locked = true;
+      throw denied;
+    }
+    if (!res.ok) {
+      const failure = new Error(data.error || `HTTP ${res.status}`);
+      failure.locked = res.status === 401 || data.code === 'ACCOUNT_BLOCKED';
+      throw failure;
+    }
     return data;
   }
 
@@ -742,6 +799,7 @@
       renderState(d);
       await Promise.all([loadUsers(), loadEmails(), loadActions()]);
     } catch(e) {
+      if (e.locked) renderLocked(e.message);
       toast('Erro ao carregar estado: ' + e.message, 'err');
     } finally {
       btn.classList.remove('loading');
@@ -749,8 +807,54 @@
     }
   };
 
+  // ── ACESSO AO PAINEL ──
+  const accessBox = document.getElementById('access-box');
+  function renderAccess(access) {
+    if (!access) return;
+    const who = access.operator;
+    accessBox.style.display = 'block';
+    if (!access.noAuth) {
+      accessBox.className = 'notice-box locked';
+      accessBox.innerHTML = `🔒 Painel protegido: só abre para quem está no site com uma conta administradora.${who ? ` Operando como <strong>${esc(who.username)}</strong>.` : ''}`;
+      return;
+    }
+    accessBox.className = 'notice-box';
+    const admin = who && who.role === 'ADMIN';
+    accessBox.innerHTML = `<strong>⚠ Este painel está aberto, sem login.</strong> Qualquer pessoa com o endereço do site consegue ler os códigos de e-mail, bloquear contas e operar o caixa.
+      ${admin
+        ? `<div class="row" style="margin-top:8px;"><span>Você está no site como <strong>${esc(who.username)}</strong>, conta administradora.</span>
+            <button class="btn-sm btn-live" data-access="require">🔒 Exigir login de administrador</button></div>`
+        : `<ol>
+            <li>Em <strong>Usuários → Gerenciar</strong>, torne a sua conta administradora.</li>
+            <li>Entre no site com ela, neste navegador (<a href="/login?next=/admin.html">abrir a tela de entrada</a>).</li>
+            <li>Volte a esta página: o botão para exigir login aparece aqui.</li>
+          </ol>
+          ${who ? `<span class="cell-sub" style="max-width:none;">Você está no site como ${esc(who.username)}, que ainda não é administradora.</span>` : ''}`}`;
+  }
+  function renderLocked(message) {
+    accessBox.style.display = 'block';
+    accessBox.className = 'notice-box';
+    accessBox.innerHTML = `<strong>🔒 Este painel exige login de administrador.</strong> ${esc(message)}
+      <div class="row" style="margin-top:8px;"><a href="/login?next=/admin.html">Entrar no site</a></div>`;
+  }
+  accessBox.addEventListener('click', async (event) => {
+    const button = event.target.closest('button[data-access=require]');
+    if (!button) return;
+    if (!confirm('Exigir login de administrador neste painel?\n\nDepois disso ele só abre para quem estiver no site com uma conta administradora. Para voltar ao painel sem login é preciso editar o arquivo .env no servidor.')) return;
+    button.disabled = true;
+    try {
+      await api('/require-login', post());
+      toast('🔒 Painel protegido: agora exige login de administrador.', 'ok', 6000);
+      await loadState();
+    } catch(e) {
+      button.disabled = false;
+      toast('Erro: ' + e.message, 'err', 8000);
+    }
+  });
+
   function renderState(d) {
     const cfg = d.config || {};
+    renderAccess(d.access);
     const mode = (cfg.mode || 'off').toLowerCase();
 
     updateModeBadge(mode);
@@ -851,7 +955,9 @@
     EMAIL_TEST: 'E-mail de teste', MODE_CHANGED: 'Modo do caixa alterado', REAL_BETTING_SET: 'Apostas reais ligadas ou desligadas',
     DEPOSIT_SIMULATED: 'Depósito simulado', TEST_WITHDRAWAL: 'Saque disparado pela gestão', BALANCE_ADJUSTED: 'Saldo ajustado',
     TEST_USER_CREATED: 'Usuário de teste criado', WALLET_CREATED: 'Carteira Nano criada', SEED_REVEALED: 'Seed da carteira consultada',
-    DEV_ACCOUNTS_RESET: 'Contas da rede de testes removidas',
+    DEV_ACCOUNTS_RESET: 'Contas da rede de testes removidas', ROLE_CHANGED: 'Papel da conta alterado',
+    EMAIL_CONFIG_CHANGED: 'Envio de e-mails configurado', EMAIL_SENDING_DISABLED: 'Envio de e-mails desligado',
+    PANEL_LOGIN_REQUIRED: 'Painel passou a exigir login',
   };
   const MAIL_STATUS = { SENT: ['enviado', 'tag-ok'], STORED: ['só na caixa de saída', 'tag-info'], FAILED: ['falhou', 'tag-bad'] };
 
@@ -868,8 +974,9 @@
     reason: 'motivo', previousReason: 'motivo anterior', email: 'e-mail', from: 'de', to: 'para', verified: 'já confirmado', status: 'resultado',
     mode: 'modo', allow: 'liberadas', amountXno: 'XNO', destination: 'destino', balance: 'saldo', deltaMxc: 'valor em MXC', forceNew: 'substituir a atual',
     accounts: 'contas', deposits: 'depósitos', withdrawals: 'saques',
+    host: 'servidor', port: 'porta', secure: 'TLS direto', user: 'usuário', keepBody: 'guarda o texto', passwordChanged: 'senha trocada',
   };
-  const DETAIL_VALUES = { true: 'sim', false: 'não', SENT: 'enviado', STORED: 'só na caixa de saída', FAILED: 'falhou' };
+  const DETAIL_VALUES = { true: 'sim', false: 'não', SENT: 'enviado', STORED: 'só na caixa de saída', FAILED: 'falhou', ADMIN: 'administradora', USER: 'comum' };
   /** Detalhes de uma ação em texto puro (quem chama escapa antes de pôr na página). */
   function detailsText(details) {
     if (!details || typeof details !== 'object') return '';
@@ -1034,6 +1141,19 @@
       </section>
 
       <section>
+        <h3>Papel</h3>
+        ${u.role === 'ADMIN'
+          ? `<p class="muted">Conta administradora: abre este painel e a página de administração do site.</p>
+             <div class="row"><button class="btn-sm btn-warn" data-uact="demote">Remover administração</button></div>`
+          : u.web3
+            ? '<p class="muted">Contas que entram por carteira Web3 não podem ser administradoras.</p>'
+            : blocked
+              ? '<p class="muted">Desbloqueie a conta antes de torná-la administradora.</p>'
+              : `<p class="muted">Conta comum. Uma conta administradora opera o caixa, as contas e os e-mails.</p>
+                 <div class="row"><button class="btn-sm" data-uact="promote">Tornar administradora</button></div>`}
+      </section>
+
+      <section>
         <h3>Códigos pendentes</h3>
         ${miniTable(['Tipo', 'Enviado para', 'Tentativas', 'Vale até'], d.pendingCodes.map(c => `<tr>
           <td>${esc(PURPOSES[c.purpose] || c.purpose)}</td><td><span class="mail">${esc(c.email)}</span></td><td>${Number(c.attempts)} de 5</td><td>${fmtDate(c.expiresAt)}</td>
@@ -1086,6 +1206,16 @@
       return 'Sessões encerradas.';
     },
     reset: async (u) => 'Código de redefinição enviado ' + sentNote(await api(`/users/${u.id}/send-password-reset`, post())) + '.',
+    promote: async (u) => {
+      if (!confirm(`Tornar ${u.username} administradora? A conta passa a operar este painel: caixa, saldos, contas e e-mails.`)) return null;
+      await api(`/users/${u.id}/role`, post({ role: 'ADMIN' }));
+      return `${u.username} agora é administradora. Vale na hora, sem novo login.`;
+    },
+    demote: async (u) => {
+      if (!confirm(`Remover a administração de ${u.username}?`)) return null;
+      await api(`/users/${u.id}/role`, post({ role: 'USER' }));
+      return `${u.username} voltou a ser conta comum.`;
+    },
   };
 
   document.getElementById('user-dialog-body').addEventListener('click', async (event) => {
@@ -1097,6 +1227,7 @@
       if (message === null) return;
       toast('✅ ' + message, 'ok', 6000);
       await Promise.all([openUser(currentUser.id), loadUsers(), loadEmails(), loadActions()]);
+      if (button.dataset.uact === 'promote' || button.dataset.uact === 'demote') await loadState();
     } catch(e) {
       toast('Erro: ' + e.message, 'err', 6000);
     } finally {
@@ -1114,6 +1245,7 @@
       const d = await api('/emails?limit=40');
       outbox = d.messages;
       const c = d.config;
+      fillMailForm(c);
       document.getElementById('email-config').textContent = [
         c.transport === 'smtp'
           ? `Envio por SMTP em ${c.host}:${c.port}${c.secure ? ' (TLS)' : ''}, ${c.authenticated ? 'com' : 'sem'} autenticação`
@@ -1144,6 +1276,95 @@
     }
   }
   window.loadEmails = loadEmails;
+
+  // ── CONFIGURAÇÃO DO ENVIO ──
+  const mailField = (id) => document.getElementById('mail-' + id);
+  const MAIL_PRESETS = {
+    gmail: {
+      host: 'smtp.gmail.com', port: 587, secure: false,
+      hint: 'Gmail: o usuário é o endereço completo e a senha é uma "senha de app" de 16 letras, criada em Conta Google → Segurança → Verificação em duas etapas → Senhas de app. A senha normal da conta não funciona. O remetente precisa ser o mesmo endereço.',
+    },
+    custom: {
+      hint: 'Use os dados de SMTP do seu provedor de envio. O remetente precisa ser de um domínio autorizado nele (SPF e DKIM), senão as mensagens caem no spam ou são recusadas.',
+    },
+  };
+  const MAIL_HINT = 'O painel confere a conexão e o login no servidor antes de gravar. Se o servidor recusar, nada muda.';
+  let mailFormDirty = false;
+  let mailHasPassword = false;
+
+  /** Preenche o formulário com a configuração em uso, a menos que alguém esteja digitando nele. */
+  function fillMailForm(c) {
+    if (mailFormDirty) return;
+    mailHasPassword = Boolean(c.hasPassword);
+    mailField('host').value = c.host || '';
+    mailField('port').value = c.host ? c.port : '';
+    mailField('secure').checked = Boolean(c.secure);
+    mailField('user').value = c.user || '';
+    mailField('pass').value = '';
+    mailField('pass').placeholder = mailHasPassword ? 'gravada; deixe em branco para manter' : '';
+    mailField('from').value = c.transport === 'smtp' ? c.from : '';
+    mailField('site').value = c.siteUrl || '';
+    mailField('keep').checked = c.transport === 'smtp' ? Boolean(c.keepBody) : false;
+    mailField('off').disabled = c.transport !== 'smtp';
+  }
+  function mailResult(message, good) {
+    const el = mailField('result');
+    el.textContent = message;
+    el.className = good === undefined ? 'muted' : good ? 'result-ok' : 'result-bad';
+  }
+  document.getElementById('email-settings').addEventListener('input', () => { mailFormDirty = true; });
+  mailField('preset').addEventListener('change', (event) => {
+    const preset = MAIL_PRESETS[event.target.value];
+    mailField('hint').textContent = preset ? preset.hint : MAIL_HINT;
+    if (!preset || !preset.host) return;
+    mailField('host').value = preset.host;
+    mailField('port').value = preset.port;
+    mailField('secure').checked = preset.secure;
+  });
+
+  mailField('save').addEventListener('click', async () => {
+    const payload = {
+      host: mailField('host').value.trim(),
+      port: mailField('port').value ? Number(mailField('port').value) : undefined,
+      secure: mailField('secure').checked,
+      user: mailField('user').value.trim(),
+      pass: mailField('pass').value,
+      from: mailField('from').value.trim(),
+      keepBody: mailField('keep').checked,
+      siteUrl: mailField('site').value.trim(),
+    };
+    if (!payload.host) { mailResult('Informe o servidor SMTP. Para parar de enviar, use "Desligar o envio".', false); return; }
+    if (!payload.from) { mailResult('Informe o remetente.', false); return; }
+    const button = mailField('save');
+    button.disabled = true;
+    mailResult('Conferindo a conexão e o login no servidor…');
+    try {
+      await api('/email-config', post(payload));
+      mailFormDirty = false;
+      mailResult('Configuração gravada: o servidor aceitou a conexão e o login. Envie um e-mail de teste abaixo para conferir se a mensagem chega.', true);
+      toast('✅ Envio de e-mails configurado.', 'ok', 6000);
+      await Promise.all([loadEmails(), loadActions()]);
+    } catch(e) {
+      mailResult(e.message, false);
+      toast('Erro: ' + e.message, 'err', 8000);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  mailField('off').addEventListener('click', async () => {
+    if (!confirm('Desligar o envio de e-mails?\n\nAs mensagens voltam a ficar só na caixa de saída deste painel, com o texto guardado, e a senha do SMTP é apagada do servidor.')) return;
+    try {
+      await api('/email-config', post({ host: '' }));
+      mailFormDirty = false;
+      mailResult('Envio desligado. Os códigos voltam a aparecer só na caixa de saída.', true);
+      toast('Envio de e-mails desligado.', 'wrn', 6000);
+      await Promise.all([loadEmails(), loadActions()]);
+    } catch(e) {
+      mailResult(e.message, false);
+      toast('Erro: ' + e.message, 'err', 8000);
+    }
+  });
 
   document.getElementById('emails-table').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-mail]');

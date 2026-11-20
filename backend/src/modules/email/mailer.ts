@@ -34,7 +34,41 @@ function transport(): Transporter | null {
   return transporter;
 }
 
-/** Situação do envio para o painel de gestão. Nunca inclui usuário nem senha do SMTP. */
+/** Descarta a conexão em uso: a próxima mensagem lê a configuração de novo. */
+export function resetTransport() {
+  transporter?.close();
+  transporter = undefined;
+}
+
+/** Confere conexão e login em um servidor SMTP, sem enviar nada. Usado antes de gravar uma configuração nova. */
+export async function probeSmtp(settings: { host: string; port: number; secure: boolean; user: string; pass: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const loopback = ['127.0.0.1', 'localhost', '::1'].includes(settings.host);
+  const probe = nodemailer.createTransport({
+    host: settings.host,
+    port: settings.port,
+    secure: settings.secure,
+    auth: settings.user ? { user: settings.user, pass: settings.pass } : undefined,
+    ignoreTLS: loopback && !settings.secure,
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 12000,
+  });
+  try {
+    await probe.verify();
+    return { ok: true };
+  } catch (failure: any) {
+    const code = String(failure?.code || '');
+    if (code === 'EAUTH') return { ok: false, error: 'o servidor recusou o usuário ou a senha' };
+    if (['ECONNECTION', 'ECONNREFUSED', 'ETIMEDOUT', 'ESOCKET', 'EDNS', 'ENOTFOUND', 'EAI_AGAIN'].includes(code)) {
+      return { ok: false, error: `não foi possível conectar a ${settings.host}:${settings.port} (confira servidor, porta e a opção de TLS)` };
+    }
+    return { ok: false, error: String(failure?.message || failure).slice(0, 200) };
+  } finally {
+    probe.close();
+  }
+}
+
+/** Situação do envio para o painel de gestão. Nunca inclui a senha do SMTP. */
 export function emailStatus() {
   const config = emailConfig();
   return {
@@ -43,6 +77,8 @@ export function emailStatus() {
     port: config.host ? config.port : null,
     secure: config.secure,
     authenticated: Boolean(config.user),
+    user: config.user || null,
+    hasPassword: Boolean(config.pass),
     from: config.from,
     keepBody: config.keepBody,
     siteUrl: config.siteUrl || null,

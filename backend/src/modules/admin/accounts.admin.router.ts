@@ -4,7 +4,10 @@ import prisma from '../../utils/db';
 import { AuthError, AuthService, normalizeEmail } from '../auth/auth.service';
 import { CodeError, issueCode } from '../auth/email-code.service';
 import { forgetAccountState } from '../auth/account-state';
-import { emailStatus, sendEmail } from '../email/mailer';
+import { emailStatus, probeSmtp, resetTransport, sendEmail } from '../email/mailer';
+import { emailConfig } from '../../config/email';
+import { persistEnvKey, quoteEnvValue } from '../../utils/env-file';
+import type { AuthenticatedRequest } from '../auth/auth.middleware';
 import { noticeEmail } from '../email/templates';
 import { configuredNetwork } from '../nano/cashier';
 import { recordAdminAction as record } from './audit';
@@ -211,6 +214,35 @@ router.post('/users/:id/unblock', async (req: Request, res: Response) => {
   }
 });
 
+/**
+ * Torna a conta administradora ou comum. Vale na hora, sem novo login. Nunca fica sem nenhuma
+ * administradora ativa, e ninguém remove a própria administração.
+ */
+router.post('/users/:id/role', async (req: Request, res: Response) => {
+  try {
+    const user = await target(req.params.id);
+    const role = req.body?.role === 'ADMIN' ? 'ADMIN' : req.body?.role === 'USER' ? 'USER' : null;
+    if (!role) throw new AuthError(400, 'Informe o papel: ADMIN ou USER.', 'INVALID_ROLE');
+    if (user.role === role) return res.json({ ok: true, role });
+    if (role === 'ADMIN') {
+      if (user.status === 'BLOCKED') throw new AuthError(400, 'Desbloqueie a conta antes de torná-la administradora.', 'BLOCKED_TARGET');
+      if (user.ethAddress) throw new AuthError(400, 'Contas que entram por carteira Web3 não podem ser administradoras.', 'WEB3_TARGET');
+    } else {
+      if ((req as AuthenticatedRequest).user?.userId === user.id) {
+        throw new AuthError(400, 'Você não pode remover a própria administração. Peça a outra conta administradora.', 'SELF_DEMOTE');
+      }
+      const others = await prisma.user.count({ where: { role: 'ADMIN', status: 'ACTIVE', id: { not: user.id } } });
+      if (others === 0) throw new AuthError(400, 'É preciso manter pelo menos uma conta administradora ativa.', 'LAST_ADMIN');
+    }
+    await prisma.user.update({ where: { id: user.id }, data: { role } });
+    forgetAccountState(user.id);
+    await record(req, 'ROLE_CHANGED', user.id, { from: user.role, to: role });
+    return res.json({ ok: true, role });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
 /** Encerra todas as sessões abertas da conta: a pessoa precisa entrar de novo. */
 router.post('/users/:id/revoke-sessions', async (req: Request, res: Response) => {
   try {
@@ -241,6 +273,88 @@ router.post('/users/:id/send-password-reset', async (req: Request, res: Response
 // ── E-mails ──────────────────────────────────────────────────────────────────
 
 router.get('/email-config', (_req: Request, res: Response) => res.json(emailStatus()));
+
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+const HOSTNAME = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/;
+
+function setting(value: unknown, label: string, max: number) {
+  if (value === undefined || value === null) return '';
+  if (typeof value !== 'string' || value.length > max || CONTROL_CHARS.test(value)) {
+    throw new AuthError(400, `${label}: valor inválido.`, 'INVALID_SETTING');
+  }
+  return value.trim();
+}
+
+/** Aceita "Nome <endereco@dominio>" ou só o endereço, e devolve na forma normalizada. */
+function parseSender(input: string) {
+  const match = input.match(/^(.*)<([^<>]+)>$/);
+  const address = normalizeEmail(match ? match[2] : input);
+  const name = match ? match[1].trim().replace(/^"|"$/g, '') : '';
+  if (!address || /[<>"]/.test(name) || name.length > 80) return null;
+  return name ? `${name} <${address}>` : address;
+}
+
+/** Grava as chaves no .env e aplica na hora, sem reiniciar o backend. */
+function applyEmailSettings(values: Record<string, string>) {
+  for (const value of Object.values(values)) {
+    if (quoteEnvValue(value) === null) {
+      throw new AuthError(400, 'Um dos valores tem uma combinação de aspas e barras que não pode ser gravada. Troque a senha por outra sem aspas simples, crase e aspas duplas ao mesmo tempo.', 'INVALID_SETTING');
+    }
+  }
+  for (const [key, value] of Object.entries(values)) {
+    persistEnvKey(key, value);
+    process.env[key] = value;
+  }
+  resetTransport();
+}
+
+/**
+ * Configura o envio de e-mails pelo painel. Com `host`, a conexão e o login são conferidos no servidor
+ * SMTP antes de gravar: uma configuração que não funciona não substitui a atual. Sem `host`, o envio é
+ * desligado e as mensagens voltam a ficar só na caixa de saída. A senha nunca é devolvida nem registrada.
+ */
+router.post('/email-config', async (req: Request, res: Response) => {
+  try {
+    const body = req.body || {};
+    const current = emailConfig();
+    const host = setting(body.host, 'Servidor', 253).toLowerCase();
+    const siteUrl = setting(body.siteUrl, 'Endereço do site', 200).replace(/\/+$/, '');
+    if (siteUrl && !/^https?:\/\/[^\s]+$/.test(siteUrl)) throw new AuthError(400, 'O endereço do site precisa começar com http:// ou https://.', 'INVALID_SETTING');
+
+    if (!host) {
+      // Sem servidor não há quem entregue: o texto precisa ficar guardado para os códigos poderem ser lidos no painel.
+      applyEmailSettings({ SMTP_HOST: '', SMTP_PORT: '', SMTP_SECURE: 'false', SMTP_USER: '', SMTP_PASS: '', EMAIL_KEEP_BODY: 'true', ...(body.siteUrl !== undefined ? { SITE_URL: siteUrl } : {}) });
+      await record(req, 'EMAIL_SENDING_DISABLED', null);
+      return res.json({ ...emailStatus(), verified: false });
+    }
+
+    if (!HOSTNAME.test(host)) throw new AuthError(400, 'Servidor inválido. Use o nome do servidor SMTP, como smtp.seuprovedor.com.', 'INVALID_SETTING');
+    const secure = body.secure === true;
+    const port = body.port === undefined || body.port === null || body.port === '' ? (secure ? 465 : 587) : Number(body.port);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new AuthError(400, 'Porta inválida.', 'INVALID_SETTING');
+    const user = setting(body.user, 'Usuário', 320);
+    const typed = setting(body.pass, 'Senha', 500);
+    // Senha em branco mantém a que já está gravada (ela nunca volta para o painel).
+    const pass = user ? typed || current.pass : '';
+    if (user && !pass) throw new AuthError(400, 'Informe a senha do SMTP.', 'INVALID_SETTING');
+    const from = parseSender(setting(body.from, 'Remetente', 400));
+    if (!from) throw new AuthError(400, 'Informe o remetente, como Nome do site <no-reply@seudominio.com>.', 'INVALID_SETTING');
+    const keepBody = body.keepBody === true;
+
+    const probe = await probeSmtp({ host, port, secure, user, pass });
+    if (!probe.ok) {
+      return res.status(400).json({ error: `Nada foi alterado: ${probe.error}.`, code: 'SMTP_REJECTED' });
+    }
+    applyEmailSettings({
+      SMTP_HOST: host, SMTP_PORT: String(port), SMTP_SECURE: secure ? 'true' : 'false', SMTP_USER: user, SMTP_PASS: pass,
+      EMAIL_FROM: from, EMAIL_KEEP_BODY: keepBody ? 'true' : 'false', ...(body.siteUrl !== undefined ? { SITE_URL: siteUrl } : {}),
+    });
+    await record(req, 'EMAIL_CONFIG_CHANGED', null, { host, port, secure, user, from, keepBody, passwordChanged: Boolean(typed) });
+    return res.json({ ...emailStatus(), verified: true });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
 
 /** Caixa de saída: o que o sistema tentou enviar. O texto só aparece quando EMAIL_KEEP_BODY está ativo. */
 router.get('/emails', async (req: Request, res: Response) => {

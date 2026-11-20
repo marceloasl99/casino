@@ -45,7 +45,8 @@ const env = {
   NANO_NETWORK: 'dev', NANO_RPC_URL: MOCK, NANO_WALLET_ID: WALLET, NANO_CENTS_PER_XNO: RATE,
   NANO_SIMULATOR: 'true', ALLOW_REAL_BETTING: 'true',
   // Sem SMTP: os e-mails ficam na caixa de saída do banco de teste, de onde o teste lê os códigos.
-  SMTP_HOST: '', EMAIL_KEEP_BODY: 'true',
+  SMTP_HOST: '', EMAIL_KEEP_BODY: 'true', TEMP_ADMIN_NO_AUTH: 'false',
+  CRYPTO_ENV_FILE: path.join(process.env.TMPDIR || '/tmp', `matrix-nano-e2e-${process.pid}.env`),
 };
 const child = RELEASE_DIR
   ? spawn('node', ['dist/main.js'], { cwd: BACKEND, env, stdio: ['ignore', 'pipe', 'pipe'] })

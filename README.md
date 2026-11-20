@@ -128,7 +128,7 @@ O sistema isola a lógica matemática em submódulos dedicados em `backend/src/m
 * **Cadastro com e-mail confirmado:** usuário, e-mail e senha. A conta recebe um código de 6 números e, até confirmar, joga só no modo demonstração: depósito e saque ficam fechados.
 * **Saque com código por e-mail:** cada saque novo pede um código enviado ao e-mail da conta, válido por 10 minutos e preso àquele pedido (valor, destino e rede).
 * **Recuperação de senha**, troca de e-mail com confirmação no endereço novo, login por usuário ou e-mail, bloqueio de conta e encerramento de sessões com efeito imediato.
-* **Gestão pelo painel (`/admin.html`):** busca e filtros de contas, ficha com e-mail, bloqueio, sessões e redefinição de senha, caixa de saída dos e-mails e registro de quem fez o quê.
+* **Gestão pelo painel (`/admin.html`):** busca e filtros de contas, ficha com e-mail, bloqueio, sessões, redefinição de senha e papel de administrador, configuração do envio de e-mails, caixa de saída e registro de quem fez o quê.
 * Regras, variáveis do SMTP e API em [docs/contas-e-email.md](docs/contas-e-email.md). **Sem `SMTP_HOST` nenhum e-mail sai do servidor**: os códigos ficam visíveis só na caixa de saída do painel, o que serve para teste.
 
 ---
