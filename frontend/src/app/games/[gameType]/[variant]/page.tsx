@@ -137,7 +137,7 @@ export default function GamePage() {
         <div className="matrix-game-title">
           <span className="matrix-game-icon"><img src={`/matrix/art/${gameType}.webp`} alt="" /></span>
           <div className="min-w-0">
-            <p className="matrix-mode"><span aria-hidden="true" /> {mode === 'REAL' ? 'Modo real' : 'Demonstração'}{table && <em className="matrix-mode-game"> · {game.label}</em>}</p>
+            <p className="matrix-mode"><span aria-hidden="true" /> {mode === 'REAL' ? 'Modo real' : 'Demonstração'}{table && <em className="matrix-mode-game">{game.label}</em>}</p>
             <h1>{table?.name ?? game.title}</h1>
             {table && <p className="matrix-table-blurb">{table.blurb}</p>}
           </div>

@@ -427,7 +427,7 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#00ff41]/25 pb-3.5 mb-4">
           <div>
             <h2 className="text-lg font-bold text-white sm:text-xl">{activeMachineMeta.name}</h2>
-            <div className="text-[11px] sm:text-xs text-[#9BB0A5]">{cols} rolos, {rows} linhas</div>
+            <div className="text-[11px] sm:text-xs text-[#9BB0A5]">{cols} rolos de {rows} símbolos</div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

@@ -407,7 +407,7 @@ html[data-motion=reduced] *::after {
 
 /* Contador de dígitos rolantes */
 .odometer { display: inline-block; white-space: nowrap; }
-.odometer-track { display: inline-flex; align-items: baseline; font-variant-numeric: tabular-nums; }
+.odometer-track { display: inline-flex; align-items: baseline; font-variant-numeric: tabular-nums; user-select: none; }
 .odometer-digit { display: inline-block; height: 1.15em; line-height: 1.15; overflow: hidden; vertical-align: bottom; }
 .odometer-strip { display: flex; flex-direction: column; transition: transform var(--dur-reveal) var(--ease-out); will-change: transform; }
 .odometer-strip i { display: block; height: 1.15em; font-style: normal; text-align: center; }

@@ -8,12 +8,12 @@ O caixa recebe e envia XNO por um nó Nano controlado pela própria casa. Não h
 | --- | --- |
 | Código do backend (`backend/src/modules/nano/`) | Implementado (inclui `cashier.ts`, `cashier.router.ts` e `temp-admin.router.ts`) |
 | Migrations `20261119000200_nano_cashier` e `20261119000300_nano_deposits` | **Aplicadas em produção** e em banco de teste (`matrix_nano_test`) |
-| Backend em produção | **Em execução** no release `/opt/xcyber-matrix-casino-releases/nano-cashier.20261119T181317Z/backend`, processo PM2 `matrix-backend-mobile` (porta `13001`). `/api/health` 200 retorna `realBetting: true` e `cryptoNetwork: "live"`. |
+| Backend em homologação | **Em execução** na versão 6.0, release `/opt/xcyber-matrix-casino-releases/v6.0.20261120T023324Z/backend`, processo PM2 `matrix-backend-v6` (porta `13001`). `/api/health` 200 retorna `version: "6.0.0"`, `realBetting: true` e `cryptoNetwork: "live"`. Os processos da 5.0 (`matrix-backend-v5`, `matrix-frontend-v5`) ficaram parados no PM2 para permitir a volta. |
 | Taxa | Fixa no caixa: 1 XNO = 1.000 MXC. |
 | Nó Nano | **Em execução (`live`)**: container Docker `matrix-nano-live` (`nanocurrency/nano:V28.2`), P2P na porta `7075`, RPC em `127.0.0.1:7076`, dados em `/var/lib/nano-live/Nano`. |
 | Caixa em produção | **Ativo em `LIVE`** (`NANO_ALLOW_HTTP_LIVE=true`, `ALLOW_REAL_BETTING=true`). Contas Nano `live` derivadas para os usuários. |
-| Frontend (`NanoCashier.tsx`, `wallet/page.tsx`, `admin.html`) | Publicado no processo PM2 `matrix-frontend-fixed` (porta `13008`). |
-| Painel de gestão (sessão ADMIN) | Disponível em `/admin.html` e `/api/crypto-admin` (desativável com `DISABLE_TEMP_ADMIN=true`). |
+| Frontend (`NanoCashier.tsx`, `wallet/page.tsx`, `admin.html`) | Publicado no processo PM2 `matrix-frontend-v6` (porta `13008`). |
+| Painel de gestão | Disponível em `/admin.html` e `/api/crypto-admin`. Exige sessão ADMIN desde a 5.0; **nesta homologação está com `TEMP_ADMIN_NO_AUTH=true` (sem login)**, a pedido, enquanto o ambiente é de teste. Desativável com `DISABLE_TEMP_ADMIN=true`. |
 | Testes de integração (`scripts/nano-cashier/e2e.mjs`) | 15 cenários passando no código-fonte (`tsx`) e em `dist/main.js` contra `matrix_nano_test`. |
 | Backup do banco de produção | `/var/backups/xcyber-matrix-casino/pre-nano-cashier-20261119T181317Z.dump`, restaurado em banco separado com as mesmas contagens (6 usuários, 6 carteiras, 2.467 lançamentos, 1.381 rodadas, 3 migrations) |
 | Rollback | Release antigo `/opt/xcyber-matrix-casino-releases/mobile-demo.vaolDM` intacto. Configuração PM2 anterior em `/var/backups/xcyber-matrix-casino/pm2.pre-nano-cashier-20261119T181317Z.dump` |
@@ -74,7 +74,8 @@ O repositório também tem `scripts/test_nano_cashier.cjs`, que não foi criado 
 - A conciliação lê todo o histórico da conta a cada consulta. Aceitável com poucas contas; para volume maior, será preciso guardar um cursor por conta.
 - A idempotência do `send` com `id` ainda não foi confirmada com transação real de saque em Mainnet. Ela depende disso para não duplicar um envio em caso de timeout.
 - O nó Nano `live` (`matrix-nano-live`) está em sincronização contínua da Mainnet; depósitos e saques reais dependem de o bloco relevante estar processado e cimentado pelo nó.
-- `NANO_ALLOW_HTTP_LIVE=true` e o painel `/admin.html` (`/api/crypto-admin`) estão habilitados para operação/homologação em HTTP na porta 80; antes da abertura pública em produção, recomenda-se configurar domínio com HTTPS/TLS, remover `NANO_ALLOW_HTTP_LIVE` e definir `DISABLE_TEMP_ADMIN=true`.
+- `NANO_ALLOW_HTTP_LIVE=true`, `TEMP_ADMIN_NO_AUTH=true` e o painel `/admin.html` (`/api/crypto-admin`) estão habilitados para homologação em HTTP na porta 80. Antes da abertura pública: configurar domínio com HTTPS/TLS, remover `NANO_ALLOW_HTTP_LIVE` e `TEMP_ADMIN_NO_AUTH` e definir `DISABLE_TEMP_ADMIN=true`.
+- **A base do nó Nano cresce sem parar durante a sincronização da rede principal** (`/var/lib/nano-live`, cerca de 540 MB por hora em 20/11/2026). O disco do servidor chegou a 100% nesse dia e foi ampliado de 30 GB para 40 GB. A rede principal completa não cabe nesse volume: é preciso um disco dedicado, poda da base ou parar a sincronização enquanto o ambiente for só de teste.
 - `backend/src/modules/webhooks/webhook.service.ts` ainda chama `creditDeposit`. Continua inacessível por causa do 503 em `/api/webhooks`. Pode ser removido.
-- `APP_REVISION` não foi atualizado, então `/api/health` ainda mostra `mobile-demo-3cd92f474a4f`.
-- Nada foi commitado. Os arquivos criados/alterados seguem como modificações locais no workspace Git.
+- `APP_REVISION` acompanha a versão publicada: `/api/health` mostra `revision: "v6.0"`.
+- O código está no git: a versão 5.0 está em `main` com a tag `v5.0` no GitHub; a 6.0 está na branch local `release/v6.0`, ainda não enviada.
