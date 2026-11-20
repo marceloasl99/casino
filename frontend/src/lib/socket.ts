@@ -1,6 +1,8 @@
 import { io, Socket } from 'socket.io-client';
 import { useCasinoStore, LiveRoundEvent } from './store';
-import { usePulse } from './pulse';
+import { isOwnJackpot, usePulse } from './pulse';
+import { formatMxc } from './format';
+import sounds from './sound';
 
 let socket: Socket | null = null;
 let currentToken: string | null | undefined = undefined;
@@ -55,6 +57,20 @@ export function connectSocket(token: string | null): Socket | null {
 
   socket.on('jackpot:update', (data: { mode: string; jackpotCents: number }) => {
     if (Number.isFinite(data?.jackpotCents)) usePulse.getState().setJackpot(data.mode, data.jackpotCents);
+  });
+
+  socket.on('jackpot:won', (data: { mode: string; playerPrizeCents: number; jackpotCents?: number }) => {
+    if (Number.isFinite(data?.jackpotCents)) usePulse.getState().setJackpot(data.mode, data.jackpotCents!);
+    if (!Number.isFinite(data?.playerPrizeCents)) return;
+    window.setTimeout(() => {
+      if (isOwnJackpot()) return;
+      sounds.playNotify();
+      useCasinoStore.getState().addToast({
+        type: 'win',
+        title: 'O jackpot saiu',
+        message: `Um jogador levou ${formatMxc(data.playerPrizeCents)} nos caça-níqueis${data.mode === 'REAL' ? '' : ' (demo)'}.`,
+      });
+    }, 2500);
   });
 
   socket.on('wallet:updated', (data: { demoBalance: number; realBalance: number }) => {

@@ -6,9 +6,11 @@ import { useCasinoStore } from '../../lib/store';
 import { usePulse, watchPulse } from '../../lib/pulse';
 import { formatMxc } from '../../lib/format';
 import { gameHref, gameLabel } from '../../lib/catalog';
+import Odometer from '../fx/Odometer';
 
 const xno = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 const count = new Intl.NumberFormat('pt-BR');
+const money = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const clock = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 export function JackpotPanel() {
@@ -17,9 +19,9 @@ export function JackpotPanel() {
   return (
     <Link href="/games/slots/red_pill" className="jackpot-panel focus-ring" aria-label={`Jackpot progressivo dos caça-níqueis: ${cents ? formatMxc(cents) : 'carregando'}`}>
       <span className="jackpot-name">Jackpot progressivo {mode === 'REAL' ? 'real' : 'demo'}</span>
-      <strong className="tabular-nums">{cents ? formatMxc(cents) : '—'}</strong>
+      <strong>{cents ? <><Odometer value={money.format(cents / 100)} /> MXC</> : '—'}</strong>
       <span className="jackpot-note tabular-nums">
-        {cents ? `≈ ${xno.format(cents / 100000)} XNO. ` : ''}2% de cada giro entra no pote; quem acerta leva 70%.
+        {cents ? `≈ ${xno.format(cents / 100000)} XNO. ` : ''}Pode sair em qualquer giro pago, em qualquer máquina.
       </span>
     </Link>
   );

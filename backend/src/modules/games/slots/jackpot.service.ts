@@ -2,23 +2,31 @@ import crypto from 'node:crypto';
 import redis from '../../../utils/redis';
 import { getIO } from '../../../utils/socket';
 
-export const BASE_JACKPOT_CENTS = 100000; // 1,000.00 MXC base seed
-export const JACKPOT_CONTRIBUTION_PERCENT = 2; // 2% per spin
-export const JACKPOT_CASINO_SHARE_PERCENT = 30; // 30% kept by casino
-export const JACKPOT_PLAYER_SHARE_PERCENT = 70; // 70% paid to winning player
-export const JACKPOT_ODDS_DENOMINATOR = 10000; // 1 in 10,000 chance (0.01%)
+/**
+ * Jackpot progressivo dos caça-níqueis.
+ *
+ * Regras internas da casa (semente, contribuição por giro e divisão do pote) ficam só neste módulo
+ * e no painel administrativo. Tudo o que sai para o jogador (API pública, WebSocket e respostas de giro)
+ * usa `prizeFor`, que devolve o valor que o vencedor de fato recebe. Assim o número exibido no site
+ * é sempre igual ao número creditado.
+ */
+export const BASE_JACKPOT_CENTS = 100000; // semente do pote
+export const JACKPOT_CONTRIBUTION_PERCENT = 2; // parcela de cada giro que entra no pote
+export const JACKPOT_CASINO_SHARE_PERCENT = 30; // parcela do pote retida pela casa no acerto
+export const JACKPOT_PLAYER_SHARE_PERCENT = 100 - JACKPOT_CASINO_SHARE_PERCENT;
+export const JACKPOT_ODDS_DENOMINATOR = 10000; // 1 em 10.000 por giro pago
 
+type Mode = 'REAL' | 'DEMO';
+
+/** O que o público vê: apenas o prêmio em jogo. */
 export interface JackpotInfo {
-  mode: 'REAL' | 'DEMO';
+  mode: Mode;
   jackpotCents: number;
   jackpotMxc: number;
   jackpotXno: number;
-  contributionPercent: number;
-  casinoSharePercent: number;
-  playerSharePercent: number;
-  baseSeedCents: number;
 }
 
+/** Resultado completo de um acerto. `totalPotCents` e `casinoShareCents` são dados internos de auditoria. */
 export interface JackpotClaimResult {
   totalPotCents: number;
   playerPrizeCents: number;
@@ -35,11 +43,25 @@ function getKey(mode: string): string {
   return `jackpot:slots:${mode === 'REAL' ? 'REAL' : 'DEMO'}`;
 }
 
+/** Prêmio pago ao vencedor para um pote deste tamanho. */
+export function prizeFor(potCents: number): number {
+  const pot = Math.max(Number.isFinite(potCents) ? potCents : 0, BASE_JACKPOT_CENTS);
+  return pot - Math.round(pot * (JACKPOT_CASINO_SHARE_PERCENT / 100));
+}
+
+function publicInfo(mode: Mode, potCents: number): JackpotInfo {
+  const jackpotCents = prizeFor(potCents);
+  return {
+    mode,
+    jackpotCents,
+    jackpotMxc: parseFloat((jackpotCents / 100).toFixed(2)),
+    jackpotXno: parseFloat((jackpotCents / 100000).toFixed(4)),
+  };
+}
+
 export class JackpotService {
-  /**
-   * Get current jackpot pot in cents
-   */
-  static async getJackpot(mode: 'REAL' | 'DEMO'): Promise<number> {
+  /** Pote interno acumulado, em centavos. Não exponha este valor ao jogador: use `getPublicInfo`. */
+  static async getPot(mode: Mode): Promise<number> {
     const key = getKey(mode);
     if (redis.status === 'ready') {
       try {
@@ -51,7 +73,6 @@ export class JackpotService {
             return parsed;
           }
         }
-        // Initialize if not set
         await redis.set(key, BASE_JACKPOT_CENTS.toString());
         memoryJackpots.set(mode, BASE_JACKPOT_CENTS);
         return BASE_JACKPOT_CENTS;
@@ -62,13 +83,15 @@ export class JackpotService {
     return memoryJackpots.get(mode) ?? BASE_JACKPOT_CENTS;
   }
 
-  /**
-   * Contribute percentage of bet to jackpot
-   */
-  static async contribute(mode: 'REAL' | 'DEMO', betCents: number): Promise<{ contributionCents: number; newPotCents: number }> {
+  /** Prêmio em jogo, como o jogador o vê. */
+  static async getPublicInfo(mode: Mode): Promise<JackpotInfo> {
+    return publicInfo(mode, await this.getPot(mode));
+  }
+
+  /** Soma ao pote a parcela do giro. Devolve o pote interno atualizado. */
+  static async contribute(mode: Mode, betCents: number): Promise<{ contributionCents: number; newPotCents: number }> {
     if (betCents <= 0) {
-      const current = await this.getJackpot(mode);
-      return { contributionCents: 0, newPotCents: current };
+      return { contributionCents: 0, newPotCents: await this.getPot(mode) };
     }
 
     const contributionCents = Math.max(1, Math.round(betCents * (JACKPOT_CONTRIBUTION_PERCENT / 100)));
@@ -77,13 +100,13 @@ export class JackpotService {
 
     if (redis.status === 'ready') {
       try {
-        const exists = await redis.exists(key);
-        if (!exists) {
-          await redis.set(key, (BASE_JACKPOT_CENTS + contributionCents).toString());
-          newPotCents = BASE_JACKPOT_CENTS + contributionCents;
-        } else {
-          newPotCents = await redis.incrby(key, contributionCents);
-        }
+        // Inicializa com a semente e soma em uma única operação, sem janela entre EXISTS e INCRBY.
+        const total = await redis.eval(
+          "if redis.call('EXISTS', KEYS[1]) == 0 then redis.call('SET', KEYS[1], ARGV[1]) end return redis.call('INCRBY', KEYS[1], ARGV[2])",
+          1, key, BASE_JACKPOT_CENTS.toString(), contributionCents.toString()
+        );
+        const parsed = Number(total);
+        if (Number.isFinite(parsed)) newPotCents = parsed;
       } catch (err: any) {
         console.warn('[JACKPOT] Redis incrby error, fallback to memory:', err?.message);
       }
@@ -96,8 +119,7 @@ export class JackpotService {
   }
 
   /**
-   * Check if the spin hits the jackpot.
-   * Very low probability: 1 in 10,000 (0.01%).
+   * Sorteia o acerto: 1 em 10.000 por giro pago, com `node:crypto`.
    * O gatilho de teste (clientSeed 'FORCE_JACKPOT_TEST') só existe fora de produção e apenas em DEMO.
    */
   static checkJackpotHit(clientSeed?: string, mode?: string): boolean {
@@ -108,12 +130,8 @@ export class JackpotService {
     return roll === 777;
   }
 
-  /**
-   * Process jackpot win:
-   * Splits pot into 70% for player, 30% for casino.
-   * Resets pot to BASE_JACKPOT_CENTS.
-   */
-  static async claimJackpot(mode: 'REAL' | 'DEMO'): Promise<JackpotClaimResult> {
+  /** Paga o acerto: separa o prêmio do jogador e a parcela da casa e reinicia o pote na semente. */
+  static async claimJackpot(mode: Mode): Promise<JackpotClaimResult> {
     const key = getKey(mode);
     let totalPotCents = memoryJackpots.get(mode) ?? BASE_JACKPOT_CENTS;
 
@@ -136,24 +154,20 @@ export class JackpotService {
       totalPotCents = BASE_JACKPOT_CENTS;
     }
 
-    const casinoShareCents = Math.round(totalPotCents * (JACKPOT_CASINO_SHARE_PERCENT / 100));
-    const playerPrizeCents = totalPotCents - casinoShareCents; // exactly 70%
+    const playerPrizeCents = prizeFor(totalPotCents);
+    const casinoShareCents = totalPotCents - playerPrizeCents;
 
     this.broadcastJackpot(mode, BASE_JACKPOT_CENTS);
 
-    // Notify connected clients of the massive jackpot win!
-    const io = getIO();
-    if (io) {
-      io.emit('jackpot:won', {
-        mode,
-        totalPotCents,
-        playerPrizeCents,
-        casinoShareCents,
-        playerPrizeMxc: (playerPrizeCents / 100).toFixed(2),
-        playerPrizeXno: (playerPrizeCents / 100000).toFixed(3),
-        timestamp: new Date().toISOString(),
-      });
-    }
+    // Anúncio público do acerto: só o prêmio pago e o novo valor em jogo.
+    getIO()?.emit('jackpot:won', {
+      mode,
+      playerPrizeCents,
+      playerPrizeMxc: (playerPrizeCents / 100).toFixed(2),
+      playerPrizeXno: (playerPrizeCents / 100000).toFixed(3),
+      jackpotCents: prizeFor(BASE_JACKPOT_CENTS),
+      timestamp: new Date().toISOString(),
+    });
 
     return {
       totalPotCents,
@@ -163,35 +177,8 @@ export class JackpotService {
     };
   }
 
-  /**
-   * Broadcast current jackpot state to all connected clients
-   */
-  static broadcastJackpot(mode: 'REAL' | 'DEMO', potCents: number): void {
-    const io = getIO();
-    if (io) {
-      io.emit('jackpot:update', {
-        mode,
-        jackpotCents: potCents,
-        jackpotMxc: parseFloat((potCents / 100).toFixed(2)),
-        jackpotXno: parseFloat((potCents / 100000).toFixed(4)),
-      });
-    }
-  }
-
-  /**
-   * Format metadata for API response
-   */
-  static async getJackpotInfo(mode: 'REAL' | 'DEMO'): Promise<JackpotInfo> {
-    const potCents = await this.getJackpot(mode);
-    return {
-      mode,
-      jackpotCents: potCents,
-      jackpotMxc: parseFloat((potCents / 100).toFixed(2)),
-      jackpotXno: parseFloat((potCents / 100000).toFixed(4)),
-      contributionPercent: JACKPOT_CONTRIBUTION_PERCENT,
-      casinoSharePercent: JACKPOT_CASINO_SHARE_PERCENT,
-      playerSharePercent: JACKPOT_PLAYER_SHARE_PERCENT,
-      baseSeedCents: BASE_JACKPOT_CENTS,
-    };
+  /** Envia a todos os clientes o prêmio em jogo depois de uma mudança no pote. */
+  static broadcastJackpot(mode: Mode, potCents: number): void {
+    getIO()?.emit('jackpot:update', publicInfo(mode, potCents));
   }
 }

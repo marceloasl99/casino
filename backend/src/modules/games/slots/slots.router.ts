@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { SlotsEngine, SlotMachineType, SLOT_CONFIGS } from './slots.engine';
-import { JackpotService } from './jackpot.service';
+import { JackpotService, prizeFor } from './jackpot.service';
 import { requireAuth, AuthenticatedRequest } from '../../auth/auth.middleware';
 import { WalletService } from '../../wallet/wallet.service';
 import prisma from '../../../utils/db';
@@ -67,12 +67,12 @@ router.get('/configs', (req, res: Response) => {
 });
 
 /**
- * Return current progressive jackpot info
+ * Prêmio do jackpot progressivo em jogo. Só o valor que o vencedor recebe é público.
  */
 router.get('/jackpot', async (req, res: Response) => {
   try {
     const mode = req.query.mode === 'REAL' ? 'REAL' : 'DEMO';
-    const info = await JackpotService.getJackpotInfo(mode);
+    const info = await JackpotService.getPublicInfo(mode);
     return res.json(info);
   } catch (err: any) {
     return res.status(500).json({ error: err.message });
@@ -170,7 +170,7 @@ router.post('/spin', requireAuth, async (req: AuthenticatedRequest, res: Respons
       jackpotContribution = contrib.contributionCents;
       currentJackpotPot = contrib.newPotCents;
     } else {
-      currentJackpotPot = await JackpotService.getJackpot(normalizedMode);
+      currentJackpotPot = await JackpotService.getPot(normalizedMode);
     }
 
     // Check progressive jackpot hit (very low probability: 1 in 10,000)
@@ -191,7 +191,7 @@ router.post('/spin', requireAuth, async (req: AuthenticatedRequest, res: Respons
         playerPrizeCents: claim.playerPrizeCents,
         casinoShareCents: claim.casinoShareCents,
       };
-      // Credit 70% jackpot prize to player win total
+      // Soma o prêmio do jackpot ao retorno do giro
       spinResult.totalWinCents += claim.playerPrizeCents;
       currentJackpotPot = claim.newPotCents;
     }
@@ -252,19 +252,11 @@ router.post('/spin', requireAuth, async (req: AuthenticatedRequest, res: Respons
       freeSpinsRemaining: updatedRemaining,
       freeSpinBetCents: updatedRemaining > 0 ? lockedBetCents : 0,
       spinResult,
+      // Para o jogador: se acertou, quanto recebeu, e o prêmio que fica em jogo. O pote interno,
+      // a contribuição do giro e a parcela da casa ficam só no registro de auditoria da rodada.
       jackpot: jackpotWinDetails
-        ? {
-            isHit: true,
-            totalPotCents: jackpotWinDetails.totalPotCents,
-            playerPrizeCents: jackpotWinDetails.playerPrizeCents,
-            casinoShareCents: jackpotWinDetails.casinoShareCents,
-            currentPotCents: currentJackpotPot,
-          }
-        : {
-            isHit: false,
-            currentPotCents: currentJackpotPot,
-            contributionCents: jackpotContribution,
-          },
+        ? { isHit: true, playerPrizeCents: jackpotWinDetails.playerPrizeCents, jackpotCents: prizeFor(currentJackpotPot) }
+        : { isHit: false, jackpotCents: prizeFor(currentJackpotPot) },
     });
   } catch (err: any) {
     return res.status(400).json({ error: err.message });

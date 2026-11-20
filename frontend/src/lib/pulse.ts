@@ -71,6 +71,12 @@ export const usePulse = create<PulseStore>((set) => ({
   },
 }));
 
+// O servidor anuncia o acerto do jackpot a todos antes de responder ao giro do vencedor.
+// A tela do caça-níqueis marca o próprio acerto para que o aviso geral não apareça para quem ganhou.
+let ownJackpotAt = 0;
+export function noteOwnJackpot() { ownJackpotAt = Date.now(); }
+export function isOwnJackpot() { return Date.now() - ownJackpotAt < 10000; }
+
 let watchers = 0;
 let timer: number | undefined;
 

@@ -12,7 +12,7 @@ import { CrashEngine } from './crash/crash.engine';
 import { hashSeed, verifyProvablyFair } from '../../utils/rng';
 import { getLiveFeed } from '../../utils/liveFeed';
 import { getIO } from '../../utils/socket';
-import { JackpotService } from './slots/jackpot.service';
+import { JackpotService, prizeFor } from './slots/jackpot.service';
 
 import { realBettingEnabled } from '../nano/cashier';
 
@@ -64,15 +64,15 @@ router.get('/pulse', async (_req: Request, res: Response) => {
           session: { select: { gameType: true, variant: true, mode: true, user: { select: { username: true } } } },
         },
       }),
-      JackpotService.getJackpot('DEMO'),
-      JackpotService.getJackpot('REAL'),
+      JackpotService.getPot('DEMO'),
+      JackpotService.getPot('REAL'),
     ]);
     const data = {
       online: getIO()?.engine.clientsCount ?? 0,
       rounds24h: totals._count._all,
       wageredCents24h: Number(totals._sum.betAmount ?? 0n),
       paidCents24h: Number(totals._sum.winAmount ?? 0n),
-      jackpotCents: { DEMO: jackpotDemo, REAL: jackpotReal },
+      jackpotCents: { DEMO: prizeFor(jackpotDemo), REAL: prizeFor(jackpotReal) },
       topWins: top.map((r) => ({
         id: r.id,
         username: r.session.user.username,
@@ -195,6 +195,19 @@ router.post('/verify-fair', (req: Request, res: Response) => {
 });
 
 /**
+ * O snapshot gravado da rodada guarda, para auditoria, o pote interno do jackpot, a contribuição do giro
+ * e a parcela da casa. O jogador recebe só o que lhe diz respeito: se acertou e quanto ganhou.
+ */
+function playerRoundData(roundData: unknown): unknown {
+  if (!roundData || typeof roundData !== 'object' || Array.isArray(roundData) || !('jackpot' in roundData)) return roundData;
+  const jackpot = (roundData as { jackpot?: { isHit?: boolean; playerPrizeCents?: number } }).jackpot;
+  return {
+    ...roundData,
+    jackpot: jackpot?.isHit ? { isHit: true, playerPrizeCents: jackpot.playerPrizeCents } : { isHit: false },
+  };
+}
+
+/**
  * User game round history
  */
 router.get('/history', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
@@ -236,7 +249,7 @@ router.get('/history', requireAuth, async (req: AuthenticatedRequest, res: Respo
         winAmount: Number(r.winAmount),
         betFormatted: (Number(r.betAmount) / 100).toFixed(2),
         winFormatted: (Number(r.winAmount) / 100).toFixed(2),
-        roundData: r.roundData,
+        roundData: playerRoundData(r.roundData),
         serverSeed: r.serverSeed,
         serverSeedHash: hashSeed(r.serverSeed),
         clientSeed: r.clientSeed,
