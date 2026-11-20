@@ -387,6 +387,7 @@ sudo certbot renew --dry-run
 | **Carteira / Saldo** | `SELECT ... FOR UPDATE` com locking de linha atômico em transações Prisma. | Impede race condition e gasto duplo simultâneo de saldo real. |
 | **Caixa Cripto** | Chave única `userId_network_requestId` em saques; verificação de bloco confirmado em depósitos. | Impede saques repetidos por clique duplo ou instabilidade de rede. |
 | **Motor de Jogos** | `node:crypto` para RNG; HMAC-SHA-256 para Provably Fair. Semente oculta até o fim da rodada. | Impede predição matemática de cartas, minas ou multiplicador de crash. |
+| **Jackpot Progressivo** | Acumulação atômica via Redis `INCRBY` (2% da aposta), sorteio seguro `node:crypto` (1:10.000) e liquidação atômica (70% jogador / 30% cassino). | Pote inicial resiliente com semente base de 100.000 centavos (1.000 MXC); broadcast via WebSocket. |
 | **Autenticação** | Senhas hasheadas com `bcryptjs` (custo 10); JWT com tempo de expiração e segredo forte. | `JWT_SECRET` deve possuir alta entropia (mínimo 32 caracteres). |
 | **Painel Temporário** | Flag `DISABLE_TEMP_ADMIN=true`. | **Obrigatório:** desativa rotas não autenticadas de teste em produção. |
 

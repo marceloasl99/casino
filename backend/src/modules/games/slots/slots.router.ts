@@ -1,5 +1,6 @@
 import { Router, Response } from 'express';
 import { SlotsEngine, SlotMachineType, SLOT_CONFIGS } from './slots.engine';
+import { JackpotService } from './jackpot.service';
 import { requireAuth, AuthenticatedRequest } from '../../auth/auth.middleware';
 import { WalletService } from '../../wallet/wallet.service';
 import prisma from '../../../utils/db';
@@ -63,6 +64,19 @@ async function setFreeSpins(
  */
 router.get('/configs', (req, res: Response) => {
   return res.json({ configs: SLOT_CONFIGS });
+});
+
+/**
+ * Return current progressive jackpot info
+ */
+router.get('/jackpot', async (req, res: Response) => {
+  try {
+    const mode = req.query.mode === 'REAL' ? 'REAL' : 'DEMO';
+    const info = await JackpotService.getJackpotInfo(mode);
+    return res.json(info);
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message });
+  }
 });
 
 /**
@@ -148,6 +162,40 @@ router.post('/spin', requireAuth, async (req: AuthenticatedRequest, res: Respons
 
     const recordedBetCents = usedFreeSpin ? 0 : effectiveBetAmount;
 
+    // Accumulate percentage to progressive jackpot (if not using a server-side free spin)
+    let jackpotContribution = 0;
+    let currentJackpotPot = 0;
+    if (!usedFreeSpin) {
+      const contrib = await JackpotService.contribute(normalizedMode, effectiveBetAmount);
+      jackpotContribution = contrib.contributionCents;
+      currentJackpotPot = contrib.newPotCents;
+    } else {
+      currentJackpotPot = await JackpotService.getJackpot(normalizedMode);
+    }
+
+    // Check progressive jackpot hit (very low probability: 1 in 10,000)
+    const isJackpotWin =
+      !usedFreeSpin &&
+      JackpotService.checkJackpotHit(typeof clientSeed === 'string' ? clientSeed : undefined, normalizedMode);
+
+    let jackpotWinDetails: {
+      totalPotCents: number;
+      playerPrizeCents: number;
+      casinoShareCents: number;
+    } | null = null;
+
+    if (isJackpotWin) {
+      const claim = await JackpotService.claimJackpot(normalizedMode);
+      jackpotWinDetails = {
+        totalPotCents: claim.totalPotCents,
+        playerPrizeCents: claim.playerPrizeCents,
+        casinoShareCents: claim.casinoShareCents,
+      };
+      // Credit 70% jackpot prize to player win total
+      spinResult.totalWinCents += claim.playerPrizeCents;
+      currentJackpotPot = claim.newPotCents;
+    }
+
     // Credit win and persist round
     const createdRound = await prisma.$transaction(async (tx) => {
       if (spinResult.totalWinCents > 0) {
@@ -166,6 +214,9 @@ router.post('/spin', requireAuth, async (req: AuthenticatedRequest, res: Respons
           roundData: {
             ...spinResult,
             usedFreeSpin,
+            jackpot: jackpotWinDetails
+              ? { isHit: true, ...jackpotWinDetails }
+              : { isHit: false, contributionCents: jackpotContribution, currentPotCents: currentJackpotPot },
           } as any,
           betAmount: BigInt(recordedBetCents),
           winAmount: BigInt(spinResult.totalWinCents),
@@ -201,6 +252,19 @@ router.post('/spin', requireAuth, async (req: AuthenticatedRequest, res: Respons
       freeSpinsRemaining: updatedRemaining,
       freeSpinBetCents: updatedRemaining > 0 ? lockedBetCents : 0,
       spinResult,
+      jackpot: jackpotWinDetails
+        ? {
+            isHit: true,
+            totalPotCents: jackpotWinDetails.totalPotCents,
+            playerPrizeCents: jackpotWinDetails.playerPrizeCents,
+            casinoShareCents: jackpotWinDetails.casinoShareCents,
+            currentPotCents: currentJackpotPot,
+          }
+        : {
+            isHit: false,
+            currentPotCents: currentJackpotPot,
+            contributionCents: jackpotContribution,
+          },
     });
   } catch (err: any) {
     return res.status(400).json({ error: err.message });

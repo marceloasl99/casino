@@ -8,6 +8,7 @@ import { useReducedMotion } from '../../lib/motion';
 import { formatMxc } from '../../lib/format';
 import { useCasinoStore } from '../../lib/store';
 import apiRequest from '../../lib/api';
+import { connectSocket } from '../../lib/socket';
 import sounds from '../../lib/sound';
 import haptics from '../../lib/haptics';
 import ProvablyFairModal from '../ui/ProvablyFairModal';
@@ -22,6 +23,7 @@ import {
   Repeat,
   Square,
   X,
+  Trophy,
 } from 'lucide-react';
 
 interface WinningLine {
@@ -157,6 +159,12 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
   const [fairOpen, setFairOpen] = useState(false);
   const [configs, setConfigs] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
+  const [jackpotCents, setJackpotCents] = useState<number>(100000);
+  const [jackpotWinModal, setJackpotWinModal] = useState<{
+    totalPotCents: number;
+    playerPrizeCents: number;
+    casinoShareCents: number;
+  } | null>(null);
 
   const cycleIntervalRef = useRef<any>(null);
   const autoTimerRef = useRef<any>(null);
@@ -168,6 +176,46 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
       .then((res) => setConfigs(res.configs || null))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    apiRequest(`/games/slots/jackpot?mode=${mode}`)
+      .then((res) => {
+        if (typeof res?.jackpotCents === 'number') {
+          setJackpotCents(res.jackpotCents);
+        }
+      })
+      .catch(() => {});
+  }, [mode]);
+
+  useEffect(() => {
+    const sock = connectSocket(token);
+    if (!sock) return;
+
+    const onJackpotUpdate = (data: { mode: string; jackpotCents: number }) => {
+      if (data?.mode === mode && typeof data.jackpotCents === 'number') {
+        setJackpotCents(data.jackpotCents);
+      }
+    };
+
+    const onJackpotWon = (data: { mode: string; playerPrizeMxc: string }) => {
+      if (data?.mode === mode) {
+        setJackpotCents(100000);
+        addToast({
+          type: 'win',
+          title: 'JACKPOT CONQUISTADO!',
+          message: `Um jogador acabou de levar ${data.playerPrizeMxc} MXC no Jackpot!`,
+        });
+      }
+    };
+
+    sock.on('jackpot:update', onJackpotUpdate);
+    sock.on('jackpot:won', onJackpotWon);
+
+    return () => {
+      sock.off('jackpot:update', onJackpotUpdate);
+      sock.off('jackpot:won', onJackpotWon);
+    };
+  }, [mode, token, addToast]);
 
   useEffect(() => {
     if (!paytableOpen) return;
@@ -217,7 +265,7 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
   }, []);
 
   const animateCascades = useCallback(
-    (steps: CascadeStep[], totalWin: number, usedBet: number) => {
+    (steps: CascadeStep[], totalWin: number, usedBet: number, jackpotData?: any) => {
       let stepIndex = 0;
       const stepDelay = turboMode ? 320 : 620;
 
@@ -234,7 +282,23 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
           setSpinning(false);
           setLastWinCents(totalWin);
           await fetchWallet();
-          if (totalWin > 0) {
+          if (jackpotData?.isHit) {
+            setJackpotWinModal({
+              totalPotCents: jackpotData.totalPotCents,
+              playerPrizeCents: jackpotData.playerPrizeCents,
+              casinoShareCents: jackpotData.casinoShareCents,
+            });
+            sounds.playBigWin();
+            haptics.bigWin();
+            if (!reducedMotion) {
+              confetti({
+                particleCount: 150,
+                spread: 100,
+                origin: { y: 0.5 },
+                colors: ['#FFD700', '#FFA500', '#00FF41', '#00D9FF'],
+              });
+            }
+          } else if (totalWin > 0) {
             if (totalWin >= usedBet * 10) {
               sounds.playBigWin();
               if (!reducedMotion) {
@@ -292,11 +356,15 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
         }),
       });
 
-      const { spinResult } = res;
+      const { spinResult, jackpot: jackpotData } = res;
       setLastSeedInfo({
         serverSeed: spinResult.serverSeed,
         serverSeedHash: spinResult.serverSeedHash,
       });
+
+      if (jackpotData?.currentPotCents) {
+        setJackpotCents(jackpotData.currentPotCents);
+      }
 
       setFreeSpinsLeft(res.freeSpinsRemaining || 0);
       setFreeSpinBetCents(res.freeSpinBetCents || 0);
@@ -306,7 +374,7 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
         setTimeout(() => {
           if (cycleIntervalRef.current) clearInterval(cycleIntervalRef.current);
           setSpinningCols(Array(colsCount).fill(false));
-          animateCascades(spinResult.cascadeSteps, spinResult.totalWinCents, spinResult.totalBetCents);
+          animateCascades(spinResult.cascadeSteps, spinResult.totalWinCents, spinResult.totalBetCents, jackpotData);
         }, stopDelay);
         return;
       }
@@ -329,7 +397,28 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
             setSpinning(false);
             fetchWallet();
 
-            if (spinResult.freeSpinsWon) {
+            if (jackpotData?.isHit) {
+              setJackpotWinModal({
+                totalPotCents: jackpotData.totalPotCents,
+                playerPrizeCents: jackpotData.playerPrizeCents,
+                casinoShareCents: jackpotData.casinoShareCents,
+              });
+              sounds.playBigWin();
+              haptics.bigWin();
+              if (!reducedMotion) {
+                confetti({
+                  particleCount: 150,
+                  spread: 100,
+                  origin: { y: 0.5 },
+                  colors: ['#FFD700', '#FFA500', '#00FF41', '#00D9FF'],
+                });
+              }
+              addToast({
+                type: 'win',
+                title: '💥 JACKPOT CONQUISTADO! 💥',
+                message: `Parabéns! Você faturou ${formatMxc(jackpotData.playerPrizeCents)} no Jackpot!`,
+              });
+            } else if (spinResult.freeSpinsWon) {
               sounds.playFreeSpin();
               setAutoSpinsLeft(0);
               addToast({
@@ -456,6 +545,39 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
                 <span>Dados da rodada</span>
               </button>
             )}
+          </div>
+        </div>
+
+        {/* Progressive Jackpot Header Banner */}
+        <div className="relative overflow-hidden rounded-xl border border-amber-500/50 bg-gradient-to-r from-amber-950/40 via-yellow-950/30 to-amber-950/40 p-3 mb-4 shadow-[0_0_25px_rgba(245,184,0,0.2)]">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
+            <div className="flex items-center gap-2.5">
+              <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-500/20 border border-amber-400 text-amber-300">
+                <Trophy className="w-5 h-5 text-amber-400 animate-pulse" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 justify-center sm:justify-start">
+                  <span className="text-[10px] sm:text-xs font-black uppercase tracking-widest text-amber-400">
+                    Cyber Matrix Jackpot
+                  </span>
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-400/20 text-amber-300 border border-amber-400/40">
+                    Progressivo
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#9BB0A5]">
+                  Acumula 2% a cada giro · 70% vencedor · 30% reserva da casa
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col items-center sm:items-end">
+              <div className="text-xl sm:text-2xl font-black tabular-nums text-amber-300 drop-shadow-[0_0_12px_rgba(245,184,0,0.6)]">
+                {(jackpotCents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXC
+              </div>
+              <div className="text-[11px] font-semibold text-amber-400/80 tabular-nums">
+                ≈ {(jackpotCents / 100000).toFixed(3)} XNO
+              </div>
+            </div>
           </div>
         </div>
 
@@ -771,6 +893,66 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
                 );
               })}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Jackpot Winner Modal */}
+      {jackpotWinModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4"
+        >
+          <div className="relative w-full max-w-lg rounded-2xl border-2 border-amber-400 bg-gradient-to-b from-[#141204] via-[#090b0a] to-[#040805] p-6 text-center shadow-[0_0_50px_rgba(245,184,0,0.4)]">
+            <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-amber-400 bg-amber-500/20 text-amber-300 shadow-[0_0_20px_rgba(245,184,0,0.5)]">
+              <Trophy className="h-8 w-8 text-amber-400" />
+            </div>
+
+            <div className="inline-block rounded-full border border-amber-400/50 bg-amber-400/10 px-3 py-1 text-xs font-black uppercase tracking-wider text-amber-300 mb-2">
+              ★ JACKPOT CONQUISTADO ★
+            </div>
+
+            <h2 className="text-2xl sm:text-3xl font-black text-white mb-2">
+              VOCÊ QUEBROU O COFRE!
+            </h2>
+            <p className="text-xs sm:text-sm text-[#9BB0A5] mb-5">
+              Parabéns! Você acertou a bolada máxima e conquistou o grande prêmio do Cyber Matrix!
+            </p>
+
+            <div className="space-y-2.5 rounded-xl border border-amber-500/30 bg-black/60 p-4 text-left mb-6">
+              <div className="flex items-center justify-between text-xs text-[#9BB0A5]">
+                <span>Prêmio Total Acumulado:</span>
+                <span className="font-bold text-white tabular-nums">
+                  {(jackpotWinModal.totalPotCents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} MXC
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-xs text-emerald-400 border-t border-white/10 pt-2">
+                <span className="font-bold">Seu Prêmio (70%):</span>
+                <div className="text-right">
+                  <span className="text-base font-black text-emerald-300 tabular-nums block">
+                    +{(jackpotWinModal.playerPrizeCents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} MXC
+                  </span>
+                  <span className="text-[10px] text-emerald-400/80 tabular-nums">
+                    ≈ {(jackpotWinModal.playerPrizeCents / 100000).toFixed(3)} XNO
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-[#9BB0A5] border-t border-white/10 pt-2">
+                <span>Reserva do Cassino (30%):</span>
+                <span className="tabular-nums">
+                  {(jackpotWinModal.casinoShareCents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} MXC
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setJackpotWinModal(null)}
+              className="w-full min-h-[44px] rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 text-black font-extrabold text-sm py-2.5 shadow-[0_0_20px_rgba(245,184,0,0.5)] hover:brightness-110 transition-all cursor-pointer"
+            >
+              RECEBER PRÊMIO & CONTINUAR
+            </button>
           </div>
         </div>
       )}

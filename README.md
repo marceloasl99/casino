@@ -86,8 +86,15 @@ O sistema isola a lógica matemática em submódulos dedicados em `backend/src/m
   3. `Trinity Speed`: Ciclo de rotação acelerado com resolução instantânea.
 * **Estilos Visuais:** *Neon Grid HUD*, *Holo Table*, *Classic European*, *Retro Casino 50s*.
 
-### 2.3 Caça-Níqueis (Slot Machines — 6 Máquinas)
+### 2.3 Caça-Níqueis (Slot Machines — 6 Máquinas & Jackpot Progressivo)
 * **Motor Backend:** Matrizes com pesos matemáticos configurados para RTP balanceado (~96%).
+* **Jackpot Progressivo Cyber Matrix (Dual Real/Demo):**
+  * **Acumulação Contínua:** 2% do valor de cada aposta realizada em qualquer máquina é acumulado no pote progressivo (`jackpot:slots:${mode}` no Redis com fallback em memória e broadcast instantâneo via WebSocket `jackpot:update`).
+  * **Semente Base (Seed):** Pote inicial base de 100.000 centavos = 1.000,00 MXC (≈ 1,000 XNO na cotação fixa de 1 XNO = 1.000,00 MXC).
+  * **Probabilidade Criptográfica de Acerto:** Probabilidade muito baixa de acerto em cada giro (1 em 10.000 / 0,01% via módulo nativo `node:crypto`).
+  * **Divisão de Prêmio 70/30:** Ao acertar o jackpot, **70% do pote total acumulado** é pago integralmente ao jogador vencedor e creditado instantaneamente na carteira, enquanto **30% do valor** é retido como reserva técnica da casa (cassino). Após a premiação, o pote é reiniciado para a semente base (100.000 centavos).
+  * **Interface em Tempo Real:** Banner HUD animado em neon dourado exibindo o prêmio acumulado em MXC e a conversão reversa para XNO em tempo real, além de modal celebratório com explosão de confetes e detalhamento das fatias (70% jogador / 30% cassino).
+* **Máquinas:**
   1. `Red Pill / Blue Pill`: Clássico de 3 colunas e 3 linhas com 5 paylines. Símbolos: Pílula Vermelha (50x), Pílula Azul (25x), Óculos Escuros (15x), Telefone Hardline (8x), Matrix 7 Jackpot (100x).
   2. `Matrix Code`: 5 colunas e 3 linhas com 20 paylines. Símbolos de blocos Katakana japoneses e Wild do Agente Smith.
   3. `The Oracle`: 5 colunas e 3 linhas com 25 paylines. Possui *Expanding Wild* (o Biscoito da Oráculo que se expande por toda a coluna vertical) e *Scatters* de Chave Dourada (3 ou mais ativam 10 Rodadas Grátis com multiplicador 2x gerenciadas pelo servidor).

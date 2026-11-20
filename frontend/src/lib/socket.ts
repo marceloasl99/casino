@@ -77,3 +77,7 @@ export function disconnectSocket(): void {
   }
   useCasinoStore.getState().setSocketConnected(false);
 }
+
+export function getSocket(): Socket | null {
+  return socket;
+}
