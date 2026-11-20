@@ -69,7 +69,7 @@ export const catalog: CatalogGame[] = [
       ['oracle', 'The Oracle', 'Curinga expansivo e giros grátis'],
       ['morpheus', 'Morpheus MegaWays', 'Cascatas de 1× a 8×'],
       ['cyber_fruits', 'Cyber Fruits', '5 rolos, 20 linhas'],
-      ['neon_vault', 'Neon Vault', 'Símbolo máximo paga 450×'],
+      ['neon_vault', 'Neon Vault', 'Chave Mestra: maior prêmio por linha'],
     ]),
   game('crash', 'Crash', 'instantaneo', '#56e8fa',
     'Retire a aposta enquanto o multiplicador está subindo.', 'Retirada manual ou automática', [
