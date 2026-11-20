@@ -284,14 +284,15 @@ Para migrar para outro servidor sem risco de crédito duplicado ou reenvio de sa
 
 ---
 
-## 6. Painel Temporário de Gestão Sem Login (`admin.html` / `/api/crypto-admin`)
+## 6. Painel de Gestão do Caixa (`admin.html` / `/api/crypto-admin`)
 
-A gestão usa a sessão de uma conta ADMIN no painel web (`admin.html` na raiz e copiado para `frontend/public/admin.html`, servido por `backend/src/modules/nano/temp-admin.router.ts`):
+Desde a versão 5.0, todas as rotas de dados e de operação do painel exigem a sessão de uma conta ADMIN. O painel é o arquivo `admin.html` (na raiz e copiado para `frontend/public/admin.html`), servido por `backend/src/modules/nano/temp-admin.router.ts`:
 
 - **Como acessar**:
-  - Via Proxy/Frontend: `http://<SEU_HOST>/admin.html`
-  - Diretamente no Backend: `http://127.0.0.1:3001/admin.html` (ou `13001` no release atual) e `http://<SEU_HOST>/api/crypto-admin`
-  - Ou abrindo o arquivo local `admin.html` no navegador e apontando a **URL Base da API Temporária** (em *Configurações Avançadas*) para `http://<HOST>:<PORTA>/api/crypto-admin`.
+  - Entre no site com uma conta ADMIN e abra `http://<SEU_HOST>/admin.html` no mesmo navegador. O painel envia o token da sessão em cada chamada.
+  - Sem sessão ADMIN, as chamadas respondem `401` ou `403` e o painel pede o login.
+  - Aberto como arquivo local, o painel não tem sessão e não funciona, a menos que o backend esteja com `TEMP_ADMIN_NO_AUTH=true`.
+- **Ambiente isolado de homologação**: `TEMP_ADMIN_NO_AUTH=true` no `.env` do backend devolve o acesso sem login. O backend avisa no log ao iniciar. Não use essa opção em servidor acessível pela internet: entre as rotas estão a que exporta a seed da carteira e a que ajusta saldo real.
 - **O que o painel permite fazer**:
   - Trocar entre **PROD · CRYPTO REAL (`LIVE`)**, **SIMULADOR (`SIM`)** e **SOMENTE DEMO (`OFF`)** com **1 clique**, além de alternar `ALLOW_REAL_BETTING` e configurar nó `DEV`/`LIVE` externo.
   - Acompanhar telemetria em tempo real do nó Nano (`blockCount` sincronizados/cimentados, `walletInfo`), copiar `Wallet ID`, revelar backup da seed (`GET /wallet-seed`) e gerar nova carteira no nó (`POST /wallet-create`).
@@ -300,6 +301,7 @@ A gestão usa a sessão de uma conta ADMIN no painel web (`admin.html` na raiz e
   - Acompanhar métricas do caixa e as tabelas de `NanoDeposit` e `NanoWithdrawal`.
 - **Como desativar antes de abrir ao público**:
   - Defina `DISABLE_TEMP_ADMIN=true` no `.env` do backend e remova `admin.html` de `frontend/public/admin.html`. Todas as rotas `/api/crypto-admin/*` e `/admin.html` passam a responder `404`.
+  - No `docker-compose.yml`, `DISABLE_TEMP_ADMIN` já vem `true` por padrão.
 
 ---
 

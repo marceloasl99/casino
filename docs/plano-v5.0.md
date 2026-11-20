@@ -2,6 +2,8 @@
 
 Este documento registra o que entrou na versão 5.0 e o que fica para as próximas. A ordem das pendências é a ordem de prioridade.
 
+> As pendências abaixo foram revistas na versão 6.0. A lista atual de propostas está em [plano-v6.0.md](plano-v6.0.md). O item 4 (estatísticas pessoais agregadas no banco) foi entregue na 6.0.
+
 ## Entregue na 5.0
 
 ### Interface

@@ -159,8 +159,10 @@ REDIS_URL="redis://127.0.0.1:6379"
 # Segredo JWT (gere um novo com: openssl rand -hex 32)
 JWT_SECRET="GERAR_STRING_HEX_DE_64_CARACTERES"
 
-# SEGURANÇA CRÍTICA: Desativa painéis e endpoints temporários sem senha
+# SEGURANÇA CRÍTICA: desliga o painel de gestão do caixa (/admin.html e /api/crypto-admin).
+# Desde a v5.0 o painel já exige sessão ADMIN; em produção pública, mantenha-o desligado.
 DISABLE_TEMP_ADMIN=true
+# Nunca defina TEMP_ADMIN_NO_AUTH=true em produção: remove o login do painel.
 
 # Caixa Cripto Nano (XNO) - Modo Real (LIVE)
 NANO_NETWORK=live
@@ -173,7 +175,9 @@ NANO_ALLOW_HTTP_LIVE=false   # OBRIGA REQUISIÇÕES VIA HTTPS!
 ```
 
 > [!CAUTION]
-> **Atenção:** Mantenha `DISABLE_TEMP_ADMIN=true` e `NANO_ALLOW_HTTP_LIVE=false` em produção. Isso garante que rotas de teste sem autenticação permaneçam completamente inacessíveis (retornando 404).
+> **Atenção:** Mantenha `DISABLE_TEMP_ADMIN=true` e `NANO_ALLOW_HTTP_LIVE=false` em produção, e não defina `TEMP_ADMIN_NO_AUTH`. Com isso as rotas do painel de gestão respondem 404.
+>
+> No build do frontend, defina `SITE_URL=https://seucassino.com` para que os links de compartilhamento usem o domínio público.
 
 ### 6.3 Instalar Dependências e Compilar
 
@@ -387,9 +391,9 @@ sudo certbot renew --dry-run
 | **Carteira / Saldo** | `SELECT ... FOR UPDATE` com locking de linha atômico em transações Prisma. | Impede race condition e gasto duplo simultâneo de saldo real. |
 | **Caixa Cripto** | Chave única `userId_network_requestId` em saques; verificação de bloco confirmado em depósitos. | Impede saques repetidos por clique duplo ou instabilidade de rede. |
 | **Motor de Jogos** | `node:crypto` para RNG; HMAC-SHA-256 para Provably Fair. Semente oculta até o fim da rodada. | Impede predição matemática de cartas, minas ou multiplicador de crash. |
-| **Jackpot Progressivo** | Acumulação atômica via Redis `INCRBY` (2% da aposta), sorteio seguro `node:crypto` (1:10.000) e liquidação atômica (70% jogador / 30% cassino). | Pote inicial resiliente com semente base de 100.000 centavos (1.000 MXC); broadcast via WebSocket. |
+| **Jackpot Progressivo** | Contribuição e pagamento atômicos no Redis (scripts Lua), sorteio com `node:crypto` (1 em 10.000) e reinício do pote na semente. A API pública e o WebSocket expõem só o prêmio em jogo. | Os percentuais de contribuição e de divisão são internos (`jackpot.service.ts`) e não aparecem para o jogador. |
 | **Autenticação** | Senhas hasheadas com `bcryptjs` (custo 10); JWT com tempo de expiração e segredo forte. | `JWT_SECRET` deve possuir alta entropia (mínimo 32 caracteres). |
-| **Painel Temporário** | Flag `DISABLE_TEMP_ADMIN=true`. | **Obrigatório:** desativa rotas não autenticadas de teste em produção. |
+| **Painel de Gestão** | Sessão ADMIN obrigatória em `/api/crypto-admin/*` (v5.0); `DISABLE_TEMP_ADMIN=true` desliga o painel. | **Obrigatório:** mantenha desligado em produção pública e nunca use `TEMP_ADMIN_NO_AUTH=true`. |
 
 ---
 

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useRef } from 'react';
-import { ArrowLeftRight, Search, Settings2, Terminal, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowLeftRight, Search, Settings2, Volume2, VolumeX, X } from 'lucide-react';
 import { useCasinoStore } from '../../lib/store';
 import { formatMxc } from '../../lib/format';
 
@@ -30,7 +30,7 @@ export default function Navbar() {
       {dev && <div role="status" className="dev-bar">AMBIENTE DEV · Créditos de teste sem valor real</div>}
       <div className="mx-auto flex min-h-11 max-w-7xl items-center justify-between gap-2 px-3.5 sm:px-6 lg:px-8 xl:max-w-[120rem] xl:px-4">
         <Link href="/lobby" className="focus-ring flex min-h-11 shrink-0 items-center gap-2 rounded-lg font-display text-xs font-bold text-[#7afaa1] sm:text-sm" translate="no">
-          <Terminal size={18} aria-hidden="true" /><span>xCyber MatriX<small className="mobile-rate"><ExchangeRate /></small></span>
+          <img src="/brand/mark.svg" width="26" height="26" alt="" className="shrink-0" /><span>xCyber MatriX<small className="mobile-rate"><ExchangeRate /></small></span>
         </Link>
         <div className="desktop-rate"><ArrowLeftRight size={13} aria-hidden="true" /><ExchangeRate /><span>(MatriX Coin)</span></div>
         <nav className="hidden gap-1 md:flex" aria-label="Navegação principal">

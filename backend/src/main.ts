@@ -106,7 +106,7 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'ONLINE',
     system: 'xCyber MatriX Casino Engine',
-    version: '5.0.0',
+    version: '6.0.0',
     revision: process.env.APP_REVISION || undefined,
     realBetting: realBettingEnabled(),
     cryptoNetwork: activeNet,
@@ -156,7 +156,7 @@ app.use((err: any, req: Request, res: Response, next: NextFunction) => {
 // Start Server
 server.listen(PORT, process.env.BIND_HOST || '0.0.0.0', () => {
   console.log(`=======================================================`);
-  console.log(`⚡ xCyber MatriX Casino Server v5.0.0 is running on port ${PORT}`);
+  console.log(`⚡ xCyber MatriX Casino Server v6.0.0 is running on port ${PORT}`);
   console.log(`⚡ WebSocket Server initialized with Socket.IO`);
   console.log(`⚡ Environment: ${process.env.NODE_ENV || 'production'}`);
   console.log(`=======================================================`);

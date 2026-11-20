@@ -439,7 +439,8 @@
 
 /* Keep the play surface and action tray together at common viewport heights. */
 main:has(.matrix-game) { padding-block: .4rem max(.65rem, env(safe-area-inset-bottom)); }
-main:has(.matrix-game) ~ footer { display: none; }
+/* O conteúdo fica dentro de .app-shell desde a v5.0; rodapé e navegação móvel são irmãos dela. */
+.app-shell:has(.matrix-game) ~ footer { display: none; }
 .matrix-game-navigation { align-items: center; justify-content: flex-start; margin: 0; }
 .matrix-game-menu { margin-left: auto; }
 .matrix-game-navigation .matrix-rules { margin-left: auto; }
@@ -466,7 +467,7 @@ main:has(.matrix-game) ~ footer { display: none; }
 .matrix-settings.matrix-panel { padding-block: .1rem; }
 .matrix-roulette-layout .matrix-panel { padding: .8rem; }
 @media (max-width:767px) {
-  main:has(.matrix-game) ~ nav { display: none; }
+  .app-shell:has(.matrix-game) ~ nav { display: none; }
   main:has(.matrix-game) { padding-inline: .55rem; padding-top: 0; }
   .matrix-game-heading { padding: .4rem; gap: .35rem; }
   .matrix-game-title { gap: .45rem; }
@@ -770,3 +771,6 @@ body:has(.matrix-game[data-expanded=true]) { overflow:hidden; }
 .matrix-favorite:hover { color: var(--game-text); }
 .matrix-favorite[aria-pressed=true] { color: #edcf85; border-color: #7a6222; }
 .matrix-favorite:active { transform: scale(.88); }
+
+.matrix-mode-game { font-style: normal; }
+@media (max-width: 767px) { .matrix-mode-game { display: none; } }

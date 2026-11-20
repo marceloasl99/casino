@@ -1,6 +1,6 @@
-# xCyber MatriX Casino — Master Technical Documentation (v5.0)
+# xCyber MatriX Casino — Master Technical Documentation (v6.0)
 
-[![Matrix Core Status](https://img.shields.io/badge/Matrix%20Core-OPERATIONAL%20v5.0-00FF41.svg?style=flat-square)](http://localhost)
+[![Matrix Core Status](https://img.shields.io/badge/Matrix%20Core-OPERATIONAL%20v6.0-00FF41.svg?style=flat-square)](http://localhost)
 [![RNG Security](https://img.shields.io/badge/RNG-Cryptographic%20Node%20Crypto%20(No%20Math.random)-00D9FF.svg?style=flat-square)](http://localhost)
 [![Provably Fair](https://img.shields.io/badge/Fairness-SHA--256%20HMAC%20Provably%20Fair-FFB000.svg?style=flat-square)](http://localhost)
 [![Stack](https://img.shields.io/badge/Stack-Next.js%2014%20%7C%20Node.js%2022%20%7C%20Postgres%2016%20%7C%20Redis%207-00FF41.svg?style=flat-square)](http://localhost)
@@ -10,7 +10,7 @@
 > 🔒 **Manual de Produção e Segurança:**
 > Para subir em servidor de produção com HTTPS na porta 443, SSL/TLS, firewall UFW e nó Nano Mainnet, consulte o **[Manual de Instalação, Hardening de Segurança e Operação em Produção (HTTPS 443)](docs/manual-de-instalacao-e-seguranca.md)**.
 
-> 🧭 **Versão 5.0:** o que mudou e o que falta está em [docs/plano-v5.0.md](docs/plano-v5.0.md).
+> 🧭 **Versão 6.0:** o que mudou em cada versão está no [CHANGELOG](CHANGELOG.md). A entrega da 6.0 e as propostas de novas funcionalidades estão em [docs/plano-v6.0.md](docs/plano-v6.0.md).
 
 A entrega atual executa jogos com suporte a demonstração e modo real cripto. Consulte também a [jornada móvel](docs/mobile-demo.md) e a [operação do caixa cripto](docs/implantacao-e-operacao-crypto.md).
 
@@ -90,12 +90,10 @@ O sistema isola a lógica matemática em submódulos dedicados em `backend/src/m
 
 ### 2.3 Caça-Níqueis (Slot Machines — 6 Máquinas & Jackpot Progressivo)
 * **Motor Backend:** Matrizes com pesos matemáticos configurados para RTP balanceado (~96%).
-* **Jackpot Progressivo Cyber Matrix (Dual Real/Demo):**
-  * **Acumulação Contínua:** 2% do valor de cada aposta realizada em qualquer máquina é acumulado no pote progressivo (`jackpot:slots:${mode}` no Redis com fallback em memória e broadcast instantâneo via WebSocket `jackpot:update`).
-  * **Semente Base (Seed):** Pote inicial base de 100.000 centavos = 1.000,00 MXC (≈ 1,000 XNO na cotação fixa de 1 XNO = 1.000,00 MXC).
-  * **Probabilidade Criptográfica de Acerto:** Probabilidade muito baixa de acerto em cada giro (1 em 10.000 / 0,01% via módulo nativo `node:crypto`).
-  * **Divisão de Prêmio 70/30:** Ao acertar o jackpot, **70% do pote total acumulado** é pago integralmente ao jogador vencedor e creditado instantaneamente na carteira, enquanto **30% do valor** é retido como reserva técnica da casa (cassino). Após a premiação, o pote é reiniciado para a semente base (100.000 centavos).
-  * **Interface em Tempo Real:** Banner HUD animado em neon dourado exibindo o prêmio acumulado em MXC e a conversão reversa para XNO em tempo real, além de modal celebratório com explosão de confetes e detalhamento das fatias (70% jogador / 30% cassino).
+* **Jackpot Progressivo (um pote para demonstração e outro para saldo real):**
+  * **O que o jogador vê:** apenas o **prêmio em jogo**, que é exatamente o valor creditado a quem acerta. Esse número aparece no caça-níqueis, no painel lateral e no lobby, com a conversão para XNO, e é atualizado em tempo real pelo evento `jackpot:update`.
+  * **Regras internas da casa (não exibidas ao jogador):** cada giro pago soma 2% da aposta ao pote (`jackpot:slots:${mode}` no Redis, com reserva em memória); a chance de acerto é de 1 em 10.000 por giro, sorteada com `node:crypto`; no acerto, 70% do pote vai para o jogador e 30% ficam com a casa, e o pote volta à semente de 100.000 centavos. Esses parâmetros estão em `backend/src/modules/games/slots/jackpot.service.ts`.
+  * **Separação garantida no código:** a API pública (`GET /api/games/slots/jackpot`, `GET /api/games/pulse`), o WebSocket, a resposta do giro e o histórico do jogador passam pela função `prizeFor`, que devolve só o prêmio. O pote interno, a contribuição do giro e a parcela da casa ficam no registro de auditoria da rodada, visível apenas na administração.
 * **Máquinas:**
   1. `Red Pill / Blue Pill`: Clássico de 3 colunas e 3 linhas com 5 paylines. Símbolos: Pílula Vermelha (50x), Pílula Azul (25x), Óculos Escuros (15x), Telefone Hardline (8x), Matrix 7 Jackpot (100x).
   2. `Matrix Code`: 5 colunas e 3 linhas com 20 paylines. Símbolos de blocos Katakana japoneses e Wild do Agente Smith.
@@ -109,6 +107,21 @@ O sistema isola a lógica matemática em submódulos dedicados em `backend/src/m
 * **Cálculo de Multiplicador Justo (97% RTP):**
   $$\text{Multiplicador}(k) = \left\lfloor \frac{0{,}97}{\prod_{i=0}^{k-1} \frac{25 - m - i}{25 - i}} \times 100 \right\rfloor \div 100$$
 * **Mecânica:** A cada nó seguro decifrado, o multiplicador e o valor de resgate sobem. O jogador pode optar por realizar `Cashout` a qualquer instante ou continuar até limpar todos os nós seguros.
+
+### 2.5 Crash (Bullet Time)
+* **Motor Backend:** o multiplicador cresce como `e^(0,0975 × segundos)`, truncado a duas casas. O ponto de parada vem de HMAC-SHA-256 sobre as sementes, com teto configurável. A rodada começa 1,5 s depois da aposta.
+* **Mecânica:** o jogador retira a qualquer momento ou define uma retirada automática. O servidor confirma o multiplicador da retirada e liquida sozinho as rodadas vencidas a cada 2 s.
+
+### 2.6 Plinko
+* **Motor Backend:** pirâmide de 8, 12 ou 16 fileiras e três níveis de risco. Cada fileira desvia a peça para a esquerda ou para a direita com `crypto.randomInt`; a faixa final é a soma dos desvios à direita e define o multiplicador pela tabela do risco escolhido.
+
+### 2.7 Interface (v6.0)
+* **Lobby em galeria:** um cartão por mesa ou máquina (16 no total), com capa própria, agrupados por tipo; busca, filtro, favoritas e jogadas por último.
+* **Painéis laterais:** jogos, atalhos e estado da conexão à esquerda; jackpot, movimento da casa, desempenho do jogador e rodadas ao vivo à direita.
+* **Busca rápida:** `Ctrl+K`, `⌘K` ou `/` abrem a busca de mesas e páginas.
+* **Ranking e resumo:** página `/ranking` e resumo no histórico, com resultado por dia e por jogo.
+* **Movimento e som:** animações quadro a quadro nos seis jogos e áudio sintetizado com música ambiente opcional. Tudo respeita a preferência "Reduzir movimento".
+* **Aplicativo instalável:** manifesto, ícones e imagem de compartilhamento. Defina `SITE_URL` no build do frontend para que os links de compartilhamento apontem para o domínio público.
 
 ---
 
@@ -139,8 +152,8 @@ Para cada rodada de jogo gerada no sistema:
 | **WebSockets** | Socket.IO 4.8 | Notificações em tempo real (atualização de saldo e feed ao vivo) |
 | **Frontend** | Next.js 14.2 (React 18) | Renderização híbrida otimizada, App Router e rotas dinâmicas |
 | **Estilização** | Tailwind CSS 3.4 + Custom Tokens | Design System consistente em tons neon com CSS variables |
-| **Áudio** | Web Audio API Synthesizer | Bipes e fanfarras sintetizadas via código (0 dependência de mp3 externos) |
-| **Efeitos Visuais** | HTML5 Canvas + Reduced Motion | Chuva Matrix fluida a 60fps com opção de desativação acessível |
+| **Áudio** | Web Audio API (`lib/sound.ts`) | Efeitos, sons contínuos e música ambiente sintetizados em código, com reverberação e limitador (nenhum arquivo de som) |
+| **Efeitos Visuais** | HTML5 Canvas, CSS e Framer Motion | Chuva Matrix, gráfico do Crash, Plinko e roleta animados quadro a quadro; tudo desligável em "Reduzir movimento" |
 | **Proxy Reverso** | Nginx 1.24 | Compressão Gzip, terminação HTTP/HTTPS e upgrade para WebSockets |
 | **Gerenciador de Processos**| PM2 | Monitoramento, auto-restart em falhas e balanceamento de carga |
 | **Containers** | Docker & Docker Compose | Isolamento e portabilidade multiplataforma em um único comando |
@@ -207,12 +220,24 @@ O login Web3 pode ser habilitado com WEB3_ORIGIN em homologação HTTPS. Os endp
 * `GET /api/games/blackjack/current` — Recupera estado ativo em caso de reconexão;
 * `POST /api/games/roulette/spin` — Executa giro criptográfico da roleta com array de apostas;
 * `GET /api/games/slots/configs` — Retorna especificações, paylines e símbolos das 6 máquinas;
+* `GET /api/games/slots/jackpot?mode=DEMO|REAL` — Prêmio do jackpot em jogo (`jackpotCents`, `jackpotMxc`, `jackpotXno`);
+* `GET /api/games/slots/state` — Giros grátis pendentes na máquina;
 * `POST /api/games/slots/spin` — Aciona giro de caça-níqueis (incluindo cascatas do Morpheus MegaWays);
 * `POST /api/games/mines/start` — Inicia sessão 5x5 do Matrix Mines;
 * `POST /api/games/mines/reveal` — Revela nó do grid (0 a 24);
 * `POST /api/games/mines/cashout` — Realiza saque da premiação acumulada;
 * `GET /api/games/mines/current` — Recupera sessão ativa de Mines;
-* `GET /api/games/pulse` — Conexões, rodadas em 24 h, potes do jackpot e maiores prêmios do dia (público, cache de 15 s);
+* `POST /api/games/crash/start` — Inicia rodada de Crash, com retirada automática opcional;
+* `POST /api/games/crash/cashout` — Retira a aposta no multiplicador confirmado pelo servidor;
+* `POST /api/games/crash/sync` e `GET /api/games/crash/current` — Sincronizam e recuperam a rodada;
+* `GET /api/games/crash/history` — Pontos de parada das 20 rodadas mais recentes (público);
+* `GET /api/games/plinko/configs` — Tabelas de multiplicadores por fileiras e risco;
+* `POST /api/games/plinko/drop` — Lança uma peça e devolve o caminho e a faixa;
+* `GET /api/games/live-feed?limit=20` — Rodadas recentes de todos os jogadores (público);
+* `GET /api/games/leaderboard?period=24h|7d|30d&mode=DEMO|REAL` — Ranking do período: maiores prêmios, maiores multiplicadores e mais rodadas (público, cache de 30 s);
+* `GET /api/games/stats/me?mode=DEMO|REAL` — Estatísticas do jogador: totais, quebra por jogo e resultado diário dos últimos 30 dias;
+* `POST /api/games/verify-fair` — Recalcula hash e resultado a partir das sementes;
+* `GET /api/games/pulse` — Conexões, rodadas em 24 h, prêmio do jackpot em jogo e maiores prêmios do dia (público, cache de 15 s);
 * `GET /api/games/history?limit=50` — Consulta rodadas finalizadas com sementes de auditoria.
 
 ### 7.5 Administração e Auditoria Root (Requer Role ADMIN)
@@ -221,6 +246,8 @@ O login Web3 pode ser habilitado com WEB3_ORIGIN em homologação HTTPS. Os endp
 * `POST /api/admin/adjust-balance` — Concede crédito/débito manual via `ADMIN_TEST_ADJUSTMENT`;
 * `GET /api/admin/rounds` — Inspeção global de rodadas de todos os jogadores para auditoria.
 * `GET /api/admin/invoices` — Faturas de cripto legadas (`CryptoInvoice`). Nenhuma fatura nova é gerada; o caixa Nano não usa esta tabela.
+* `GET|PUT /api/admin/game-odds` — Parâmetros de pagamento por jogo (valem na próxima inicialização);
+* `/api/crypto-admin/*` e `/admin.html` — Painel de gestão do caixa. Exige sessão ADMIN desde a v5.0. `DISABLE_TEMP_ADMIN=true` desliga o painel; `TEMP_ADMIN_NO_AUTH=true` remove a exigência de login e só deve ser usado em ambiente isolado.
 
 ---
 
@@ -241,5 +268,13 @@ NANO_TEST_DATABASE_URL=postgresql://... NANO_TEST_REDIS_URL=redis://... node scr
 ```
 
 A suíte móvel usa Playwright e Chromium. Consulte os detalhes da [homologação](docs/mobile-demo.md).
+
+### Imagens
+
+As capas das mesas ficam em `frontend/public/matrix/tables`. Os mestres estão em `design-system/xcyber-matrix-casino/tables`; para regenerar as versões do site depois de trocar um mestre:
+
+```bash
+python3 scripts/build_table_art.py
+```
 
 # casino

@@ -11,9 +11,14 @@ import LeftRail from '../components/shell/LeftRail';
 import RightRail from '../components/shell/RightRail';
 import QuickSearch from '../components/shell/QuickSearch';
 
+// SITE_URL (lido no build) define o endereço público usado nos links de compartilhamento.
 export const metadata: Metadata = {
-  title: 'xCyber MatriX Casino',
-  description: 'Cassino cripto com Nano (XNO) e jogos Provably Fair',
+  metadataBase: new URL(process.env.SITE_URL || 'http://localhost:3000'),
+  title: { default: 'xCyber MatriX Casino', template: '%s · xCyber MatriX Casino' },
+  description: 'Cassino cripto com Nano (XNO): seis jogos, 16 mesas e sorteios que você mesmo confere.',
+  applicationName: 'xCyber MatriX Casino',
+  openGraph: { type: 'website', locale: 'pt_BR', siteName: 'xCyber MatriX Casino' },
+  appleWebApp: { capable: true, title: 'MatriX Casino', statusBarStyle: 'black-translucent' },
 };
 
 export const viewport: Viewport = {

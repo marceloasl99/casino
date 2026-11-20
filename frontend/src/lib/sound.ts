@@ -181,10 +181,13 @@ export class SoundEngine {
       node.connect(biquad);
       node = biquad;
     }
+    // Ataque linear, queda exponencial até 2% do pico e um fecho curto: o som não some cedo demais nem termina em estalo.
     const envelope = ctx.createGain();
-    envelope.gain.setValueAtTime(0.0001, at);
-    envelope.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), at + attack);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    const level = Math.max(0.0005, peak);
+    envelope.gain.setValueAtTime(0, at);
+    envelope.gain.linearRampToValueAtTime(level, at + attack);
+    envelope.gain.exponentialRampToValueAtTime(level * 0.02, at + attack + (dur - attack) * 0.86);
+    envelope.gain.linearRampToValueAtTime(0, at + dur);
     node.connect(envelope);
     this.route(envelope, routing);
   }
@@ -218,7 +221,7 @@ export class SoundEngine {
   /** Timbre de sino: parciais inarmônicos que decaem em tempos diferentes. */
   private bell(freq: number, at: number, gain: number, routing: Routing & { dur?: number } = {}) {
     const dur = routing.dur ?? 0.7;
-    const partials: [number, number, number][] = [[1, 1, 1], [2, 0.42, 0.62], [2.76, 0.26, 0.42], [5.4, 0.11, 0.24], [8.93, 0.05, 0.14]];
+    const partials: [number, number, number][] = [[1, 0.8, 1], [2, 0.32, 0.62], [2.76, 0.2, 0.42], [5.4, 0.085, 0.24], [8.93, 0.04, 0.14]];
     for (const [ratio, level, decay] of partials) {
       if (freq * ratio > 15000) continue;
       this.tone({ freq: freq * ratio, at, dur: dur * decay, gain: gain * level, attack: 0.002, bus: 'win', send: 0.22, ...routing });
@@ -299,13 +302,13 @@ export class SoundEngine {
 
   public playClick(freq = 800) {
     if (!this.ready() || !this.gate('click', 0.02)) return;
-    this.tone({ freq: freq * 1.35, glide: freq * 0.7, dur: 0.05, gain: 0.13, bus: 'ui' });
-    this.noise({ dur: 0.014, gain: 0.035, filter: { type: 'highpass', freq: 3200 }, bus: 'ui' });
+    this.tone({ freq: freq * 1.35, glide: freq * 0.7, dur: 0.06, gain: 0.3, attack: 0.002, bus: 'ui' });
+    this.noise({ dur: 0.016, gain: 0.07, filter: { type: 'highpass', freq: 3200 }, bus: 'ui' });
   }
 
   public playToggle(on: boolean) {
     if (!this.ready()) return;
-    this.tone({ freq: on ? 620 : 880, glide: on ? 930 : 560, dur: 0.09, gain: 0.12, type: 'triangle', bus: 'ui' });
+    this.tone({ freq: on ? 620 : 880, glide: on ? 930 : 560, dur: 0.1, gain: 0.3, type: 'triangle', bus: 'ui' });
   }
 
   public playNotify() {
@@ -323,7 +326,7 @@ export class SoundEngine {
   /** Estalo curto que acompanha contadores de valor. */
   public playCountTick() {
     if (!this.ready() || !this.gate('count', 0.05)) return;
-    this.tone({ freq: 2500, glide: 2100, dur: 0.018, gain: 0.03, type: 'triangle', bus: 'ui' });
+    this.tone({ freq: 2500, glide: 2100, dur: 0.03, gain: 0.14, attack: 0.002, type: 'triangle', bus: 'ui' });
   }
 
   // ── Fichas e cartas ───────────────────────────────────────────────────────
@@ -346,8 +349,8 @@ export class SoundEngine {
 
   public playCardFlip(pan = 0) {
     if (!this.ready() || !this.gate('flip', 0.04)) return;
-    this.noise({ dur: 0.075, gain: 0.16, attack: 0.012, filter: { type: 'bandpass', freq: 3400, to: 1500, q: 1.4 }, pan });
-    this.tone({ freq: 880, glide: 1320, at: 0.035, dur: 0.045, gain: 0.06, type: 'triangle', pan });
+    this.noise({ dur: 0.085, gain: 0.3, attack: 0.012, filter: { type: 'bandpass', freq: 3400, to: 1500, q: 1.4 }, pan });
+    this.tone({ freq: 880, glide: 1320, at: 0.035, dur: 0.05, gain: 0.12, type: 'triangle', pan });
   }
 
   // ── Caça-níqueis ──────────────────────────────────────────────────────────
@@ -362,8 +365,8 @@ export class SoundEngine {
     const pan = total > 1 ? (index / (total - 1)) * 1.1 - 0.55 : 0;
     const pitch = 1 + index * 0.07;
     this.tone({ freq: 150 * pitch, glide: 68 * pitch, dur: 0.11, gain: 0.34, pan });
-    this.noise({ dur: 0.035, gain: 0.16, filter: { type: 'bandpass', freq: 1500 * pitch, q: 2 }, pan });
-    this.tone({ freq: 1250 * pitch, dur: 0.03, gain: 0.04, type: 'triangle', pan });
+    this.noise({ dur: 0.045, gain: 0.26, filter: { type: 'bandpass', freq: 1500 * pitch, q: 2 }, pan });
+    this.tone({ freq: 1250 * pitch, dur: 0.04, gain: 0.11, type: 'triangle', pan });
   }
 
   /** Zumbido mecânico dos rolos girando. Pare com `stopReelSpin`. */
@@ -435,8 +438,8 @@ export class SoundEngine {
 
   public playBallTick(pitch = 950) {
     if (!this.ready() || !this.gate('ball', 0.028)) return;
-    this.tone({ freq: pitch, glide: pitch * 0.62, dur: 0.032, gain: 0.12, type: 'triangle' });
-    this.noise({ dur: 0.012, gain: 0.07, filter: { type: 'highpass', freq: 2200 } });
+    this.tone({ freq: pitch, glide: pitch * 0.62, dur: 0.04, gain: 0.24, attack: 0.002, type: 'triangle' });
+    this.noise({ dur: 0.014, gain: 0.12, filter: { type: 'highpass', freq: 2200 } });
   }
 
   /** Bola correndo na pista. `setRouletteRoll` ajusta a intensidade conforme ela perde velocidade. */
@@ -497,9 +500,9 @@ export class SoundEngine {
   public playExplosion() {
     if (!this.ready() || !this.gate('explosion', 0.2)) return;
     this.noise({ dur: 0.05, gain: 0.32, filter: { type: 'highpass', freq: 3000 } });
-    this.noise({ dur: 0.65, gain: 0.55, attack: 0.004, filter: { type: 'lowpass', freq: 2600, to: 70, q: 0.7 }, send: 0.35 });
-    this.tone({ freq: 135, glide: 30, dur: 0.55, gain: 0.5 });
-    this.tone({ freq: 62, glide: 38, at: 0.02, dur: 0.4, gain: 0.3, type: 'triangle' });
+    this.noise({ dur: 0.65, gain: 0.42, attack: 0.004, filter: { type: 'lowpass', freq: 2600, to: 70, q: 0.7 }, send: 0.35 });
+    this.tone({ freq: 135, glide: 30, dur: 0.55, gain: 0.38 });
+    this.tone({ freq: 62, glide: 38, at: 0.02, dur: 0.4, gain: 0.22, type: 'triangle' });
   }
 
   // ── Crash ─────────────────────────────────────────────────────────────────
@@ -572,8 +575,8 @@ export class SoundEngine {
   public playPeg(progress = 0, pan = 0) {
     if (!this.ready() || !this.gate('peg', 0.018)) return;
     const freq = 760 + clamp(progress, 0, 1) * 980;
-    this.tone({ freq, glide: freq * 0.78, dur: 0.04, gain: 0.085, type: 'triangle', pan });
-    this.noise({ dur: 0.008, gain: 0.03, filter: { type: 'highpass', freq: 3500 }, pan });
+    this.tone({ freq, glide: freq * 0.78, dur: 0.05, gain: 0.22, attack: 0.002, type: 'triangle', pan });
+    this.noise({ dur: 0.012, gain: 0.07, filter: { type: 'highpass', freq: 3500 }, pan });
   }
 
   /** Peça caindo na faixa: sino para multiplicador que paga, baque surdo para o que devolve menos. */
@@ -584,8 +587,8 @@ export class SoundEngine {
       this.bell(freq, 0, 0.16, { dur: 0.5, pan });
       if (multiplier >= 5) this.bell(freq * 1.5, 0.08, 0.12, { dur: 0.6, pan });
     } else {
-      this.tone({ freq: 210, glide: 120, dur: 0.11, gain: 0.16, pan });
-      this.noise({ dur: 0.03, gain: 0.06, filter: { type: 'lowpass', freq: 900 }, pan });
+      this.tone({ freq: 210, glide: 120, dur: 0.13, gain: 0.26, pan });
+      this.noise({ dur: 0.04, gain: 0.1, filter: { type: 'lowpass', freq: 900 }, pan });
     }
   }
 
