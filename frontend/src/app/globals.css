@@ -402,3 +402,45 @@ html { scroll-padding-top: calc(3rem + env(safe-area-inset-top)); }
 .lobby-inline-panels > section { border: 1px solid #1f3a2b; border-radius: .9rem; background: #0a1510; padding: .9rem 1rem .6rem; font-size: .875rem; }
 
 .site-footer { gap: .3rem 1.6rem; }
+
+/* ── v6.0: movimento ─────────────────────────────────────────────────────────
+   Durações e curvas compartilhadas. Entradas desaceleram, saídas são mais curtas que entradas,
+   e o salto (--ease-spring) fica reservado para o que encaixa: rolos, fichas, cartas.
+   `html[data-motion=reduced]` reflete a preferência do jogador ou do sistema. */
+:root {
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --dur-press: 110ms;
+  --dur-small: 200ms;
+  --dur-panel: 380ms;
+  --dur-reveal: 650ms;
+}
+
+html[data-motion=reduced] *,
+html[data-motion=reduced] *::before,
+html[data-motion=reduced] *::after {
+  animation-duration: .01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important;
+}
+
+/* Contador de dígitos rolantes */
+.odometer { display: inline-block; white-space: nowrap; }
+.odometer-track { display: inline-flex; align-items: baseline; font-variant-numeric: tabular-nums; }
+.odometer-digit { display: inline-block; height: 1.15em; line-height: 1.15; overflow: hidden; vertical-align: bottom; }
+.odometer-strip { display: flex; flex-direction: column; transition: transform var(--dur-reveal) var(--ease-out); will-change: transform; }
+.odometer-strip i { display: block; height: 1.15em; font-style: normal; text-align: center; }
+.odometer-sep { line-height: 1.15; }
+
+@keyframes rise-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(.86); } 60% { transform: scale(1.04); } }
+@keyframes row-in { from { opacity: 0; transform: translateX(14px); background-color: #7afaa126; } }
+@keyframes sheen { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }
+
+/* Linha recém-chegada nas listas ao vivo */
+html[data-motion=full] .rail-rows li[data-fresh=true] { animation: row-in var(--dur-reveal) var(--ease-out); }
+
+/* Página entra com um único esmaecer curto; nada desliza seção por seção. */
+html[data-motion=full] .page-enter { animation: fade-in var(--dur-panel) var(--ease-out); }

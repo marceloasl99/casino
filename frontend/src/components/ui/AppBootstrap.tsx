@@ -36,6 +36,11 @@ export const AppBootstrap: React.FC = () => {
     };
   }, [token, pathname]);
 
+  // O CSS global lê este atributo para ligar ou desligar animações conforme a preferência do jogador e do sistema.
+  useEffect(() => {
+    document.documentElement.dataset.motion = reducedMotion ? 'reduced' : 'full';
+  }, [reducedMotion]);
+
   useEffect(() => {
     const refresh = () => { if (!document.hidden) void useCasinoStore.getState().fetchServerStatus(); };
     const timer = window.setInterval(refresh, 15000);

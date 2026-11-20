@@ -1,18 +1,19 @@
 'use client';
 
 import GameOptions from '../ui/GameOptions';
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { motion } from 'framer-motion';
+import React, { useState, useEffect, useRef, useCallback, type CSSProperties } from 'react';
 import confetti from 'canvas-confetti';
 import { useReducedMotion } from '../../lib/motion';
 import { formatMxc } from '../../lib/format';
 import { useCasinoStore } from '../../lib/store';
+import { noteOwnJackpot, usePulse } from '../../lib/pulse';
 import apiRequest from '../../lib/api';
-import { connectSocket } from '../../lib/socket';
 import sounds from '../../lib/sound';
 import haptics from '../../lib/haptics';
 import ProvablyFairModal from '../ui/ProvablyFairModal';
 import SlotGlyph, { getSymbolMeta } from '../ui/SlotGlyph';
+import Odometer from '../fx/Odometer';
+import CountUp from '../fx/CountUp';
 import {
   Play,
   Sparkles,
@@ -42,116 +43,113 @@ interface CascadeStep {
   stepWinCents: number;
 }
 
+interface SpinResult {
+  grid: string[][];
+  winningLines: WinningLine[];
+  totalBetCents: number;
+  totalWinCents: number;
+  freeSpinsWon?: number;
+  cascadeSteps?: CascadeStep[];
+  serverSeed: string;
+  serverSeedHash: string;
+}
+
+interface JackpotOutcome {
+  isHit: boolean;
+  playerPrizeCents?: number;
+  jackpotCents?: number;
+}
+
 const MACHINES = [
   {
     id: 'red_pill',
     name: 'Red Pill / Blue Pill',
-    desc: '3-Reel Classic Cyber',
     cols: 3,
     rows: 3,
     accent: 'border-rose-500/60 shadow-neon-red',
-    headerText: 'text-rose-400',
     symbols: ['JACKPOT', 'RED_PILL', 'BLUE_PILL', 'SUNGLASSES', 'TELEPHONE', 'KATAKANA_CODE'],
   },
   {
     id: 'matrix_code',
     name: 'Matrix Code',
-    desc: '5-Reel Katakana Cipher',
     cols: 5,
     rows: 3,
     accent: 'border-[#00FF41]/60 shadow-neon-green',
-    headerText: 'text-[#00FF41]',
-    symbols: [
-      'NEO_CYPHER',
-      'WILD_AGENT',
-      'KATAKANA_NE',
-      'KATAKANA_O',
-      'KATAKANA_SHI',
-      'BINARY_STREAM',
-      'TERMINAL_PROMPT',
-    ],
+    symbols: ['NEO_CYPHER', 'WILD_AGENT', 'KATAKANA_NE', 'KATAKANA_O', 'KATAKANA_SHI', 'BINARY_STREAM', 'TERMINAL_PROMPT'],
   },
   {
     id: 'oracle',
     name: 'The Oracle',
-    desc: 'Expanding Wilds & Free Spins',
     cols: 5,
     rows: 3,
     accent: 'border-amber-400/65 shadow-neon-amber',
-    headerText: 'text-amber-300',
-    symbols: [
-      'ORACLE_COOKIE',
-      'GOLDEN_KEY',
-      'BENDING_SPOON',
-      'VASE_PROPHECY',
-      'RED_CANDY',
-      'GREEN_DOOR',
-      'KITCHEN_FLAME',
-    ],
+    symbols: ['ORACLE_COOKIE', 'GOLDEN_KEY', 'BENDING_SPOON', 'VASE_PROPHECY', 'RED_CANDY', 'GREEN_DOOR', 'KITCHEN_FLAME'],
   },
   {
     id: 'morpheus',
     name: 'Morpheus MegaWays',
-    desc: 'Glitch Cascading Slots',
     cols: 5,
     rows: 4,
     accent: 'border-[#00D9FF]/65 shadow-neon-cyan',
-    headerText: 'text-[#00D9FF]',
-    symbols: [
-      'MORPHEUS_AVATAR',
-      'NEBUCHADNEZZAR',
-      'EMP_CHARGE',
-      'BATTERY_POD',
-      'OPERATOR_CHAIR',
-      'ZION_CORE',
-    ],
+    symbols: ['MORPHEUS_AVATAR', 'NEBUCHADNEZZAR', 'EMP_CHARGE', 'BATTERY_POD', 'OPERATOR_CHAIR', 'ZION_CORE'],
   },
   {
     id: 'cyber_fruits',
     name: 'Cyber Fruits',
-    desc: 'Synthwave LED Neon',
     cols: 5,
     rows: 3,
     accent: 'border-pink-500/65 shadow-[0_0_20px_rgba(236,72,153,0.3)]',
-    headerText: 'text-pink-400',
     symbols: ['NEON_SEVEN', 'NEON_DIAMOND', 'NEON_BELL', 'NEON_BAR', 'NEON_CHERRY', 'NEON_LEMON'],
   },
   {
     id: 'neon_vault',
     name: 'Neon Vault',
-    desc: 'Corporate ICE Heist',
     cols: 5,
     rows: 3,
     accent: 'border-cyan-400/65 shadow-neon-cyan',
-    headerText: 'text-cyan-300',
-    symbols: [
-      'VAULT_MASTERKEY',
-      'DATA_CORE',
-      'ICE_BREAKER',
-      'HEX_FIREWALL',
-      'CREDIT_TOKEN',
-      'CIRCUIT_TRACE',
-    ],
+    symbols: ['VAULT_MASTERKEY', 'DATA_CORE', 'ICE_BREAKER', 'HEX_FIREWALL', 'CREDIT_TOKEN', 'CIRCUIT_TRACE'],
   },
 ];
+
+const STRIP_SYMBOLS = 10;
+const money = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const xno = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+
+function ReelCell({ symbolId, winning = false, dimmed = false, row = 0 }: { symbolId: string; winning?: boolean; dimmed?: boolean; row?: number }) {
+  const meta = getSymbolMeta(symbolId);
+  return (
+    <div className={`reel-cell ${winning ? 'reel-cell--win' : meta.bg}`} data-dim={dimmed || undefined} style={{ '--row': row } as CSSProperties}>
+      {meta.tier === 'WILD' && <span className="reel-tag reel-tag--wild">WILD</span>}
+      {meta.tier === 'SCATTER' && <span className="reel-tag reel-tag--scatter">BÔNUS</span>}
+      <SlotGlyph symbolId={symbolId} size="md" />
+      <span className="reel-label">{meta.label}</span>
+    </div>
+  );
+}
 
 export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
   initialMachine = 'red_pill',
 }) => {
   const { mode, fetchWallet, token, clientSeed, addToast } = useCasinoStore();
+  const jackpotCents = usePulse((state) => state.jackpotCents[mode]);
   const reducedMotion = useReducedMotion();
   const validInitial = MACHINES.some((m) => m.id === initialMachine) ? initialMachine : 'red_pill';
   const [machine, setMachine] = useState<string>(validInitial);
   const [betCents, setBetCents] = useState<number>(500);
   const [spinning, setSpinning] = useState(false);
   const [spinningCols, setSpinningCols] = useState<boolean[]>([]);
+  const [strips, setStrips] = useState<string[][]>([]);
+  const [landings, setLandings] = useState<number[]>([]);
+  const [anticipation, setAnticipation] = useState(false);
   const [turboMode, setTurboMode] = useState(false);
   const [autoSpinsLeft, setAutoSpinsLeft] = useState<number>(0);
   const [autoMenuOpen, setAutoMenuOpen] = useState(false);
   const [currentGrid, setCurrentGrid] = useState<string[][]>([]);
   const [winningLines, setWinningLines] = useState<WinningLine[]>([]);
   const [lastWinCents, setLastWinCents] = useState<number>(0);
+  const [lastBetCents, setLastBetCents] = useState<number>(0);
   const [cascadeWave, setCascadeWave] = useState<number>(0);
+  const [cascadeStep, setCascadeStep] = useState<number>(0);
   const [freeSpinsLeft, setFreeSpinsLeft] = useState<number>(0);
   const [freeSpinBetCents, setFreeSpinBetCents] = useState<number>(0);
   const [lastSeedInfo, setLastSeedInfo] = useState<{ serverSeed?: string; serverSeedHash?: string } | null>(null);
@@ -159,63 +157,22 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
   const [fairOpen, setFairOpen] = useState(false);
   const [configs, setConfigs] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
-  const [jackpotCents, setJackpotCents] = useState<number>(100000);
-  const [jackpotWinModal, setJackpotWinModal] = useState<{
-    totalPotCents: number;
-    playerPrizeCents: number;
-    casinoShareCents: number;
-  } | null>(null);
+  const [jackpotPrizeCents, setJackpotPrizeCents] = useState<number | null>(null);
 
-  const cycleIntervalRef = useRef<any>(null);
-  const autoTimerRef = useRef<any>(null);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const autoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const activeMachineMeta = MACHINES.find((m) => m.id === machine) || MACHINES[0];
+
+  const later = useCallback((callback: () => void, delay: number) => {
+    timers.current.push(setTimeout(callback, delay));
+  }, []);
 
   useEffect(() => {
     apiRequest('/games/slots/configs')
       .then((res) => setConfigs(res.configs || null))
       .catch(() => {});
   }, []);
-
-  useEffect(() => {
-    apiRequest(`/games/slots/jackpot?mode=${mode}`)
-      .then((res) => {
-        if (typeof res?.jackpotCents === 'number') {
-          setJackpotCents(res.jackpotCents);
-        }
-      })
-      .catch(() => {});
-  }, [mode]);
-
-  useEffect(() => {
-    const sock = connectSocket(token);
-    if (!sock) return;
-
-    const onJackpotUpdate = (data: { mode: string; jackpotCents: number }) => {
-      if (data?.mode === mode && typeof data.jackpotCents === 'number') {
-        setJackpotCents(data.jackpotCents);
-      }
-    };
-
-    const onJackpotWon = (data: { mode: string; playerPrizeMxc: string }) => {
-      if (data?.mode === mode) {
-        setJackpotCents(100000);
-        addToast({
-          type: 'win',
-          title: 'JACKPOT CONQUISTADO!',
-          message: `Um jogador acabou de levar ${data.playerPrizeMxc} MXC no Jackpot!`,
-        });
-      }
-    };
-
-    sock.on('jackpot:update', onJackpotUpdate);
-    sock.on('jackpot:won', onJackpotWon);
-
-    return () => {
-      sock.off('jackpot:update', onJackpotUpdate);
-      sock.off('jackpot:won', onJackpotWon);
-    };
-  }, [mode, token, addToast]);
 
   useEffect(() => {
     if (!paytableOpen) return;
@@ -238,9 +195,11 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
     }
     setCurrentGrid(initial);
     setSpinningCols(Array(cur.cols).fill(false));
+    setLandings(Array(cur.cols).fill(0));
     setWinningLines([]);
     setLastWinCents(0);
     setCascadeWave(0);
+    setCascadeStep(0);
     setAutoSpinsLeft(0);
     setLastSeedInfo(null);
 
@@ -258,203 +217,167 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
   }, [machine, mode, token]);
 
   useEffect(() => {
+    const pending = timers.current;
     return () => {
-      if (cycleIntervalRef.current) clearInterval(cycleIntervalRef.current);
+      pending.forEach(clearTimeout);
       if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
+      sounds.stopReelSpin();
     };
   }, []);
 
-  const animateCascades = useCallback(
-    (steps: CascadeStep[], totalWin: number, usedBet: number, jackpotData?: any) => {
-      let stepIndex = 0;
-      const stepDelay = turboMode ? 320 : 620;
+  /** Encerra o giro: credita na tela, toca o som do resultado e comemora conforme o tamanho do prêmio. */
+  const finishSpin = useCallback(
+    (spinResult: SpinResult, jackpot: JackpotOutcome | undefined) => {
+      setSpinning(false);
+      setAnticipation(false);
+      setLastBetCents(spinResult.totalBetCents);
+      setLastWinCents(spinResult.totalWinCents);
+      void fetchWallet();
 
-      const runNext = async () => {
-        if (stepIndex < steps.length) {
-          const step = steps[stepIndex];
-          setCurrentGrid(step.grid);
-          setWinningLines(step.winningLines);
-          setCascadeWave(step.stepMultiplier);
-          sounds.playGlitch();
-          stepIndex++;
-          setTimeout(runNext, stepDelay);
-        } else {
-          setSpinning(false);
-          setLastWinCents(totalWin);
-          await fetchWallet();
-          if (jackpotData?.isHit) {
-            setJackpotWinModal({
-              totalPotCents: jackpotData.totalPotCents,
-              playerPrizeCents: jackpotData.playerPrizeCents,
-              casinoShareCents: jackpotData.casinoShareCents,
-            });
-            sounds.playBigWin();
-            haptics.bigWin();
-            if (!reducedMotion) {
-              confetti({
-                particleCount: 150,
-                spread: 100,
-                origin: { y: 0.5 },
-                colors: ['#FFD700', '#FFA500', '#00FF41', '#00D9FF'],
-              });
-            }
-          } else if (totalWin > 0) {
-            if (totalWin >= usedBet * 10) {
-              sounds.playBigWin();
-              if (!reducedMotion) {
-                confetti({
-                  particleCount: 90,
-                  spread: 80,
-                  origin: { y: 0.6 },
-                  colors: ['#00FF41', '#00D9FF', '#F5B800'],
-                });
-              }
-            } else {
-              sounds.playWin();
-            }
-          }
+      if (jackpot?.isHit && typeof jackpot.playerPrizeCents === 'number') {
+        setJackpotPrizeCents(jackpot.playerPrizeCents);
+        setAutoSpinsLeft(0);
+        sounds.playJackpot();
+        haptics.bigWin();
+        if (!reducedMotion) {
+          confetti({ particleCount: 170, spread: 110, origin: { y: 0.5 }, colors: ['#FFD700', '#FFA500', '#00FF41', '#00D9FF'] });
+          later(() => confetti({ particleCount: 110, spread: 140, origin: { y: 0.35 }, colors: ['#FFD700', '#fff3c9', '#00FF41'] }), 700);
         }
+      } else if (spinResult.freeSpinsWon) {
+        sounds.playFreeSpin();
+        setAutoSpinsLeft(0);
+        addToast({
+          type: 'win',
+          title: 'Giros grátis liberados',
+          message: `Você ganhou ${spinResult.freeSpinsWon} giros grátis nesta máquina.`,
+        });
+        if (!reducedMotion) confetti({ particleCount: 100, spread: 85, origin: { y: 0.55 } });
+      } else if (spinResult.totalWinCents > 0) {
+        if (spinResult.totalWinCents >= spinResult.totalBetCents * 10) {
+          sounds.playBigWin();
+          haptics.bigWin();
+          if (!reducedMotion) {
+            confetti({ particleCount: 90, spread: 80, origin: { y: 0.6 }, colors: ['#00FF41', '#00D9FF', '#F5B800'] });
+          }
+        } else {
+          sounds.playWin();
+          haptics.win();
+        }
+      }
+    },
+    [fetchWallet, reducedMotion, addToast, later]
+  );
+
+  /** Mostra cada etapa da cascata: destaca o que pagou, estoura e deixa cair a grade seguinte. */
+  const animateCascades = useCallback(
+    (spinResult: SpinResult, jackpot: JackpotOutcome | undefined) => {
+      const steps = spinResult.cascadeSteps ?? [];
+      const stepDelay = turboMode ? 340 : 680;
+      let index = 0;
+
+      const runNext = () => {
+        if (index >= steps.length) {
+          finishSpin(spinResult, jackpot);
+          return;
+        }
+        const step = steps[index];
+        setCurrentGrid(step.grid);
+        setWinningLines(step.winningLines);
+        setCascadeWave(step.winningLines.length ? step.stepMultiplier : 0);
+        if (index > 0) setCascadeStep((value) => value + 1);
+        if (step.winningLines.length) sounds.playCascade(index);
+        index++;
+        later(runNext, step.winningLines.length ? stepDelay : 0);
       };
 
       runNext();
     },
-    [turboMode, fetchWallet, reducedMotion]
+    [turboMode, finishSpin, later]
   );
 
   const handleSpin = useCallback(async () => {
     if (!token || spinning) return;
-    sounds.playSpinTick();
+    sounds.playClick(1100);
     setSpinning(true);
     setError(null);
     setWinningLines([]);
     setLastWinCents(0);
     setCascadeWave(0);
+    setCascadeStep(0);
+    setAnticipation(false);
+    timers.current = [];
 
     const colsCount = activeMachineMeta.cols;
+    const pool = activeMachineMeta.symbols;
+    setStrips(Array.from({ length: colsCount }, () =>
+      Array.from({ length: STRIP_SYMBOLS }, () => pool[Math.floor(Math.random() * pool.length)])
+    ));
     setSpinningCols(Array(colsCount).fill(true));
-
-    if (cycleIntervalRef.current) clearInterval(cycleIntervalRef.current);
-    if (!reducedMotion) cycleIntervalRef.current = setInterval(() => {
-      setCurrentGrid((prev) =>
-        prev.map((col) =>
-          col.map(() => {
-            const pool = activeMachineMeta.symbols;
-            return pool[Math.floor(Math.random() * pool.length)];
-          })
-        )
-      );
-    }, 75);
+    if (!reducedMotion) sounds.startReelSpin();
+    const startedAt = performance.now();
 
     try {
       const res = await apiRequest('/games/slots/spin', {
         method: 'POST',
-        body: JSON.stringify({
-          machine,
-          betCents,
-          mode,
-          clientSeed,
-        }),
+        body: JSON.stringify({ machine, betCents, mode, clientSeed }),
       });
 
-      const { spinResult, jackpot: jackpotData } = res;
-      setLastSeedInfo({
-        serverSeed: spinResult.serverSeed,
-        serverSeedHash: spinResult.serverSeedHash,
-      });
+      const spinResult: SpinResult = res.spinResult;
+      const jackpot: JackpotOutcome | undefined = res.jackpot;
+      if (jackpot?.isHit) noteOwnJackpot();
+      if (typeof jackpot?.jackpotCents === 'number') usePulse.getState().setJackpot(mode, jackpot.jackpotCents);
 
-      if (jackpotData?.currentPotCents) {
-        setJackpotCents(jackpotData.currentPotCents);
-      }
-
+      setLastSeedInfo({ serverSeed: spinResult.serverSeed, serverSeedHash: spinResult.serverSeedHash });
       setFreeSpinsLeft(res.freeSpinsRemaining || 0);
       setFreeSpinBetCents(res.freeSpinBetCents || 0);
 
-      if (!reducedMotion && machine === 'morpheus' && spinResult.cascadeSteps && spinResult.cascadeSteps.length > 0) {
-        const stopDelay = turboMode ? 220 : 480;
-        setTimeout(() => {
-          if (cycleIntervalRef.current) clearInterval(cycleIntervalRef.current);
-          setSpinningCols(Array(colsCount).fill(false));
-          animateCascades(spinResult.cascadeSteps, spinResult.totalWinCents, spinResult.totalBetCents, jackpotData);
-        }, stopDelay);
-        return;
-      }
-
-      const baseDelay = reducedMotion ? 0 : turboMode ? 140 : 280;
-      const stepDelay = reducedMotion ? 0 : turboMode ? 80 : 150;
+      // Os rolos giram por um tempo mínimo desde o clique, mesmo quando o servidor responde na hora.
+      const minimumSpin = reducedMotion ? 0 : turboMode ? 260 : 640;
+      const stepDelay = reducedMotion ? 0 : turboMode ? 90 : 230;
+      let stopAt = Math.max(0, minimumSpin - (performance.now() - startedAt));
 
       for (let c = 0; c < colsCount; c++) {
-        setTimeout(() => {
-          if (c === colsCount - 1 && cycleIntervalRef.current) {
-            clearInterval(cycleIntervalRef.current);
-          }
-          sounds.playSpinTick();
-          setSpinningCols((prev) => prev.map((v, i) => (i === c ? false : v)));
-          setCurrentGrid((prev) => prev.map((col, i) => (i === c ? spinResult.grid[c] : col)));
+        // Com dois símbolos de bônus já parados, os rolos seguintes demoram mais e avisam.
+        const scattersSoFar = spinResult.grid.slice(0, c).flat().filter((id) => getSymbolMeta(id).tier === 'SCATTER').length;
+        const tense = !reducedMotion && !turboMode && c >= 2 && scattersSoFar >= 2;
+        if (tense) {
+          const startTension = stopAt;
+          later(() => { setAnticipation(true); sounds.playAnticipation(0.9); }, startTension);
+          stopAt += 850;
+        }
+        const column = c;
+        later(() => {
+          sounds.playReelStop(column, colsCount);
+          haptics.cardDeal();
+          setSpinningCols((prev) => prev.map((value, i) => (i === column ? false : value)));
+          setLandings((prev) => prev.map((value, i) => (i === column ? value + 1 : value)));
+          setCurrentGrid((prev) => prev.map((col, i) => (i === column ? spinResult.grid[column] : col)));
 
-          if (c === colsCount - 1) {
-            setWinningLines(spinResult.winningLines);
-            setLastWinCents(spinResult.totalWinCents);
-            setSpinning(false);
-            fetchWallet();
-
-            if (jackpotData?.isHit) {
-              setJackpotWinModal({
-                totalPotCents: jackpotData.totalPotCents,
-                playerPrizeCents: jackpotData.playerPrizeCents,
-                casinoShareCents: jackpotData.casinoShareCents,
-              });
-              sounds.playBigWin();
-              haptics.bigWin();
-              if (!reducedMotion) {
-                confetti({
-                  particleCount: 150,
-                  spread: 100,
-                  origin: { y: 0.5 },
-                  colors: ['#FFD700', '#FFA500', '#00FF41', '#00D9FF'],
-                });
-              }
-              addToast({
-                type: 'win',
-                title: '💥 JACKPOT CONQUISTADO! 💥',
-                message: `Parabéns! Você faturou ${formatMxc(jackpotData.playerPrizeCents)} no Jackpot!`,
-              });
-            } else if (spinResult.freeSpinsWon) {
-              sounds.playFreeSpin();
-              setAutoSpinsLeft(0);
-              addToast({
-                type: 'win',
-                title: 'BONUS TRIGGERED',
-                message: `Unlocked ${spinResult.freeSpinsWon} Free Spins!`,
-              });
-              if (!reducedMotion) {
-                confetti({ particleCount: 100, spread: 85, origin: { y: 0.55 } });
-              }
-            } else if (spinResult.totalWinCents > 0) {
-              if (spinResult.totalWinCents >= spinResult.totalBetCents * 10) {
-                sounds.playBigWin();
-                if (!reducedMotion) {
-                  confetti({
-                    particleCount: 90,
-                    spread: 75,
-                    origin: { y: 0.6 },
-                    colors: ['#00FF41', '#00D9FF', '#F5B800'],
-                  });
-                }
-              } else {
-                sounds.playWin();
-              }
+          if (column === colsCount - 1) {
+            sounds.stopReelSpin();
+            // O resultado aparece depois que o último rolo assenta.
+            const settle = reducedMotion ? 0 : turboMode ? 160 : 380;
+            if (!reducedMotion && spinResult.cascadeSteps?.length) {
+              later(() => animateCascades(spinResult, jackpot), settle);
+            } else {
+              later(() => {
+                setWinningLines(spinResult.winningLines);
+                finishSpin(spinResult, jackpot);
+              }, settle);
             }
           }
-        }, baseDelay + c * stepDelay);
+        }, stopAt);
+        stopAt += stepDelay;
       }
     } catch (err: any) {
-      if (cycleIntervalRef.current) clearInterval(cycleIntervalRef.current);
+      sounds.stopReelSpin();
+      sounds.playError();
       setSpinningCols(Array(colsCount).fill(false));
-      setError(err.message || 'Spin failed');
+      setError(err.message || 'Não foi possível girar. Tente de novo.');
       setSpinning(false);
       setAutoSpinsLeft(0);
     }
-  }, [token, spinning, activeMachineMeta, machine, betCents, mode, clientSeed, turboMode, animateCascades, fetchWallet, reducedMotion, addToast]);
+  }, [token, spinning, activeMachineMeta, machine, betCents, mode, clientSeed, turboMode, animateCascades, finishSpin, reducedMotion, later]);
 
   useEffect(() => {
     if (!spinning && autoSpinsLeft !== 0) {
@@ -471,23 +394,22 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!token || e.repeat || (e.target instanceof Element && e.target.closest('button, a, input, textarea, select, summary, dialog, [contenteditable]'))) return;
-      if (e.code === 'Space' && !paytableOpen && !fairOpen) {
+      if (e.code === 'Space' && !paytableOpen && !fairOpen && jackpotPrizeCents === null) {
         e.preventDefault();
         handleSpin();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [token, handleSpin, paytableOpen, fairOpen]);
+  }, [token, handleSpin, paytableOpen, fairOpen, jackpotPrizeCents]);
 
-  const isPositionWinning = (c: number, r: number) => {
-    return winningLines.some((line) =>
-      line.positions.some((pos) => pos.col === c && pos.row === r)
-    );
-  };
+  const isPositionWinning = (c: number, r: number) =>
+    winningLines.some((line) => line.positions.some((pos) => pos.col === c && pos.row === r));
 
   const cols = activeMachineMeta.cols;
   const rows = activeMachineMeta.rows;
+  const hasWinningCells = winningLines.length > 0;
+  const bigWin = lastWinCents > 0 && lastBetCents > 0 && lastWinCents >= lastBetCents * 10;
 
   return (
     <div className="space-y-3">
@@ -505,19 +427,19 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#00ff41]/25 pb-3.5 mb-4">
           <div>
             <h2 className="text-lg font-bold text-white sm:text-xl">{activeMachineMeta.name}</h2>
-            <div className="text-[11px] sm:text-xs text-[#9BB0A5]">{activeMachineMeta.cols} rolos</div>
+            <div className="text-[11px] sm:text-xs text-[#9BB0A5]">{cols} rolos, {rows} linhas</div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {cascadeWave > 0 && (
-              <div className="flex items-center space-x-1.5 px-3 py-1 bg-[#00d9ff]/20 border border-[#00d9ff] rounded-full text-[#00d9ff] text-xs font-bold">
+              <div key={cascadeWave} className="slots-chip slots-chip--cascade">
                 <Flame className="w-4 h-4 text-orange-400" aria-hidden="true" />
                 <span className="tabular-nums">Cascata {cascadeWave}×</span>
               </div>
             )}
 
             {freeSpinsLeft > 0 && (
-              <div className="flex items-center space-x-1.5 px-3 py-1 bg-amber-500/20 border border-amber-400 rounded-full text-amber-300 text-xs font-bold">
+              <div className="slots-chip slots-chip--free">
                 <Sparkles className="w-4 h-4" aria-hidden="true" />
                 <span className="tabular-nums">Giros grátis {freeSpinsLeft}</span>
               </div>
@@ -548,89 +470,46 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
           </div>
         </div>
 
-        {/* Progressive Jackpot Header Banner */}
-        <div className="relative overflow-hidden rounded-xl border border-amber-500/50 bg-gradient-to-r from-amber-950/40 via-yellow-950/30 to-amber-950/40 p-3 mb-4 shadow-[0_0_25px_rgba(245,184,0,0.2)]">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
-            <div className="flex items-center gap-2.5">
-              <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-500/20 border border-amber-400 text-amber-300">
-                <Trophy className="w-5 h-5 text-amber-400 animate-pulse" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2 justify-center sm:justify-start">
-                  <span className="text-[10px] sm:text-xs font-black uppercase tracking-widest text-amber-400">
-                    Cyber Matrix Jackpot
-                  </span>
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-400/20 text-amber-300 border border-amber-400/40">
-                    Progressivo
-                  </span>
-                </div>
-                <p className="text-[11px] text-[#9BB0A5]">
-                  Acumula 2% a cada giro · 70% vencedor · 30% reserva da casa
-                </p>
-              </div>
+        {/* Jackpot progressivo: só o prêmio em jogo */}
+        <div className="slots-jackpot">
+          <div className="slots-jackpot-name">
+            <Trophy className="w-5 h-5" aria-hidden="true" />
+            <div>
+              <strong>Jackpot progressivo</strong>
+              <span>Pode sair em qualquer giro pago</span>
             </div>
-
-            <div className="flex flex-col items-center sm:items-end">
-              <div className="text-xl sm:text-2xl font-black tabular-nums text-amber-300 drop-shadow-[0_0_12px_rgba(245,184,0,0.6)]">
-                {(jackpotCents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXC
-              </div>
-              <div className="text-[11px] font-semibold text-amber-400/80 tabular-nums">
-                ≈ {(jackpotCents / 100000).toFixed(3)} XNO
-              </div>
-            </div>
+          </div>
+          <div className="slots-jackpot-value">
+            <strong>{jackpotCents ? <><Odometer value={money.format(jackpotCents / 100)} /> MXC</> : '—'}</strong>
+            {jackpotCents > 0 && <span className="tabular-nums">≈ {xno.format(jackpotCents / 100000)} XNO</span>}
           </div>
         </div>
 
-        {/* Reels Grid + SVG Payline Overlay */}
-        <div className="matrix-reels relative max-w-4xl mx-auto p-2 sm:p-3">
-          <div
-            className="grid gap-1.5 sm:gap-3"
-            style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
-          >
+        {/* Rolos e linhas de pagamento */}
+        <div className="matrix-reels relative max-w-4xl mx-auto p-2 sm:p-3" data-anticipation={anticipation || undefined}
+          style={{ '--cols': cols } as CSSProperties}>
+          <div className="reel-area">
+          <div className="reel-grid">
             {currentGrid.map((col, colIdx) => {
-              const isColSpinning = spinningCols[colIdx];
+              const isColSpinning = !!spinningCols[colIdx];
+              const strip = strips[colIdx] ?? [];
               return (
-                <div
-                  key={colIdx}
-                  className={`flex flex-col gap-1.5 sm:gap-3 p-1 sm:p-1.5 rounded-xl bg-black/55 border ${
-                    isColSpinning ? 'border-[#00FF41]/45' : 'border-[#00FF41]/20'
-                  }`}
-                >
-                  {col.map((symId, rowIdx) => {
-                    const meta = getSymbolMeta(symId);
-                    const isWinning = !spinning && isPositionWinning(colIdx, rowIdx);
-
-                    return (
-                      <motion.div
-                        key={`${colIdx}-${rowIdx}-${isColSpinning ? 'spin' : symId}`}
-                        initial={!isColSpinning && !reducedMotion ? { y: -10, opacity: 0.75 } : false}
-                        animate={{ y: 0, opacity: 1 }}
-                        transition={{ type: 'spring', stiffness: 360, damping: 25 }}
-                        className={`h-16 sm:h-24 rounded-xl border-2 flex flex-col items-center justify-center p-1 sm:p-2 text-center select-none relative ${
-                          isWinning
-                            ? 'border-[#00ff41] bg-[#00ff41]/22 shadow-neon-green z-10' + (reducedMotion ? '' : ' win-pulse')
-                            : `${meta.bg} ${isColSpinning ? 'opacity-65' : 'opacity-100'}`
-                        }`}
-                      >
-                        {meta.tier === 'WILD' && (
-                          <span className="hidden sm:inline absolute top-1 right-1 text-[8px] px-1 rounded bg-purple-500 text-white font-bold">
-                            WILD
-                          </span>
-                        )}
-                        {meta.tier === 'SCATTER' && (
-                          <span className="hidden sm:inline absolute top-1 right-1 text-[8px] px-1 rounded bg-amber-400 text-black font-bold">
-                            SCAT
-                          </span>
-                        )}
-                        <div className="mb-0.5 sm:mb-1">
-                          <SlotGlyph symbolId={symId} size="md" />
-                        </div>
-                        <span className="text-[8px] sm:text-[11px] font-bold tracking-tight truncate w-full text-[#F2F7F4]">
-                          {meta.label}
-                        </span>
-                      </motion.div>
-                    );
-                  })}
+                <div key={colIdx} className="reel" data-spinning={isColSpinning} data-turbo={turboMode}>
+                  <div key={`${landings[colIdx] ?? 0}:${cascadeStep}`} className="reel-cells"
+                    data-landed={cascadeStep === 0 || undefined} data-cascade={cascadeStep > 0 || undefined}>
+                    {col.map((symId, rowIdx) => {
+                      const winning = !isColSpinning && isPositionWinning(colIdx, rowIdx);
+                      return <ReelCell key={rowIdx} symbolId={symId} row={rowIdx} winning={winning}
+                        dimmed={!spinning && hasWinningCells && !winning} />;
+                    })}
+                  </div>
+                  {isColSpinning && !reducedMotion && (
+                    <div className="reel-strip" aria-hidden="true">
+                      <div className="reel-strip-inner">
+                        {[...strip, ...strip].map((symId, index) => <ReelCell key={index} symbolId={symId} />)}
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -646,38 +525,35 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
               {winningLines
                 .filter((l) => l.positions.length >= 2 && l.lineIndex >= 0)
                 .slice(0, 5)
-                .map((line, i) => {
-                  const pts = line.positions
-                    .map((p) => `${p.col * 100 + 50},${p.row * 100 + 50}`)
-                    .join(' ');
-                  return (
-                    <polyline
-                      key={i}
-                      points={pts}
-                      fill="none"
-                      stroke="#00FF41"
-                      strokeWidth="3.5"
-                      strokeOpacity="0.75"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  );
-                })}
+                .map((line, i) => (
+                  <polyline
+                    key={`${cascadeStep}-${i}`}
+                    className="payline"
+                    pathLength={1}
+                    points={line.positions.map((p) => `${p.col * 100 + 50},${p.row * 100 + 50}`).join(' ')}
+                    fill="none"
+                    stroke="#00FF41"
+                    strokeWidth="3.5"
+                    strokeOpacity="0.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    vectorEffect="non-scaling-stroke"
+                    style={{ animationDelay: `${i * 90}ms` }}
+                  />
+                ))}
             </svg>
           )}
+          </div>
         </div>
 
-        {/* Win Banner & Line Breakdown */}
+        {/* Resultado do giro */}
         <div className="matrix-stage-footer" aria-live="polite">
           {spinning ? <p className="text-sm">Girando…</p> : lastSeedInfo && lastWinCents === 0 ? <p className="text-sm text-[#b1c0b6]">Giro concluído sem retorno.</p> : !lastSeedInfo && <p className="text-sm text-[#b1c0b6]">Confira o custo e gire os rolos.</p>}
           {lastWinCents > 0 && !spinning && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="mt-4 text-center space-y-2 tabular-nums"
-            >
-              <div className="inline-block px-6 py-2.5 bg-black/95 border-2 border-[#00ff41] rounded-xl shadow-neon-green text-sm sm:text-lg font-black text-[#00ff41]">
-                Retorno {formatMxc(lastWinCents)}
+            <div className="slots-win tabular-nums" data-big={bigWin || undefined}>
+              <div className="slots-win-amount">
+                <span>{bigWin ? 'Grande retorno' : 'Retorno'}</span>
+                <CountUp cents={lastWinCents} format={formatMxc} duration={bigWin ? 1500 : 800} />
               </div>
               {winningLines.length > 0 && (
                 <div className="flex flex-wrap justify-center gap-1.5 text-[10px]">
@@ -686,12 +562,12 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
                       key={i}
                       className="px-2 py-0.5 rounded bg-black/80 border border-[#00FF41]/30 text-[#F2F7F4]"
                     >
-                      {getSymbolMeta(l.symbolId).label} ×{l.count} (+{(l.winCents / 100).toFixed(2)})
+                      {getSymbolMeta(l.symbolId).label} ×{l.count} (+{money.format(l.winCents / 100)})
                     </span>
                   ))}
                 </div>
               )}
-            </motion.div>
+            </div>
           )}
         </div>
       </div>
@@ -740,8 +616,9 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
+              aria-pressed={turboMode}
               onClick={() => {
-                sounds.playClick();
+                sounds.playToggle(!turboMode);
                 setTurboMode((v) => !v);
               }}
               className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-colors focus-ring cursor-pointer ${
@@ -765,7 +642,7 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
                   className="min-h-[44px] px-3.5 py-2 rounded-xl border border-rose-500 bg-rose-950/70 text-rose-300 text-xs font-bold flex items-center gap-1.5 focus-ring cursor-pointer"
                 >
                   <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-                  <span className="tabular-nums">Stop ({autoSpinsLeft === -1 ? '∞' : autoSpinsLeft})</span>
+                  <span className="tabular-nums">Parar ({autoSpinsLeft === -1 ? '∞' : autoSpinsLeft})</span>
                 </button>
               ) : (
                 <button
@@ -778,23 +655,24 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
                   className="min-h-[44px] px-3 py-2 rounded-xl border border-[#00FF41]/25 text-[#F2F7F4] hover:border-[#00FF41] text-xs font-bold flex items-center gap-1.5 transition-colors focus-ring cursor-pointer"
                 >
                   <Repeat className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Auto</span>
+                  <span>Giros automáticos</span>
                 </button>
               )}
 
               {autoMenuOpen && autoSpinsLeft === 0 && (
-                <div className="absolute bottom-12 left-0 sm:right-0 sm:left-auto w-36 p-2 cyber-panel rounded-xl border border-[#00FF41]/40 shadow-neon-green z-40 grid grid-cols-2 gap-1.5 text-xs">
+                <div className="absolute bottom-12 left-0 sm:right-0 sm:left-auto w-40 p-2 cyber-panel rounded-xl border border-[#00FF41]/40 shadow-neon-green z-40 grid grid-cols-2 gap-1.5 text-xs">
                   {[10, 25, 50, -1].map((n) => (
                     <button
                       key={n}
                       type="button"
+                      aria-label={n === -1 ? 'Girar até eu parar' : `${n} giros automáticos`}
                       onClick={() => {
                         setAutoMenuOpen(false);
                         setAutoSpinsLeft(n);
                       }}
                       className="min-h-[38px] py-1.5 rounded-lg border border-[#00FF41]/25 hover:border-[#00FF41] hover:text-[#00FF41] font-bold focus-ring cursor-pointer"
                     >
-                      {n === -1 ? '∞ INF' : `${n}x`}
+                      {n === -1 ? '∞' : `${n}×`}
                     </button>
                   ))}
                 </div>
@@ -811,7 +689,7 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
               </div>
               <div className="text-sm font-extrabold text-[#00ff41]">
                 {freeSpinsLeft > 0
-                  ? `0.00 MXC (${(freeSpinBetCents / 100).toFixed(0)})`
+                  ? `Grátis (aposta de ${formatMxc(freeSpinBetCents)})`
                   : formatMxc(betCents)}
               </div>
             </div>
@@ -836,10 +714,10 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
       </div>
 
       </div>
-      {/* Paytable Modal */}
+      {/* Tabela de pagamentos */}
       {paytableOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/85 backdrop-blur-sm sm:p-4"
+          className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/85 backdrop-blur-sm sm:p-4"
           onClick={() => setPaytableOpen(false)}
         >
           <div
@@ -847,21 +725,22 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
             aria-modal="true"
             aria-labelledby="paytable-title"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl cyber-panel rounded-t-2xl sm:rounded-2xl border border-[#00FF41]/45 p-5 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-6 space-y-4 max-h-[85dvh] overflow-y-auto overscroll-contain"
+            className="slots-dialog w-full max-w-2xl cyber-panel rounded-t-2xl sm:rounded-2xl border border-[#00FF41]/45 p-5 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-6 space-y-4 max-h-[85dvh] overflow-y-auto overscroll-contain"
           >
             <div className="flex items-center justify-between border-b border-[#00FF41]/20 pb-3">
               <h2 id="paytable-title" className="font-display font-bold text-sm sm:text-base text-[#00FF41]">
-                {activeMachineMeta.name.toUpperCase()} — PAYTABLE
+                Tabela de pagamentos · {activeMachineMeta.name}
               </h2>
               <button
                 type="button"
                 onClick={() => setPaytableOpen(false)}
-                aria-label="Close paytable"
+                aria-label="Fechar tabela de pagamentos"
                 className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#9BB0A5] hover:text-white rounded-lg focus-ring cursor-pointer"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
+            <p className="text-xs text-[#9BB0A5]">Multiplicador pago sobre a aposta da linha, conforme a quantidade de símbolos iguais em sequência.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               {(configs?.[machine]?.symbols || []).map((sym: any) => {
                 const meta = getSymbolMeta(sym.id);
@@ -880,13 +759,13 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
                           <span className="text-[9px] px-1 bg-purple-600 rounded">WILD</span>
                         )}
                         {sym.isScatter && (
-                          <span className="text-[9px] px-1 bg-amber-500 text-black rounded">SCATTER</span>
+                          <span className="text-[9px] px-1 bg-amber-500 text-black rounded">BÔNUS</span>
                         )}
                       </div>
                       <div className="text-[11px] text-[#00FF41] mt-1 tabular-nums">
                         {Object.entries(sym.payouts || {})
-                          .map(([cnt, mult]) => `${cnt}×: ${mult}×`)
-                          .join(' • ')}
+                          .map(([cnt, mult]) => `${cnt} iguais: ${Number(mult).toLocaleString('pt-BR')}×`)
+                          .join(' · ')}
                       </div>
                     </div>
                   </div>
@@ -897,61 +776,30 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
         </div>
       )}
 
-      {/* Jackpot Winner Modal */}
-      {jackpotWinModal && (
+      {/* Jackpot: mostra só o que o jogador recebeu */}
+      {jackpotPrizeCents !== null && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4"
+          aria-labelledby="jackpot-title"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 backdrop-blur-md p-4"
         >
-          <div className="relative w-full max-w-lg rounded-2xl border-2 border-amber-400 bg-gradient-to-b from-[#141204] via-[#090b0a] to-[#040805] p-6 text-center shadow-[0_0_50px_rgba(245,184,0,0.4)]">
-            <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-amber-400 bg-amber-500/20 text-amber-300 shadow-[0_0_20px_rgba(245,184,0,0.5)]">
-              <Trophy className="h-8 w-8 text-amber-400" />
+          <div className="slots-dialog slots-jackpot-dialog">
+            <div className="slots-jackpot-trophy"><Trophy className="h-8 w-8" aria-hidden="true" /></div>
+            <h2 id="jackpot-title">Jackpot!</h2>
+            <p>Você levou o jackpot progressivo. O prêmio já está na sua carteira.</p>
+            <div className="slots-jackpot-prize tabular-nums">
+              <span>Seu prêmio</span>
+              <strong>+<CountUp cents={jackpotPrizeCents} format={formatMxc} duration={2200} /></strong>
+              <small>≈ {xno.format(jackpotPrizeCents / 100000)} XNO</small>
             </div>
-
-            <div className="inline-block rounded-full border border-amber-400/50 bg-amber-400/10 px-3 py-1 text-xs font-black uppercase tracking-wider text-amber-300 mb-2">
-              ★ JACKPOT CONQUISTADO ★
-            </div>
-
-            <h2 className="text-2xl sm:text-3xl font-black text-white mb-2">
-              VOCÊ QUEBROU O COFRE!
-            </h2>
-            <p className="text-xs sm:text-sm text-[#9BB0A5] mb-5">
-              Parabéns! Você acertou a bolada máxima e conquistou o grande prêmio do Cyber Matrix!
-            </p>
-
-            <div className="space-y-2.5 rounded-xl border border-amber-500/30 bg-black/60 p-4 text-left mb-6">
-              <div className="flex items-center justify-between text-xs text-[#9BB0A5]">
-                <span>Prêmio Total Acumulado:</span>
-                <span className="font-bold text-white tabular-nums">
-                  {(jackpotWinModal.totalPotCents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} MXC
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-xs text-emerald-400 border-t border-white/10 pt-2">
-                <span className="font-bold">Seu Prêmio (70%):</span>
-                <div className="text-right">
-                  <span className="text-base font-black text-emerald-300 tabular-nums block">
-                    +{(jackpotWinModal.playerPrizeCents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} MXC
-                  </span>
-                  <span className="text-[10px] text-emerald-400/80 tabular-nums">
-                    ≈ {(jackpotWinModal.playerPrizeCents / 100000).toFixed(3)} XNO
-                  </span>
-                </div>
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-[#9BB0A5] border-t border-white/10 pt-2">
-                <span>Reserva do Cassino (30%):</span>
-                <span className="tabular-nums">
-                  {(jackpotWinModal.casinoShareCents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} MXC
-                </span>
-              </div>
-            </div>
-
             <button
               type="button"
-              onClick={() => setJackpotWinModal(null)}
-              className="w-full min-h-[44px] rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 text-black font-extrabold text-sm py-2.5 shadow-[0_0_20px_rgba(245,184,0,0.5)] hover:brightness-110 transition-all cursor-pointer"
+              autoFocus
+              onClick={() => { sounds.playClick(); setJackpotPrizeCents(null); }}
+              className="slots-jackpot-continue focus-ring"
             >
-              RECEBER PRÊMIO & CONTINUAR
+              Continuar jogando
             </button>
           </div>
         </div>
@@ -962,7 +810,7 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
         onClose={() => setFairOpen(false)}
         serverSeed={lastSeedInfo?.serverSeed}
         serverSeedHash={lastSeedInfo?.serverSeedHash}
-        roundSummary={`Slots (${activeMachineMeta.name})`}
+        roundSummary={`Caça-níqueis (${activeMachineMeta.name})`}
       />
     </div>
   );
