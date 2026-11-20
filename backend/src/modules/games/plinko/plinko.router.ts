@@ -27,24 +27,19 @@ router.post('/drop', requireAuth, async (req: AuthenticatedRequest, res: Respons
       return res.status(400).json({ error: 'Bet amount must be strictly positive' });
     }
 
-    const session = await prisma.gameSession.create({
-      data: {
-        userId,
-        gameType: 'PLINKO',
-        variant: `${rows}_${risk}`,
-        mode: mode === 'REAL' ? 'REAL' : 'DEMO',
-        status: 'ACTIVE',
-      },
-    });
-
-    await prisma.$transaction(async (tx) => {
-      await WalletService.deductStake(
-        tx,
-        userId,
-        mode === 'REAL' ? 'REAL' : 'DEMO',
-        BigInt(betAmount),
-        session.id
-      );
+    // Sessão e débito na mesma transação: sem saldo, nada fica gravado.
+    const session = await prisma.$transaction(async (tx) => {
+      const created = await tx.gameSession.create({
+        data: {
+          userId,
+          gameType: 'PLINKO',
+          variant: `${rows}_${risk}`,
+          mode: mode === 'REAL' ? 'REAL' : 'DEMO',
+          status: 'ACTIVE',
+        },
+      });
+      await WalletService.deductStake(tx, userId, mode === 'REAL' ? 'REAL' : 'DEMO', BigInt(betAmount), created.id);
+      return created;
     });
 
     const result = PlinkoEngine.drop({

@@ -5,7 +5,9 @@ import Link from 'next/link';
 import apiRequest from '../../lib/api';
 import { formatMxc } from '../../lib/format';
 import { useCasinoStore } from '../../lib/store';
+import { tableFor } from '../../lib/catalog';
 import ProvablyFairModal from '../../components/ui/ProvablyFairModal';
+import HistorySummary from '../../components/ui/HistorySummary';
 
 const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const games: Record<string, string> = {
@@ -65,8 +67,11 @@ export default function HistoryPage() {
     if (!token) return;
     const controller = new AbortController();
     setRequest('loading');
-    const query = new URLSearchParams({ limit: '80', mode, days });
-    if (view === 'rounds') query.set('game', game);
+    // Filtro vazio não vai na consulta: "Todos" é a ausência do parâmetro.
+    const query = new URLSearchParams({ limit: '80' });
+    if (mode) query.set('mode', mode);
+    if (days) query.set('days', days);
+    if (view === 'rounds' && game) query.set('game', game);
     const endpoint = view === 'rounds' ? '/games/history' : '/wallet/ledger';
     apiRequest(`${endpoint}?${query}`, { signal: controller.signal }, token).then((result) => {
       if (controller.signal.aborted) return;
@@ -85,6 +90,7 @@ export default function HistoryPage() {
       <h1 className="club-page-title font-display text-2xl font-bold text-white sm:text-3xl">Histórico</h1>
       {token ? (
         <>
+          <HistorySummary token={token} mode={mode} refresh={refresh} />
           <div className="flex flex-wrap gap-2">
             {[['rounds', 'Rodadas'], ['ledger', 'Extrato']].map(([value, label]) => (
               <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)}
@@ -126,7 +132,7 @@ export default function HistoryPage() {
                   </summary>
                   <div className="space-y-2 border-t border-emerald-900 px-4 py-3 text-sm text-[#abbeb3]">
                     <p>Aposta {formatMxc(round.betAmount)} · Retorno total {formatMxc(round.winAmount)}</p>
-                    <p>Variante {round.variant} · Rodada concluída</p>
+                    <p>{tableFor(round.gameType.toLowerCase(), round.variant)?.name ?? `Variante ${round.variant}`} · Rodada concluída</p>
                     {typeof round.roundData?.multiplier === 'number' && <p>Multiplicador {round.roundData.multiplier.toLocaleString('pt-BR')}×</p>}
                     {typeof round.roundData?.cashedOutMultiplier === 'number' && <p>Retirada a {round.roundData.cashedOutMultiplier.toLocaleString('pt-BR')}×</p>}
                     <p className="break-all">ID {round.sessionId}</p>

@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import blackjackRouter from './blackjack/blackjack.router';
 import rouletteRouter from './roulette/roulette.router';
 import slotsRouter from './slots/slots.router';
@@ -92,72 +93,129 @@ router.get('/pulse', async (_req: Request, res: Response) => {
 });
 
 /**
- * Aggregated personal telemetry stats for authenticated user
+ * Estatísticas pessoais do jogador, agregadas no banco: totais, quebra por jogo e resultado diário dos últimos 30 dias.
+ * `mode=DEMO|REAL` restringe a um saldo; sem o parâmetro, soma os dois.
  */
 router.get('/stats/me', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.user!.userId;
-    const rounds = await prisma.gameRound.findMany({
-      where: {
-        session: { userId },
-      },
-      include: {
-        session: {
-          select: { gameType: true },
-        },
-      },
-    });
+    const mode = req.query.mode === 'DEMO' || req.query.mode === 'REAL' ? req.query.mode : null;
+    const byMode = mode ? Prisma.sql`AND s."mode" = ${mode}` : Prisma.empty;
 
-    const totalRounds = rounds.length;
-    let wins = 0;
-    let totalWageredCents = 0;
-    let totalWonCents = 0;
-    let biggestWinCents = 0;
-    let biggestMultiplier = 0;
-    const gameCounts: Record<string, number> = {};
+    const [games, daily] = await Promise.all([
+      prisma.$queryRaw<{ gameType: string; rounds: number; wins: number; wagered: bigint; won: bigint; biggest: bigint; best: number | null }[]>`
+        SELECT s."gameType",
+               COUNT(*)::int AS rounds,
+               COUNT(*) FILTER (WHERE r."winAmount" > 0)::int AS wins,
+               COALESCE(SUM(r."betAmount"), 0)::bigint AS wagered,
+               COALESCE(SUM(r."winAmount"), 0)::bigint AS won,
+               COALESCE(MAX(r."winAmount"), 0)::bigint AS biggest,
+               MAX(CASE WHEN r."betAmount" > 0 THEN r."winAmount"::float8 / r."betAmount" END) AS best
+        FROM "GameRound" r JOIN "GameSession" s ON s."id" = r."sessionId"
+        WHERE s."userId" = ${userId} ${byMode}
+        GROUP BY s."gameType"
+        ORDER BY rounds DESC`,
+      prisma.$queryRaw<{ day: Date; rounds: number; net: bigint }[]>`
+        SELECT date_trunc('day', r."createdAt") AS day,
+               COUNT(*)::int AS rounds,
+               COALESCE(SUM(r."winAmount" - r."betAmount"), 0)::bigint AS net
+        FROM "GameRound" r JOIN "GameSession" s ON s."id" = r."sessionId"
+        WHERE s."userId" = ${userId} ${byMode} AND r."createdAt" >= NOW() - INTERVAL '30 days'
+        GROUP BY 1
+        ORDER BY 1`,
+    ]);
 
-    for (const r of rounds) {
-      const bet = Number(r.betAmount);
-      const win = Number(r.winAmount);
-      totalWageredCents += bet;
-      totalWonCents += win;
-      if (win > 0) wins++;
-      if (win > biggestWinCents) biggestWinCents = win;
-      if (bet > 0) {
-        const mult = win / bet;
-        if (mult > biggestMultiplier) biggestMultiplier = mult;
-      }
-      const gType = r.session?.gameType || 'UNKNOWN';
-      gameCounts[gType] = (gameCounts[gType] || 0) + 1;
-    }
-
-    let favoriteGame = 'BLACKJACK';
-    let maxCount = 0;
-    for (const [game, count] of Object.entries(gameCounts)) {
-      if (count > maxCount) {
-        maxCount = count;
-        favoriteGame = game;
-      }
-    }
-
-    const winRatePercent =
-      totalRounds > 0 ? parseFloat(((wins / totalRounds) * 100).toFixed(1)) : 0;
+    const totalRounds = games.reduce((sum, game) => sum + game.rounds, 0);
+    const wins = games.reduce((sum, game) => sum + game.wins, 0);
+    const totalWageredCents = games.reduce((sum, game) => sum + Number(game.wagered), 0);
+    const totalWonCents = games.reduce((sum, game) => sum + Number(game.won), 0);
 
     return res.json({
       stats: {
         totalRounds,
         wins,
-        winRatePercent,
+        winRatePercent: totalRounds > 0 ? parseFloat(((wins / totalRounds) * 100).toFixed(1)) : 0,
         totalWageredCents,
         totalWonCents,
         netProfitCents: totalWonCents - totalWageredCents,
-        biggestWinCents,
-        biggestMultiplier: parseFloat(biggestMultiplier.toFixed(2)),
-        favoriteGame,
+        biggestWinCents: games.reduce((max, game) => Math.max(max, Number(game.biggest)), 0),
+        biggestMultiplier: parseFloat(games.reduce((max, game) => Math.max(max, game.best ?? 0), 0).toFixed(2)),
+        favoriteGame: games[0]?.gameType ?? 'BLACKJACK',
       },
+      byGame: games.map((game) => ({
+        gameType: game.gameType,
+        rounds: game.rounds,
+        wins: game.wins,
+        wageredCents: Number(game.wagered),
+        wonCents: Number(game.won),
+      })),
+      daily: daily.map((row) => ({ day: row.day.toISOString().slice(0, 10), rounds: row.rounds, netCents: Number(row.net) })),
     });
   } catch (err: any) {
-    return res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: 'Não foi possível calcular as estatísticas.' });
+  }
+});
+
+/**
+ * Ranking público por período: maiores prêmios, maiores multiplicadores e quem mais jogou.
+ * Resposta guardada por 30 s para cada combinação de período e modo.
+ */
+const PERIODS: Record<string, number> = { '24h': 1, '7d': 7, '30d': 30 };
+const leaderboardCache = new Map<string, { at: number; data: unknown }>();
+router.get('/leaderboard', async (req: Request, res: Response) => {
+  try {
+    const period = typeof req.query.period === 'string' && Object.hasOwn(PERIODS, req.query.period) ? req.query.period : '7d';
+    const mode = req.query.mode === 'REAL' ? 'REAL' : 'DEMO';
+    const key = `${period}:${mode}`;
+    const cached = leaderboardCache.get(key);
+    if (cached && Date.now() - cached.at < 30000) return res.json(cached.data);
+
+    const since = new Date(Date.now() - PERIODS[period] * 86400000);
+    type Row = { id: string; username: string; gameType: string; variant: string; betAmount: bigint; winAmount: bigint; createdAt: Date };
+    const entry = (row: Row) => ({
+      id: row.id,
+      username: row.username,
+      gameType: row.gameType,
+      variant: row.variant,
+      betCents: Number(row.betAmount),
+      winCents: Number(row.winAmount),
+      multiplier: Number(row.betAmount) > 0 ? parseFloat((Number(row.winAmount) / Number(row.betAmount)).toFixed(2)) : 0,
+      createdAt: row.createdAt,
+    });
+
+    const [topWins, topMultipliers, mostActive] = await Promise.all([
+      prisma.$queryRaw<Row[]>`
+        SELECT r."id", u."username", s."gameType", s."variant", r."betAmount", r."winAmount", r."createdAt"
+        FROM "GameRound" r JOIN "GameSession" s ON s."id" = r."sessionId" JOIN "User" u ON u."id" = s."userId"
+        WHERE r."createdAt" >= ${since} AND s."mode" = ${mode} AND r."winAmount" > 0
+        ORDER BY r."winAmount" DESC, r."createdAt" DESC
+        LIMIT 10`,
+      prisma.$queryRaw<Row[]>`
+        SELECT r."id", u."username", s."gameType", s."variant", r."betAmount", r."winAmount", r."createdAt"
+        FROM "GameRound" r JOIN "GameSession" s ON s."id" = r."sessionId" JOIN "User" u ON u."id" = s."userId"
+        WHERE r."createdAt" >= ${since} AND s."mode" = ${mode} AND r."betAmount" >= 100 AND r."winAmount" > r."betAmount"
+        ORDER BY (r."winAmount"::float8 / r."betAmount") DESC, r."winAmount" DESC
+        LIMIT 10`,
+      prisma.$queryRaw<{ username: string; rounds: number; wagered: bigint }[]>`
+        SELECT u."username", COUNT(*)::int AS rounds, COALESCE(SUM(r."betAmount"), 0)::bigint AS wagered
+        FROM "GameRound" r JOIN "GameSession" s ON s."id" = r."sessionId" JOIN "User" u ON u."id" = s."userId"
+        WHERE r."createdAt" >= ${since} AND s."mode" = ${mode}
+        GROUP BY u."username"
+        ORDER BY rounds DESC, wagered DESC
+        LIMIT 10`,
+    ]);
+
+    const data = {
+      period,
+      mode,
+      topWins: topWins.map(entry),
+      topMultipliers: topMultipliers.map(entry),
+      mostActive: mostActive.map((row) => ({ username: row.username, rounds: row.rounds, wageredCents: Number(row.wagered) })),
+    };
+    leaderboardCache.set(key, { at: Date.now(), data });
+    return res.json(data);
+  } catch (err: any) {
+    return res.status(500).json({ error: 'Ranking indisponível.' });
   }
 });
 
@@ -207,6 +265,8 @@ function playerRoundData(roundData: unknown): unknown {
   };
 }
 
+const GAME_TYPES = new Set(['BLACKJACK', 'ROULETTE', 'SLOTS', 'MINES', 'CRASH', 'PLINKO']);
+
 /**
  * User game round history
  */
@@ -214,7 +274,9 @@ router.get('/history', requireAuth, async (req: AuthenticatedRequest, res: Respo
   try {
     const limit = Math.min(100, Math.max(1, Number.parseInt(String(req.query.limit), 10) || 30));
     const mode = req.query.mode === 'DEMO' || req.query.mode === 'REAL' ? req.query.mode : undefined;
-    const gameType = typeof req.query.game === 'string' ? req.query.game : undefined;
+    // Só nomes de jogo conhecidos filtram; vazio ou desconhecido significa "todos".
+    const requestedGame = typeof req.query.game === 'string' ? req.query.game.toUpperCase() : '';
+    const gameType = GAME_TYPES.has(requestedGame) ? requestedGame : undefined;
     const days = req.query.days === '7' ? 7 : req.query.days === '30' ? 30 : undefined;
     const rounds = await prisma.gameRound.findMany({
       where: {
