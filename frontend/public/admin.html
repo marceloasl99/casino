@@ -678,6 +678,11 @@
     if (value == null || value === '' || !Number.isFinite(n)) return '–';
     return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' MXC';
   }
+  /** Mesmo valor, sem a unidade (colunas que já dizem MXC no cabeçalho). */
+  function fmtNumber(value) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '–';
+  }
   function fmtDate(d) {
     if (!d) return '–';
     return new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -787,7 +792,7 @@
     const blocks = h.blockCount || {};
     const count = Number(blocks.count || 0);
     const cemented = Number(blocks.cemented || 0);
-    const pct = count > 0 ? Math.min(100, Math.round(cemented / count * 100)) : 0;
+    const pct = count > 0 ? Math.min(100, Math.floor(cemented / count * 1000) / 10) : 0;
     const wallet = h.walletInfo;
     el.innerHTML = `
       <div class="grid-stats" style="margin-bottom:14px;">
@@ -798,7 +803,7 @@
         <div class="stat-box"><div class="stat-label">Saldo da carteira do nó</div><div class="stat-value" style="font-size:.95rem;">${wallet ? esc(wallet.balanceXno) + ' XNO' : '–'}</div></div>
         <div class="stat-box"><div class="stat-label">Contas na carteira</div><div class="stat-value">${wallet ? Number(wallet.accountsCount).toLocaleString('pt-BR') : '–'}</div></div>
       </div>
-      <div class="stat-label" style="margin-bottom:4px;">Confirmados sobre recebidos: ${pct}%</div>
+      <div class="stat-label" style="margin-bottom:4px;">Confirmados sobre recebidos: ${pct.toLocaleString('pt-BR')}%</div>
       <div class="sync-bar-wrap"><div class="sync-bar" style="width:${pct}%"></div></div>
       <p class="muted" style="margin-top:6px;font-size:.78rem;">RPC: <span class="mono">${esc(cfg.rpcUrl || '–')}</span></p>
     `;
@@ -913,8 +918,8 @@
         <td>${u.email ? `<span class="mail">${esc(u.email)}</span> ` : ''}${emailTag(u)}
           ${u.pendingEmail ? `<span class="cell-sub">troca pedida para ${esc(u.pendingEmail)}</span>` : ''}</td>
         <td>${statusTag(u)}${u.blockedReason ? `<span class="cell-sub">${esc(u.blockedReason)}</span>` : ''}</td>
-        <td>${esc(u.realBalanceMxc)}</td>
-        <td>${esc(u.demoBalanceMxc)}</td>
+        <td>${fmtNumber(u.realBalanceMxc)}</td>
+        <td>${fmtNumber(u.demoBalanceMxc)}</td>
         <td>
           ${addr ? `<span class="mono" title="${esc(addr)}">${esc(short)}</span>
           <button class="btn-sm" style="margin-left:4px;" data-act="copy" data-text="${esc(addr)}" aria-label="Copiar endereço">📋</button>
