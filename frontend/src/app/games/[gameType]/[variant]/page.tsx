@@ -4,10 +4,14 @@ import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { ArrowLeft, ArrowUpRight, ChevronDown, CircleHelp, Maximize, Minimize } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, ChevronDown, CircleHelp, Maximize, Minimize, Star } from 'lucide-react';
 import { useCasinoStore } from '../../../../lib/store';
 import { useReducedMotion } from '../../../../lib/motion';
 import { formatMxc } from '../../../../lib/format';
+import { tableFor } from '../../../../lib/catalog';
+import { useLibrary } from '../../../../lib/library';
+import sounds from '../../../../lib/sound';
+import CountUp from '../../../../components/fx/CountUp';
 import './games.css';
 
 const BlackjackTable = dynamic(() => import('../../../../components/casino/BlackjackTable'));
@@ -91,6 +95,14 @@ export default function GamePage() {
   };
   const variant = params.variant.toLowerCase();
   const game = Object.hasOwn(games, gameType) ? games[gameType as keyof typeof games] : null;
+  const table = tableFor(gameType, variant);
+  const favorite = useLibrary((state) => !!table && state.favorites.includes(table.href));
+  const libraryReady = useLibrary((state) => state.ready);
+  const tableHref = table?.href;
+  // Registra a visita para os atalhos "jogadas por último" do lobby e do painel lateral.
+  useEffect(() => {
+    if (libraryReady && tableHref) useLibrary.getState().visit(tableHref);
+  }, [libraryReady, tableHref]);
 
   if (!game) {
     return <div className="matrix-game space-y-3"><Link href="/lobby">Voltar ao lobby</Link><h1>Jogo indisponível</h1></div>;
@@ -99,7 +111,7 @@ export default function GamePage() {
   const login = `/login?next=${encodeURIComponent(`/games/${gameType}/${variant}`)}`;
 
   return (
-    <div className="matrix-game" ref={frame} data-expanded={expanded} data-motion={reducedMotion ? "reduced" : "full"} data-game={gameType} style={{ '--game-accent': game.color, '--game-art': `url(/matrix/art/${gameType}.webp)` } as CSSProperties}>
+    <div className="matrix-game" ref={frame} data-expanded={expanded} data-motion={reducedMotion ? "reduced" : "full"} data-game={gameType} style={{ '--game-accent': game.color, '--game-art': `url(/matrix/art/${gameType}.webp)`, '--table-art': table ? `url(${table.art}.webp)` : `url(/matrix/art/${gameType}.webp)` } as CSSProperties}>
       {dev && expanded && <div role="status" className="dev-bar">AMBIENTE DEV · Créditos de teste sem valor real</div>}
       <div className="matrix-game-navigation">
         <Link href="/lobby" className="matrix-back focus-ring"><ArrowLeft size={17} aria-hidden="true" /> Lobby</Link>
@@ -125,12 +137,20 @@ export default function GamePage() {
         <div className="matrix-game-title">
           <span className="matrix-game-icon"><img src={`/matrix/art/${gameType}.webp`} alt="" /></span>
           <div className="min-w-0">
-            <p className="matrix-mode"><span aria-hidden="true" /> {mode === 'REAL' ? 'Modo real' : 'Demonstração'}</p>
-            <h1>{game.title}</h1>
+            <p className="matrix-mode"><span aria-hidden="true" /> {mode === 'REAL' ? 'Modo real' : 'Demonstração'}{table ? ` · ${game.label}` : ''}</p>
+            <h1>{table?.name ?? game.title}</h1>
+            {table && <p className="matrix-table-blurb">{table.blurb}</p>}
           </div>
+          {table && (
+            <button type="button" className="matrix-favorite focus-ring" aria-pressed={favorite}
+              aria-label={favorite ? `Tirar ${table.name} das favoritas` : `Marcar ${table.name} como favorita`}
+              onClick={() => sounds.playToggle(useLibrary.getState().toggleFavorite(table.href))}>
+              <Star size={18} aria-hidden="true" fill={favorite ? 'currentColor' : 'none'} />
+            </button>
+          )}
         </div>
         {token && <Link href="/wallet" className="matrix-balance focus-ring">
-          <span>{mode === 'REAL' ? 'Saldo real' : 'Saldo demo'}</span><strong>{formatMxc(mode === 'REAL' ? realBalance : demoBalance)}</strong>
+          <span>{mode === 'REAL' ? 'Saldo real' : 'Saldo demo'}</span><strong><CountUp cents={mode === 'REAL' ? realBalance : demoBalance} format={formatMxc} duration={650} /></strong>
         </Link>}
         {!token && <div className="matrix-preview">
           <Link href={login} className="matrix-primary focus-ring">Entrar para jogar <ArrowUpRight size={17} aria-hidden="true" /></Link>

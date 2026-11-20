@@ -728,3 +728,45 @@ body:has(.matrix-game[data-expanded=true]) { overflow:hidden; }
 .crash-live-payout { display: grid; gap: .15rem; font-size: .875rem; color: #d7e8ea; }
 .crash-live-payout strong { color: #fff; font-family: 'JetBrains Mono', ui-monospace, monospace; }
 .crash-live-payout span { font-size: .75rem; color: #9fb9bb; }
+
+/* ── v6.0: mines ───────────────────────────────────────────────────────────── */
+.matrix-tile { transition: border-color var(--dur-press), background var(--dur-press), transform var(--dur-press); }
+.matrix-tile:enabled:hover { transform: translateY(-2px); }
+.matrix-tile:enabled:active { transform: translateY(1px) scale(.97); }
+.matrix-game[data-motion=full] .matrix-tile[data-state=safe] { animation: tile-flip .34s var(--ease-out); }
+.matrix-game[data-motion=full] .matrix-tile[data-state=mine],
+.matrix-game[data-motion=full] .matrix-tile[data-state=unused] { animation: tile-flip .34s var(--ease-out) backwards; animation-delay: calc(var(--d, 0) * 55ms); }
+.matrix-game[data-motion=full] .matrix-tile[data-state=hit] { animation: tile-hit .55s var(--ease-out); }
+.matrix-game[data-motion=full] .matrix-mines-board[data-over=hit] { animation: crash-shake .42s var(--ease-out); }
+@keyframes tile-flip { from { transform: perspective(420px) rotateY(88deg) scale(.92); filter: brightness(1.7); } }
+@keyframes tile-hit { 0% { transform: scale(.82); } 35% { transform: scale(1.2); box-shadow: 0 0 40px #ff5472; } 100% { transform: none; } }
+.matrix-tile[data-state=safe]::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle, #b9ffd04d, transparent 65%);
+}
+.matrix-tile { position: relative; }
+.matrix-game[data-motion=full] .matrix-tile[data-state=safe]::after { animation: tile-glint .6s var(--ease-out); }
+@keyframes tile-glint { 30% { opacity: 1; transform: scale(1.25); } 100% { opacity: 0; transform: scale(1.6); } }
+.mines-ladder { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--game-line); border-radius: 10px; background: #06110c; }
+.mines-ladder div { display: grid; gap: .1rem; padding: .5rem .6rem; min-width: 0; }
+.mines-ladder div + div { border-left: 1px solid var(--game-line); }
+.mines-ladder dt { font-size: .6875rem; color: var(--game-muted); }
+.mines-ladder dd { font: 700 .95rem/1.2 'JetBrains Mono', ui-monospace, monospace; color: var(--game-text); }
+.mines-ladder div[data-current] dd { color: var(--game-accent); }
+.matrix-game[data-motion=full] .mines-ladder div[data-current] dd { animation: pop-in .3s var(--ease-spring); }
+
+/* ── v6.0: cabeçalho da mesa com a capa própria ──────────────────────────── */
+.matrix-game-heading::before {
+  background-image: linear-gradient(90deg, #08110ef7 26%, #08110ea6 58%, #08110e40), var(--table-art);
+  background-size: cover, min(44rem, 66%) auto; background-repeat: no-repeat; background-position: center, right 46%; opacity: .92;
+}
+@media (min-width: 768px) { .matrix-game-heading { padding-block: .85rem; } }
+@media (max-width: 767px) {
+  .matrix-game-heading::before { background-image: linear-gradient(90deg, #08110efa 38%, #08110ecc), var(--table-art); background-size: cover, 80% auto; }
+  .matrix-table-blurb { display: none; }
+}
+.matrix-table-blurb { margin-top: .15rem; font-size: .8125rem; color: var(--game-muted); }
+.matrix-favorite { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 999px; border: 1px solid var(--game-line); background: #06100cb3; color: var(--game-muted); transition: color var(--dur-press), transform var(--dur-small) var(--ease-spring); }
+.matrix-favorite:hover { color: var(--game-text); }
+.matrix-favorite[aria-pressed=true] { color: #edcf85; border-color: #7a6222; }
+.matrix-favorite:active { transform: scale(.88); }

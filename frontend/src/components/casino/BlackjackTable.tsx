@@ -10,6 +10,7 @@ import apiRequest from '../../lib/api';
 import sounds from '../../lib/sound';
 import haptics from '../../lib/haptics';
 import ProvablyFairModal from '../ui/ProvablyFairModal';
+import CountUp from '../fx/CountUp';
 import { Play, Shield, Split, Zap, Flag, ShieldCheck, RotateCcw, Plus, Minus } from 'lucide-react';
 
 interface Card {
@@ -26,6 +27,12 @@ interface PlayerHand {
   isSoft: boolean;
   payoutCents: number;
 }
+
+const STATUS_LABEL: Record<string, string> = {
+  STOOD: 'Parou', BUST: 'Estourou', BLACKJACK: 'Blackjack', SURRENDERED: 'Rendeu-se', PUSH: 'Empate', WON: 'Ganhou', LOST: 'Perdeu',
+};
+const DEAL_STEP = 0.14; // segundos entre uma carta e a próxima na distribuição
+const DRAW_STEP = 0.32; // segundos entre as cartas que a mesa compra no fim
 
 interface BlackjackState {
   sessionId: string;
@@ -64,6 +71,15 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
   const [error, setError] = useState<string | null>(null);
   const [terminalLogs, setTerminalLogs] = useState<string[]>([]);
   const [fairOpen, setFairOpen] = useState(false);
+  // A faixa de resultado só aparece depois que as cartas da mesa terminam de sair.
+  const [settledId, setSettledId] = useState<string | null>(null);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const sawHidden = useRef<string | null>(null);
+  const later = useCallback((callback: () => void, ms: number) => { timers.current.push(setTimeout(callback, ms)); }, []);
+  useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach(clearTimeout);
+  }, []);
 
   const addLog = useCallback((msg: string) => {
     setTerminalLogs((prev) => [...prev.slice(-15), `[${new Date().toLocaleTimeString()}] ${msg}`]);
@@ -77,6 +93,7 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
         if (!controller.signal.aborted && res.session) {
           setGame(res.session);
           setVariant(res.session.variant);
+          if (res.session.isGameOver) setSettledId(res.session.sessionId);
         }
       })
       .catch(() => {});
@@ -106,8 +123,10 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
         (h) => h.cards.length === 2 && h.score === 21 && h.status === 'WON'
       );
 
-      if (totalPayout > 0) {
-        sounds.playWin();
+      if (totalPayout > totalBet) {
+        if (hasBlackjack) sounds.playBigWin();
+        else sounds.playWin();
+        haptics.win();
         if (!reducedMotion && (hasBlackjack || totalPayout >= totalBet * 2)) {
           confetti({
             particleCount: hasBlackjack ? 85 : 50,
@@ -116,11 +135,25 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
             colors: ['#00FF41', '#00D9FF', '#F5B800'],
           });
         }
+      } else if (totalPayout > 0) {
+        sounds.playNotify();
       } else {
         sounds.playLoss();
       }
     },
     [reducedMotion]
+  );
+
+  /** Agenda os sons das cartas e mostra o resultado quando a última carta chega à mesa. */
+  const settle = useCallback(
+    (session: BlackjackState, waitMs: number) => {
+      if (!session.isGameOver) return;
+      later(() => {
+        setSettledId(session.sessionId);
+        celebrateIfBig(session);
+      }, reducedMotion ? 0 : waitMs);
+    },
+    [later, celebrateIfBig, reducedMotion]
   );
 
   const handleDeal = useCallback(
@@ -131,7 +164,7 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
       setError(null);
       try {
         const activeBets = (overrideBets || handBets).filter((b) => b > 0);
-        if (activeBets.length === 0) throw new Error('Please select a bet amount');
+        if (activeBets.length === 0) throw new Error('Escolha o valor da aposta.');
 
         setLastBets(activeBets);
         addLog(
@@ -151,13 +184,18 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
         });
 
         setGame(res.session);
-        sounds.playCardDeal();
+        setSettledId(null);
+        // Uma batida por carta, no mesmo ritmo em que elas saem do baralho.
+        const dealt = res.session.hands.length * 2 + 2;
+        for (let n = 0; n < dealt; n++) {
+          later(() => { sounds.playCardDeal(n % 2 ? 0.25 : -0.25); haptics.cardDeal(); }, reducedMotion ? 0 : n * DEAL_STEP * 1000);
+        }
         await fetchWallet();
 
         if (res.session.isGameOver) {
           const totalPayout = res.session.hands.reduce((acc: number, h: any) => acc + h.payoutCents, 0);
           addLog(`ROUND RESOLVED: Payout ${(totalPayout / 100).toFixed(2)} MXC`);
-          celebrateIfBig(res.session);
+          settle(res.session, dealt * DEAL_STEP * 1000 + 350);
         }
       } catch (err: any) {
         if (err.message?.includes('already have an active')) {
@@ -167,8 +205,8 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
               setGame(current.session);
               addToast({
                 type: 'info',
-                title: 'ACTIVE HAND RESTORED',
-                message: 'Recovered your in-progress Blackjack hand.',
+                title: 'Mão em andamento recuperada',
+                message: 'Continue a rodada de blackjack de onde parou.',
               });
               return;
             }
@@ -176,12 +214,13 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
             // Fall through
           }
         }
-        setError(err.message || 'Deal failed');
+        sounds.playError();
+        setError(err.message || 'Não foi possível distribuir as cartas. Tente de novo.');
       } finally {
         setLoading(false);
       }
     },
-    [token, loading, handBets, variant, mode, clientSeed, fetchWallet, addLog, celebrateIfBig, addToast]
+    [token, loading, handBets, variant, mode, clientSeed, fetchWallet, addLog, settle, later, reducedMotion, addToast]
   );
 
   const handleAction = useCallback(
@@ -199,9 +238,15 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
 
         setGame(res.session);
         if (action === 'hit' || action === 'double' || action === 'split') {
-          sounds.playCardDeal();
-        } else {
-          sounds.playCardFlip();
+          sounds.playCardDeal(0.2);
+        }
+        // Quando a rodada termina, a mesa vira a carta fechada e compra as que faltam, uma por vez.
+        const dealerDraws = res.session.isGameOver ? Math.max(0, res.session.dealerCards.length - 2) : 0;
+        if (res.session.isGameOver) {
+          later(() => sounds.playCardFlip(-0.2), reducedMotion ? 0 : 150);
+          for (let n = 0; n < dealerDraws; n++) {
+            later(() => sounds.playCardDeal(-0.2), reducedMotion ? 0 : 450 + n * DRAW_STEP * 1000);
+          }
         }
 
         if (action === 'double' || action === 'split' || res.session.isGameOver) {
@@ -215,15 +260,16 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
           } else {
             addLog('DEALER FINISHED: House prevailed.');
           }
-          celebrateIfBig(res.session);
+          settle(res.session, 550 + dealerDraws * DRAW_STEP * 1000 + 300);
         }
       } catch (err: any) {
-        setError(err.message || `Action ${action} failed`);
+        sounds.playError();
+        setError(err.message || 'Não foi possível concluir a jogada. Tente de novo.');
       } finally {
         setLoading(false);
       }
     },
-    [token, loading, game, fetchWallet, addLog, celebrateIfBig]
+    [token, loading, game, fetchWallet, addLog, settle, later, reducedMotion]
   );
 
   useEffect(() => {
@@ -285,13 +331,21 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
 
   const theme = getThemeStyles();
 
-  const renderCard = (card: Card, key: string | number, idx: number, compactOverlap = false) => {
+  const renderCard = (card: Card, key: string | number, delay: number, compactOverlap = false, flip = false) => {
+    // As cartas voam do baralho, no canto superior direito, e encaixam com um leve giro.
+    // A carta fechada da mesa, ao ser revelada, vira no lugar.
     const motionProps = reducedMotion
       ? {}
+      : flip
+      ? {
+          initial: { rotateY: 92, scale: 1.06 },
+          animate: { rotateY: 0, scale: 1 },
+          transition: { duration: 0.3, ease: 'easeOut' as const },
+        }
       : {
-          initial: { opacity: 0, y: -14, scale: 0.92 },
-          animate: { opacity: 1, y: 0, scale: 1 },
-          transition: { duration: 0.2, delay: idx * 0.04 },
+          initial: { opacity: 0, x: 80, y: -96, rotate: 18, scale: 0.84 },
+          animate: { opacity: 1, x: 0, y: 0, rotate: 0, scale: 1 },
+          transition: { type: 'spring' as const, stiffness: 250, damping: 24, delay },
         };
 
     const overlapClass = compactOverlap ? '-ml-3 first:ml-0 sm:ml-0' : '';
@@ -365,6 +419,13 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
     if (hand) track.scrollLeft = hand.offsetLeft - (track.clientWidth - hand.clientWidth) / 2;
   }, [game?.activeHandIndex]);
 
+  if (game?.dealerHidden) sawHidden.current = game.sessionId;
+  const seats = game ? game.hands.length : 1;
+  const settled = !!game?.isGameOver && settledId === game.sessionId;
+  /** Atraso de entrada: na distribuição, uma carta por vez em volta da mesa; depois, só as compras da mesa esperam. */
+  const dealDelay = (cardIndex: number, seat: number) => (cardIndex < 2 ? (cardIndex * (seats + 1) + seat) * DEAL_STEP : 0);
+  const dealerDelay = (cardIndex: number) => (cardIndex < 2 ? dealDelay(cardIndex, seats) : 0.4 + (cardIndex - 2) * DRAW_STEP);
+
   const activeHand = game && !game.isGameOver ? game.hands[game.activeHandIndex] : null;
   const totalPayout = game ? game.hands.reduce((a, b) => a + b.payoutCents, 0) : 0;
   const totalBet = game && !game.isGameOver
@@ -395,13 +456,16 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
           <div className="flex items-center space-x-2 bg-black/75 px-4 py-1.5 rounded-full border border-[#00ff41]/35 text-xs tabular-nums">
             <span className="text-[#9BB0A5]">Mesa</span>
             <span className="text-[#00ff41] font-bold text-sm">
-              {game ? (game.dealerHidden ? `Visível ${game.dealerScore}` : game.dealerScore) : '--'}
+              {game ? (game.dealerHidden ? `Visível ${game.dealerScore}` : !game.isGameOver || settled ? game.dealerScore : '…') : '--'}
             </span>
           </div>
 
           <div className="matrix-card-row flex items-center justify-center gap-1 sm:gap-2.5">
             {game && game.dealerCards.length > 0 ? (
-              game.dealerCards.map((c, idx) => renderCard(c, `dealer-${idx}`, idx, game.dealerCards.length >= 4))
+              game.dealerCards.map((c, idx) => renderCard(
+                c, `dealer-${game.sessionId}-${idx}-${c.value === '?' ? 'back' : 'face'}`, dealerDelay(idx), game.dealerCards.length >= 4,
+                idx === 1 && c.value !== '?' && sawHidden.current === game.sessionId,
+              ))
             ) : (
               <div className="matrix-deck" aria-label="Baralho pronto">
                 <i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" />
@@ -412,18 +476,16 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
 
         {/* Status Banner */}
         <div aria-live="polite" className="relative z-10 text-center my-3">
-          {game?.isGameOver && (
+          {settled && (
             <motion.div
-              initial={{ opacity: 0, scale: 0.92 }}
+              initial={reducedMotion ? false : { opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="inline-block px-5 py-2.5 bg-black/95 border-2 border-[#00ff41] rounded-xl shadow-neon-green text-xs sm:text-base font-bold text-[#00ff41] tabular-nums"
+              transition={{ type: 'spring', stiffness: 320, damping: 20 }}
+              className={`inline-block px-5 py-2.5 bg-black/95 border-2 rounded-xl text-xs sm:text-base font-bold tabular-nums ${
+                totalPayout > 0 ? 'border-[#00ff41] shadow-neon-green text-[#00ff41]' : 'border-rose-500/70 text-rose-300'
+              }`}
             >
-              Rodada concluída —{' '}
-              {totalPayout > 0 ? (
-                <span>Retorno {formatMxc(totalPayout)}</span>
-              ) : (
-                <span className="text-rose-400">Mesa vence</span>
-              )}
+              {totalPayout > 0 ? <>Retorno <CountUp cents={totalPayout} format={formatMxc} /></> : 'A mesa venceu'}
             </motion.div>
           )}
         </div>
@@ -454,7 +516,7 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
                 <div className="w-full flex justify-between items-center text-xs mb-2.5 tabular-nums">
                   <span className="text-[#9BB0A5]">
                     Mão {idx + 1}{isCurrent ? ' · Em jogo' : ''}{' '}
-                    {hand.status !== 'READY' && (
+                    {STATUS_LABEL[hand.status] && (!game?.isGameOver || settled) && (
                       <span
                         className={`font-bold ml-1 ${
                           hand.status === 'WON' || hand.status === 'BLACKJACK'
@@ -464,7 +526,7 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
                             : 'text-amber-300'
                         }`}
                       >
-                        [{hand.status}]
+                        {STATUS_LABEL[hand.status]}
                       </span>
                     )}
                   </span>
@@ -477,7 +539,7 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
 
                 <div className="matrix-card-row flex items-center justify-center gap-1 sm:gap-2">
                   {hand.cards.length > 0 ? (
-                    hand.cards.map((c, cIdx) => renderCard(c, `h-${idx}-${cIdx}`, cIdx, hand.cards.length >= 4))
+                    hand.cards.map((c, cIdx) => renderCard(c, `h-${game?.sessionId}-${idx}-${cIdx}`, dealDelay(cIdx, idx), hand.cards.length >= 4))
                   ) : (
                     <div className="matrix-card-placeholder w-14 h-20 sm:w-20 sm:h-28 rounded-lg border-2 border-dashed border-[#00FF41]/25 flex items-center justify-center text-[10px] text-[#9BB0A5]">
                       Pronta
@@ -485,12 +547,12 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
                   )}
                 </div>
 
-                {game?.isGameOver && <p className="mt-2 text-sm">Retorno da mão {formatMxc(hand.payoutCents)}</p>}
+                {settled && <p className="mt-2 text-sm tabular-nums">Retorno da mão {formatMxc(hand.payoutCents)}</p>}
                 <div className="mt-3 px-3 py-1 bg-black/85 border border-[#00FF41]/25 rounded-full text-xs text-[#F2F7F4] flex items-center space-x-2 tabular-nums">
                   {(!game || game.isGameOver) && (
                     <button
                       type="button"
-                      aria-label={`Decrease bet on hand ${idx + 1}`}
+                      aria-label={`Diminuir a aposta da mão ${idx + 1}`}
                       onClick={() => {
                         sounds.playClick();
                         setHandBets((prev) =>
@@ -504,12 +566,12 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
                   )}
                   <span>Aposta</span>
                   <span className="text-[#00ff41] font-bold">
-                    {(hand.betCents / 100).toFixed(2)} MXC
+                    {formatMxc(hand.betCents)}
                   </span>
                   {(!game || game.isGameOver) && (
                     <button
                       type="button"
-                      aria-label={`Increase bet on hand ${idx + 1}`}
+                      aria-label={`Aumentar a aposta da mão ${idx + 1}`}
                       onClick={() => {
                         sounds.playChip();
                         setHandBets((prev) => prev.map((v, i) => (i === idx ? v + chipValue : v)));
@@ -519,9 +581,9 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
                       <Plus className="w-3 h-3" aria-hidden="true" />
                     </button>
                   )}
-                  {hand.payoutCents > 0 && (
+                  {settled && hand.payoutCents > 0 && (
                     <span className="text-[#00d9ff] font-extrabold ml-1">
-                      +{(hand.payoutCents / 100).toFixed(2)}
+                      +{formatMxc(hand.payoutCents)}
                     </span>
                   )}
                 </div>
@@ -778,7 +840,7 @@ export const BlackjackTable: React.FC<{ initialVariant?: string }> = ({
         serverSeed={game?.serverSeed}
         serverSeedHash={game?.serverSeedHash}
         clientSeedOverride={game?.clientSeed}
-        roundSummary={game ? `Blackjack (${game.variant.toUpperCase()}) • Session ${game.sessionId}` : undefined}
+        roundSummary={game ? `Blackjack · Rodada ${game.sessionId}` : undefined}
       />
     </div>
   );

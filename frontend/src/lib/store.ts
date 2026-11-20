@@ -10,6 +10,7 @@ export interface UserPreferences {
   reducedMotion: boolean;
   vibrationEnabled?: boolean;
   crtEnabled?: boolean;
+  musicEnabled?: boolean;
 }
 
 export interface UserProfile {
@@ -62,6 +63,7 @@ interface CasinoStore {
   reducedMotion: boolean;
   vibrationEnabled: boolean;
   crtEnabled: boolean;
+  musicEnabled: boolean;
   tableSkin: 'neon' | 'classic' | 'gold' | 'glitch' | 'terminal';
   clientSeed: string;
   toasts: ToastItem[];
@@ -79,6 +81,7 @@ interface CasinoStore {
   toggleReducedMotion: () => void;
   toggleVibration: () => void;
   toggleCrt: () => void;
+  toggleMusic: () => void;
   setClientSeed: (seed: string) => void;
   rotateClientSeed: () => string;
   setBalances: (demoBalance: number, realBalance: number) => void;
@@ -104,6 +107,7 @@ function saveUiSettings(get: () => CasinoStore) {
     reducedMotion: s.reducedMotion,
     vibrationEnabled: s.vibrationEnabled,
     crtEnabled: s.crtEnabled,
+    musicEnabled: s.musicEnabled,
     tableSkin: s.tableSkin,
     mode: s.mode,
   };
@@ -124,6 +128,7 @@ function saveUiSettings(get: () => CasinoStore) {
           reducedMotion: s.reducedMotion,
           vibrationEnabled: s.vibrationEnabled,
           crtEnabled: s.crtEnabled,
+          musicEnabled: s.musicEnabled,
         },
       }),
     }).catch(() => {});
@@ -145,6 +150,7 @@ export const useCasinoStore = create<CasinoStore>((set, get) => ({
   reducedMotion: false,
   vibrationEnabled: true,
   crtEnabled: false,
+  musicEnabled: false,
   tableSkin: 'neon',
   clientSeed: 'matrix-default-seed',
   toasts: [],
@@ -188,7 +194,17 @@ export const useCasinoStore = create<CasinoStore>((set, get) => ({
   toggleMute: () => {
     const newMuted = !get().soundMuted;
     sounds.setMuted(newMuted);
+    if (!newMuted) sounds.playToggle(true);
     set({ soundMuted: newMuted });
+    saveUiSettings(get);
+  },
+
+  toggleMusic: () => {
+    const musicEnabled = !get().musicEnabled;
+    sounds.unlock();
+    sounds.setMusic(musicEnabled);
+    sounds.playToggle(musicEnabled);
+    set({ musicEnabled });
     saveUiSettings(get);
   },
 
@@ -331,6 +347,10 @@ export const useCasinoStore = create<CasinoStore>((set, get) => ({
         if (profile.preferences.crtEnabled !== undefined) {
           set({ crtEnabled: profile.preferences.crtEnabled });
         }
+        if (typeof profile.preferences.musicEnabled === 'boolean') {
+          sounds.setMusic(profile.preferences.musicEnabled);
+          set({ musicEnabled: profile.preferences.musicEnabled });
+        }
       }
     } catch (error) {
       if (get().token !== token || !(error instanceof ApiError) || error.status !== 401) return;
@@ -383,6 +403,10 @@ export const useCasinoStore = create<CasinoStore>((set, get) => ({
         }
         if (ui.reducedMotion !== undefined) set({ reducedMotion: ui.reducedMotion });
         if (ui.crtEnabled !== undefined) set({ crtEnabled: ui.crtEnabled });
+        if (typeof ui.musicEnabled === 'boolean') {
+          sounds.setMusic(ui.musicEnabled);
+          set({ musicEnabled: ui.musicEnabled });
+        }
         if (ui.tableSkin) set({ tableSkin: ui.tableSkin });
 
       }

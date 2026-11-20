@@ -2,19 +2,20 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutGrid, Wallet, History } from 'lucide-react';
+import { LayoutGrid, Wallet, History, Trophy } from 'lucide-react';
 
 const tabs = [
   { href: '/lobby', name: 'Lobby', Icon: LayoutGrid },
   { href: '/wallet', name: 'Carteira', Icon: Wallet },
   { href: '/history', name: 'Histórico', Icon: History },
+  { href: '/ranking', name: 'Ranking', Icon: Trophy },
 ];
 
 export default function MobileBottomNav() {
   const pathname = usePathname();
   return (
     <nav aria-label="Navegação móvel" className="fixed inset-x-0 bottom-0 z-40 border-t border-emerald-900 bg-[#08100d] pb-[env(safe-area-inset-bottom)] md:hidden">
-      <div className="grid grid-cols-3">
+      <div className="grid grid-cols-4">
         {tabs.map(({ href, name, Icon }) => (
           <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}
             className="focus-ring flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-semibold text-[#a9bcb1] aria-[current=page]:bg-emerald-950 aria-[current=page]:text-[#00ff41]">

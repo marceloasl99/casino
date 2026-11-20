@@ -5,10 +5,15 @@ import { useEffect, useState } from 'react';
 import { Search, ArrowUpRight } from 'lucide-react';
 import { useCasinoStore } from '../../lib/store';
 import apiRequest from '../../lib/api';
-import { catalog, groups, payoutFact, type GameGroup } from '../../lib/catalog';
+import { catalog, groups, payoutFact, tableByHref, tables, type CatalogTable, type GameGroup } from '../../lib/catalog';
+import { useLibrary } from '../../lib/library';
+import TableTile from '../../components/shell/TableTile';
 import { JackpotPanel, LiveRounds, MyStatsPanel, PulseFigures, TopWins } from '../../components/shell/RightRail';
 
 type Filter = GameGroup | 'todos';
+
+const groupOf = new Map(catalog.flatMap((game) => game.variants.map((table) => [table.href, game.group] as const)));
+const gameOf = new Map(catalog.flatMap((game) => game.variants.map((table) => [table.href, game] as const)));
 
 export default function LobbyPage() {
   const token = useCasinoStore((s) => s.token);
@@ -16,6 +21,8 @@ export default function LobbyPage() {
   const mode = useCasinoStore((s) => s.mode);
   const gameOdds = useCasinoStore((s) => s.gameOdds);
   const realBettingEnabled = useCasinoStore((s) => s.realBettingEnabled);
+  const favorites = useLibrary((s) => s.favorites);
+  const recent = useLibrary((s) => s.recent);
   const isRealMode = realBettingEnabled || mode === 'REAL';
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('todos');
@@ -51,19 +58,24 @@ export default function LobbyPage() {
   }, [token, mode]);
 
   const needle = query.trim().toLocaleLowerCase('pt-BR');
-  const filtered = catalog.filter((game) =>
-    (filter === 'todos' || game.group === filter) &&
-    [game.name, game.description, game.detail, ...game.variants.map((variant) => variant.name)]
-      .some((name) => name.toLocaleLowerCase('pt-BR').includes(needle))
-  );
-  const tables = catalog.reduce((sum, game) => sum + game.variants.length, 0);
+  const matches = (table: CatalogTable) => {
+    const game = gameOf.get(table.href)!;
+    return (filter === 'todos' || game.group === filter) &&
+      [game.name, table.name, table.blurb, game.detail].some((text) => text.toLocaleLowerCase('pt-BR').includes(needle));
+  };
+  const visible = tables.filter(matches);
+  const browsing = !needle && filter === 'todos';
+  const shelf = [...favorites, ...recent.filter((href) => !favorites.includes(href))]
+    .map((href) => tableByHref(href)).filter((table): table is CatalogTable => !!table).slice(0, 6);
+  const lastPlayed = recent[0] ? tableByHref(recent[0]) : undefined;
+  const primaryHref = resumeHref || lastPlayed?.href || '/games/mines/sentinel';
 
   function savePosition() {
     sessionStorage.setItem('matrix_lobby_position', JSON.stringify({ query, filter, scroll: window.scrollY }));
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       <header className="lobby-mast">
         <div className="lobby-mast-inner">
           <div className="lobby-mast-copy">
@@ -77,12 +89,12 @@ export default function LobbyPage() {
                 : 'Explore seis jogos com créditos virtuais. Crie uma conta para jogar, guardar seu saldo e consultar suas rodadas.'}
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
-              <Link className="lobby-cta focus-ring" href={resumeHref || '/games/mines/sentinel'} onClick={savePosition}>
+              <Link className="lobby-cta focus-ring" href={primaryHref} onClick={savePosition}>
                 {resumeHref
                   ? 'Continuar rodada de Mines'
-                  : isRealMode
-                    ? (token ? 'Jogar Mines agora' : 'Explorar jogos')
-                    : (token ? 'Jogar Mines em demo' : 'Explorar demonstração')}
+                  : lastPlayed
+                    ? `Voltar para ${lastPlayed.name}`
+                    : token ? (isRealMode ? 'Jogar Mines agora' : 'Jogar Mines em demo') : (isRealMode ? 'Explorar jogos' : 'Explorar demonstração')}
                 <ArrowUpRight size={17} aria-hidden="true" />
               </Link>
               {token
@@ -91,7 +103,7 @@ export default function LobbyPage() {
             </div>
           </div>
           <dl className="lobby-facts">
-            <div><dt>Mesas e máquinas</dt><dd className="tabular-nums">{tables}</dd></div>
+            <div><dt>Mesas e máquinas</dt><dd className="tabular-nums">{tables.length}</dd></div>
             <div><dt>Depósito e saque</dt><dd>Nano, taxa zero</dd></div>
             <div><dt>Sorteio</dt><dd>Semente revelada a cada rodada</dd></div>
           </dl>
@@ -103,55 +115,49 @@ export default function LobbyPage() {
         <PulseFigures />
       </section>
 
+      {browsing && shelf.length > 0 && (
+        <section aria-labelledby="shelf-heading">
+          <h2 id="shelf-heading" className="lobby-heading font-display">{favorites.length ? 'Favoritas e recentes' : 'Jogadas por último'}</h2>
+          <div className="lobby-shelf">
+            {shelf.map((table) => <TableTile key={table.href} table={table} compact onOpen={savePosition} />)}
+          </div>
+        </section>
+      )}
+
       <section aria-labelledby="games-heading">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 id="games-heading" className="font-display text-xl font-bold text-white">Jogos</h2>
+          <h2 id="games-heading" className="lobby-heading font-display !mb-0">Mesas e máquinas</h2>
           <label className="relative block w-full sm:w-72">
-            <span className="sr-only">Buscar jogo ou variante</span>
+            <span className="sr-only">Buscar jogo ou mesa</span>
             <Search size={17} className="pointer-events-none absolute left-3 top-3.5 text-[#a9bcb1]" aria-hidden="true" />
             <input value={query} onChange={(event) => setQuery(event.target.value)} type="search"
               className="focus-ring min-h-11 w-full rounded-lg border border-emerald-900 bg-[#0a1510] pl-10 pr-3 text-base"
-              placeholder="Buscar jogo ou variante" />
+              placeholder="Buscar jogo ou mesa" />
           </label>
         </div>
         <div className="lobby-filters" role="group" aria-label="Filtrar por tipo de jogo">
           {[{ id: 'todos' as Filter, label: 'Todos' }, ...groups].map((group) => (
             <button key={group.id} type="button" className="focus-ring" aria-pressed={filter === group.id} onClick={() => setFilter(group.id)}>
               {group.label}
-              <span className="tabular-nums">{group.id === 'todos' ? catalog.length : catalog.filter((game) => game.group === group.id).length}</span>
+              <span className="tabular-nums">{group.id === 'todos' ? tables.length : tables.filter((table) => groupOf.get(table.href) === group.id).length}</span>
             </button>
           ))}
         </div>
-        {filtered.length === 0 && <p role="status" className="text-[#abbeb3]">Nenhum jogo corresponde à busca. Limpe o campo ou escolha “Todos”.</p>}
-        <div className="lobby-grid">
-          {filtered.map((game) => {
-            const fact = payoutFact(game.id, gameOdds);
-            return (
-              <article key={game.id} className="lobby-game-card">
-                <Link className="lobby-cover focus-ring" href={game.variants[0].href} onClick={savePosition} aria-label={`Abrir ${game.name}`}>
-                  <img src={`/matrix/art/${game.id}.webp`} loading="lazy" alt="" />
-                </Link>
-                <div className="lobby-card-body">
-                  <h3>{game.name}</h3>
-                  <p>{game.description}</p>
-                  <ul className="lobby-card-facts">
-                    {fact && <li className="tabular-nums">{fact}</li>}
-                    <li>{game.detail}</li>
-                  </ul>
-                  <ul className="lobby-variants" aria-label={`Variantes de ${game.name}`}>
-                    {game.variants.map((variant) => (
-                      <li key={variant.href}>
-                        <Link className="focus-ring" href={variant.href} onClick={savePosition}>
-                          <span>{variant.name}</span><ArrowUpRight size={14} aria-hidden="true" />
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+        {visible.length === 0 && <p role="status" className="text-[#abbeb3]">Nenhuma mesa corresponde à busca. Limpe o campo ou escolha “Todos”.</p>}
+        {groups.map((group) => {
+          const groupTables = visible.filter((table) => groupOf.get(table.href) === group.id);
+          if (!groupTables.length) return null;
+          return (
+            <div key={group.id} className="lobby-group">
+              {filter === 'todos' && <h3>{group.label}</h3>}
+              <div className="lobby-grid">
+                {groupTables.map((table) => (
+                  <TableTile key={table.href} table={table} fact={payoutFact(table.game, gameOdds)} onOpen={savePosition} />
+                ))}
+              </div>
+            </div>
+          );
+        })}
       </section>
 
       <div className="lobby-inline-panels">

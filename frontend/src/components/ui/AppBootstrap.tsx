@@ -5,6 +5,7 @@ import React, { useEffect, useRef } from 'react';
 import { useReducedMotion } from '../../lib/motion';
 import { useCasinoStore } from '../../lib/store';
 import { connectSocket } from '../../lib/socket';
+import { useLibrary } from '../../lib/library';
 
 export const AppBootstrap: React.FC = () => {
   const pathname = usePathname();
@@ -18,6 +19,7 @@ export const AppBootstrap: React.FC = () => {
     if (!initializedRef.current) {
       initializedRef.current = true;
       initFromStorage();
+      useLibrary.getState().hydrate();
     }
   }, [initFromStorage]);
 

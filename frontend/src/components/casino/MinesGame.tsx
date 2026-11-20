@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Bomb, Diamond, Play, Coins } from 'lucide-react';
 import { useCasinoStore } from '../../lib/store';
 import apiRequest, { ApiError } from '../../lib/api';
@@ -9,6 +9,7 @@ import { formatMxc } from '../../lib/format';
 import sounds from '../../lib/sound';
 import haptics from '../../lib/haptics';
 import ProvablyFairModal from '../ui/ProvablyFairModal';
+import CountUp from '../fx/CountUp';
 
 interface MinesSession {
   sessionId: string;
@@ -134,6 +135,7 @@ export default function MinesGame({ initialVariant = 'sentinel' }: { initialVari
         if (failure.status === 409 && failure.data.activeSession) {
           setSession(failure.data.activeSession);
         } else {
+          sounds.playError();
           setError(failure.message);
         }
         savePending(null);
@@ -162,17 +164,21 @@ export default function MinesGame({ initialVariant = 'sentinel' }: { initialVari
               <Bomb size={14} aria-hidden="true" /> {active ? session.mineCount : mineCount} minas
             </span>
           </div>
-          <div className="matrix-mines-board">
+          <div className="matrix-mines-board" data-over={session?.isGameOver ? (session.hitMineTile === undefined ? 'cashout' : 'hit') : undefined}>
             {Array.from({ length: 25 }, (_, tileIndex) => {
               const safe = session?.revealedTiles.includes(tileIndex);
               const mine = session?.minePositions?.includes(tileIndex);
               const hit = session?.hitMineTile === tileIndex;
+              // As minas aparecem em onda a partir da casa que encerrou a rodada.
+              const origin = session?.hitMineTile ?? session?.revealedTiles[session.revealedTiles.length - 1] ?? 12;
+              const distance = Math.abs((tileIndex % 5) - (origin % 5)) + Math.abs(Math.floor(tileIndex / 5) - Math.floor(origin / 5));
               const state = hit ? 'mina encontrada' : mine ? 'mina' : safe ? 'segura' : session?.isGameOver ? 'segura, não escolhida' : 'fechada';
               return (
                 <button key={tileIndex} type="button" aria-label={`Casa ${tileIndex + 1}, ${state}`}
                   disabled={!active || !!safe || busy || !!pending}
                   onClick={() => session && void send({ kind: 'reveal', sessionId: session.sessionId, tileIndex })}
                   data-state={hit ? 'hit' : mine ? 'mine' : safe ? 'safe' : session?.isGameOver ? 'unused' : 'closed'}
+                  style={{ '--d': distance } as CSSProperties}
                   className="matrix-tile focus-ring">
                   {mine || safe ? <span aria-hidden="true" className={`mine-art ${mine ? "mine-art--hazard" : "mine-art--gem"}`} /> : tileIndex + 1}
                 </button>
@@ -181,7 +187,7 @@ export default function MinesGame({ initialVariant = 'sentinel' }: { initialVari
           </div>
           <div className="matrix-stage-footer">
             <p className="text-sm text-[#c9d9ce]" role="status">
-              {busy ? 'Consultando rodada…' : pending ? 'Aguardando confirmação da ação.' : active ? `${session.revealedTiles.length} casas seguras reveladas` : session?.isGameOver ? 'Rodada concluída' : 'Tabuleiro pronto'}
+              {busy ? 'Consultando rodada…' : pending ? 'Aguardando confirmação da ação.' : active ? `${session.revealedTiles.length} de ${25 - session.mineCount} casas seguras abertas` : session?.isGameOver ? 'Rodada concluída' : 'Tabuleiro pronto'}
             </p>
             <span className="flex items-center gap-1.5 text-xs text-[#9fbdab]"><Diamond size={13} aria-hidden="true" /> Casa segura</span>
           </div>
@@ -205,7 +211,7 @@ export default function MinesGame({ initialVariant = 'sentinel' }: { initialVari
               <h3 className="font-bold text-white">{session.hitMineTile === undefined ? 'Retorno confirmado' : 'Mina encontrada'}</h3>
               <dl className="matrix-summary tabular-nums">
                 <div className="flex flex-wrap justify-between gap-x-3"><dt>Aposta</dt><dd>{formatMxc(session.betCents)}</dd></div>
-                <div className="flex flex-wrap justify-between gap-x-3"><dt>Retorno total</dt><dd>{formatMxc(session.payoutCents)}</dd></div>
+                <div className="flex flex-wrap justify-between gap-x-3"><dt>Retorno total</dt><dd><CountUp cents={session.payoutCents} format={formatMxc} /></dd></div>
                 <div className="flex flex-wrap justify-between gap-x-3 font-bold"><dt>Resultado líquido</dt><dd>{formatMxc(session.payoutCents - session.betCents, true)}</dd></div>
               </dl>
               <div className="flex flex-wrap gap-x-4">
@@ -218,11 +224,15 @@ export default function MinesGame({ initialVariant = 'sentinel' }: { initialVari
           {active ? (
             <div className="space-y-3 text-sm">
               <p>Aposta em {modeLabel} <strong className="block">{formatMxc(session.betCents)}</strong></p>
-              <p>{session.mineCount} {session.mineCount === 1 ? 'mina' : 'minas'} · Multiplicador {session.currentMultiplier.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}×</p>
+              <dl className="mines-ladder tabular-nums">
+                <div><dt>Minas</dt><dd>{session.mineCount}</dd></div>
+                <div data-current><dt>Multiplicador</dt><dd key={session.currentMultiplier}>{session.currentMultiplier.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}×</dd></div>
+                <div><dt>Próxima casa</dt><dd>{session.nextMultiplier.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}×</dd></div>
+              </dl>
               <button type="button" disabled={busy || !!pending || !session.revealedTiles.length}
                 onClick={() => void send({ kind: 'cashout', sessionId: session.sessionId })}
                 className="matrix-primary focus-ring w-full">
-                Retirar {formatMxc(session.payoutCents)}
+                Retirar <CountUp cents={session.payoutCents} format={formatMxc} duration={450} />
               </button>
               {!session.revealedTiles.length && <p className="text-[#abbeb3]">Abra uma casa segura para liberar a retirada.</p>}
             </div>

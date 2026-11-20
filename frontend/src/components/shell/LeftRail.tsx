@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { History, LifeBuoy, LogIn, Wallet } from 'lucide-react';
-import { catalog } from '../../lib/catalog';
+import { History, LifeBuoy, LogIn, Star, Trophy, Wallet } from 'lucide-react';
+import { catalog, tableByHref, type CatalogTable } from '../../lib/catalog';
+import { useLibrary } from '../../lib/library';
 import { useCasinoStore } from '../../lib/store';
 
 const networkName: Record<string, string> = { live: 'Nano, rede principal', dev: 'Nano, rede de testes' };
@@ -14,15 +15,39 @@ export default function LeftRail() {
   const connected = useCasinoStore((s) => s.socketConnected);
   const network = useCasinoStore((s) => s.cryptoNetwork);
   const realBetting = useCasinoStore((s) => s.realBettingEnabled);
+  const favorites = useLibrary((s) => s.favorites);
+  const recent = useLibrary((s) => s.recent);
   const current = pathname.match(/^\/games\/([^/]+)/)?.[1];
+  const shortcuts = [...favorites, ...recent.filter((href) => !favorites.includes(href))]
+    .map((href) => tableByHref(href)).filter((table): table is CatalogTable => !!table).slice(0, 5);
   const account = [
     { href: '/wallet', label: 'Carteira', Icon: Wallet },
     { href: '/history', label: 'Histórico e verificação', Icon: History },
+    { href: '/ranking', label: 'Ranking', Icon: Trophy },
     { href: '/suporte', label: 'Suporte', Icon: LifeBuoy },
   ];
 
   return (
     <aside className="rail rail-left" aria-label="Atalhos de jogos e conta">
+      {shortcuts.length > 0 && (
+        <nav aria-label="Favoritas e recentes">
+          <h2 className="rail-heading">{favorites.length ? 'Favoritas e recentes' : 'Jogadas por último'}</h2>
+          <ul className="rail-games">
+            {shortcuts.map((table) => (
+              <li key={table.href}>
+                <Link href={table.href} className="rail-game focus-ring" aria-current={pathname === table.href ? 'page' : undefined}>
+                  <img src={`${table.art}-sm.webp`} width="40" height="40" alt="" loading="lazy" />
+                  <span>
+                    <strong>{table.name}</strong>
+                    <small>{favorites.includes(table.href) ? <><Star size={10} aria-hidden="true" fill="currentColor" /> Favorita</> : 'Recente'}</small>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+
       <nav aria-label="Jogos">
         <h2 className="rail-heading">Jogos</h2>
         <ul className="rail-games">
@@ -34,7 +59,7 @@ export default function LeftRail() {
                   <img src={`/matrix/art/${game.id}.webp`} width="40" height="40" alt="" loading="lazy" />
                   <span>
                     <strong>{game.name}</strong>
-                    <small>{game.variants.length === 1 ? game.detail : `${game.variants.length} variantes`}</small>
+                    <small>{game.variants.length === 1 ? game.detail : `${game.variants.length} ${game.id === 'slots' ? 'máquinas' : 'mesas'}`}</small>
                   </span>
                 </Link>
                 {active && game.variants.length > 1 && (
@@ -68,7 +93,7 @@ export default function LeftRail() {
         <div><dt>Apostas reais</dt><dd>{realBetting ? 'Liberadas' : 'Fechadas'}</dd></div>
         <div><dt>Cotação</dt><dd className="tabular-nums">1 XNO = 1.000 MXC</dd></div>
         <div><dt>Sorteios</dt><dd>Verificáveis (SHA-256)</dd></div>
-        <div><dt>Versão</dt><dd translate="no">5.0</dd></div>
+        <div><dt>Versão</dt><dd translate="no">6.0</dd></div>
       </dl>
     </aside>
   );

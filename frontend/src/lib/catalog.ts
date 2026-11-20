@@ -1,12 +1,27 @@
 export type GameGroup = 'mesa' | 'instantaneo' | 'slots';
+export type GameId = 'mines' | 'blackjack' | 'roulette' | 'slots' | 'crash' | 'plinko';
+
+export interface CatalogTable {
+  /** Identificador na URL: /games/<jogo>/<id> */
+  id: string;
+  game: GameId;
+  name: string;
+  href: string;
+  /** Capa sem extensão: `${art}.webp` (1200×900) e `${art}-sm.webp` (600×450). */
+  art: string;
+  /** O que distingue esta mesa das outras do mesmo jogo. */
+  blurb: string;
+}
 
 export interface CatalogGame {
-  id: 'mines' | 'blackjack' | 'roulette' | 'slots' | 'crash' | 'plinko';
+  id: GameId;
   name: string;
   group: GameGroup;
+  /** Cor de destaque do jogo, a mesma usada na tela da mesa. */
+  accent: string;
   description: string;
   detail: string;
-  variants: { name: string; href: string }[];
+  variants: CatalogTable[];
 }
 
 export const groups: { id: GameGroup; label: string }[] = [
@@ -15,42 +30,72 @@ export const groups: { id: GameGroup; label: string }[] = [
   { id: 'slots', label: 'Caça-níqueis' },
 ];
 
+function game(
+  id: GameId, name: string, group: GameGroup, accent: string, description: string, detail: string,
+  tables: [id: string, name: string, blurb: string][],
+): CatalogGame {
+  return {
+    id, name, group, accent, description, detail,
+    variants: tables.map(([table, tableName, blurb]) => ({
+      id: table, game: id, name: tableName, blurb,
+      href: `/games/${id}/${table}`,
+      art: `/matrix/tables/${id}-${table}`,
+    })),
+  };
+}
+
 export const catalog: CatalogGame[] = [
-  { id: 'mines', name: 'Mines', group: 'instantaneo', detail: 'Grade 5×5, de 1 a 24 minas',
-    description: 'Abra casas seguras e retire o saldo da rodada antes de encontrar uma mina.', variants: [
-      { name: 'Matrix Mines (ICE Breaker)', href: '/games/mines/sentinel' },
-      { name: 'Sentinel High-Risk Mines', href: '/games/mines/highrisk' },
-    ] },
-  { id: 'blackjack', name: 'Blackjack', group: 'mesa', detail: 'Sapato de 6 baralhos',
-    description: 'Aproxime sua mão de 21 sem ultrapassar esse total.', variants: [
-      { name: 'Classic Cyber-21', href: '/games/blackjack/classic' },
-      { name: 'Multi-Hand Matrix', href: '/games/blackjack/multihand' },
-      { name: "Neo's Surrender", href: '/games/blackjack/surrender' },
-    ] },
-  { id: 'roulette', name: 'Roleta', group: 'mesa', detail: 'Europeia, americana e rápida',
-    description: 'Escolha números ou grupos e acompanhe a bola na roda.', variants: [
-      { name: 'Zion European Roulette', href: '/games/roulette/european' },
-      { name: 'Agent American Roulette', href: '/games/roulette/american' },
-      { name: 'Trinity Speed Roulette', href: '/games/roulette/speed' },
-    ] },
-  { id: 'slots', name: 'Caça-níqueis', group: 'slots', detail: 'Jackpot progressivo em todas as máquinas',
-    description: 'Gire os rolos e consulte as combinações da máquina.', variants: [
-      { name: 'Red Pill / Blue Pill', href: '/games/slots/red_pill' },
-      { name: 'Matrix Code Stream', href: '/games/slots/matrix_code' },
-      { name: 'The Oracle', href: '/games/slots/oracle' },
-      { name: 'Morpheus MegaWays', href: '/games/slots/morpheus' },
-      { name: 'Cyber Fruits', href: '/games/slots/cyber_fruits' },
-      { name: 'Neon Vault', href: '/games/slots/neon_vault' },
-    ] },
-  { id: 'crash', name: 'Crash', group: 'instantaneo', detail: 'Retirada manual ou automática',
-    description: 'Retire a aposta enquanto o multiplicador está subindo.', variants: [
-      { name: 'Bullet Time Crash', href: '/games/crash/bullet_time' },
-    ] },
-  { id: 'plinko', name: 'Plinko', group: 'instantaneo', detail: 'Fileiras e risco ajustáveis',
-    description: 'Escolha o risco e lance a peça em direção à faixa de multiplicadores.', variants: [
-      { name: 'Katakana Plinko (Cascade)', href: '/games/plinko/12_medium' },
-    ] },
+  game('mines', 'Mines', 'instantaneo', '#67ff93',
+    'Abra casas seguras e retire o saldo da rodada antes de encontrar uma mina.', 'Grade 5×5, de 1 a 24 minas', [
+      ['sentinel', 'Matrix Mines', 'Começa com 3 minas'],
+      ['highrisk', 'Sentinel High-Risk', 'Começa com 10 minas'],
+    ]),
+  game('blackjack', 'Blackjack', 'mesa', '#84ffa9',
+    'Aproxime sua mão de 21 sem ultrapassar esse total.', 'Sapato de 6 baralhos', [
+      ['classic', 'Classic Cyber-21', 'Uma mão contra a mesa'],
+      ['multihand', 'Multi-Hand Matrix', 'Até 3 mãos por rodada'],
+      ['surrender', "Neo's Surrender", 'Desista e recupere metade'],
+    ]),
+  game('roulette', 'Roleta', 'mesa', '#ffc871',
+    'Escolha números ou grupos e acompanhe a bola na roda.', 'Europeia, americana e rápida', [
+      ['european', 'Zion European', 'Um zero'],
+      ['american', 'Agent American', 'Zero e duplo zero'],
+      ['speed', 'Trinity Speed', 'Um zero, giro rápido'],
+    ]),
+  game('slots', 'Caça-níqueis', 'slots', '#dbb0ff',
+    'Gire os rolos e consulte as combinações da máquina.', 'Jackpot progressivo em todas as máquinas', [
+      ['red_pill', 'Red Pill / Blue Pill', '3 rolos, 5 linhas'],
+      ['matrix_code', 'Matrix Code Stream', '5 rolos, 20 linhas'],
+      ['oracle', 'The Oracle', 'Curinga expansivo e giros grátis'],
+      ['morpheus', 'Morpheus MegaWays', 'Cascatas de 1× a 8×'],
+      ['cyber_fruits', 'Cyber Fruits', '5 rolos, 20 linhas'],
+      ['neon_vault', 'Neon Vault', 'Símbolo máximo paga 450×'],
+    ]),
+  game('crash', 'Crash', 'instantaneo', '#56e8fa',
+    'Retire a aposta enquanto o multiplicador está subindo.', 'Retirada manual ou automática', [
+      ['bullet_time', 'Bullet Time Crash', 'Retire antes de parar'],
+    ]),
+  game('plinko', 'Plinko', 'instantaneo', '#ffd074',
+    'Escolha o risco e lance a peça em direção à faixa de multiplicadores.', 'Fileiras e risco ajustáveis', [
+      ['12_medium', 'Katakana Plinko', '8, 12 ou 16 fileiras'],
+    ]),
 ];
+
+export const tables: CatalogTable[] = catalog.flatMap((item) => item.variants);
+const byHref = new Map(tables.map((table) => [table.href, table]));
+const byGame = new Map(catalog.map((item) => [item.id as string, item]));
+
+export function tableByHref(href: string) {
+  return byHref.get(href);
+}
+export function gameById(id: string) {
+  return byGame.get(id);
+}
+/** Mesa de uma URL de jogo. Variantes livres do Plinko (ex.: 16_high) caem na mesa única do jogo. */
+export function tableFor(gameId: string, variant: string) {
+  const found = byGame.get(gameId);
+  return found?.variants.find((table) => table.id === variant) ?? (found?.variants.length === 1 ? found.variants[0] : undefined);
+}
 
 const number = (value: number) => value.toLocaleString('pt-BR');
 
@@ -72,5 +117,5 @@ export function gameLabel(gameType: string) {
   return labels[gameType.toUpperCase()] ?? gameType;
 }
 export function gameHref(gameType: string) {
-  return catalog.find((game) => game.id === gameType.toLowerCase())?.variants[0].href ?? '/lobby';
+  return byGame.get(gameType.toLowerCase())?.variants[0].href ?? '/lobby';
 }
