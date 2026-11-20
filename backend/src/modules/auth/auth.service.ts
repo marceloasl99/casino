@@ -78,12 +78,13 @@ export class AuthService {
     if (!email) throw new AuthError(400, 'Informe um e-mail válido.', 'INVALID_EMAIL');
     assertPassword(input.password);
 
+    // Sem diferenciar maiúsculas: uma conta antiga "Neo" impede o cadastro de "neo".
     const taken = await prisma.user.findFirst({
-      where: { OR: [{ username }, { email }] },
+      where: { OR: [{ username: { equals: username, mode: 'insensitive' } }, { email }] },
       select: { username: true },
     });
     if (taken) {
-      throw taken.username === username
+      throw taken.username.toLowerCase() === username
         ? new AuthError(409, 'Este nome de usuário já está em uso.', 'USERNAME_TAKEN')
         : new AuthError(409, 'Este e-mail já tem conta. Entre ou recupere a senha.', 'EMAIL_TAKEN');
     }
@@ -199,11 +200,13 @@ export class AuthService {
 
   /** Entra com nome de usuário ou e-mail. */
   static async login(identifier: string, password: string) {
-    const clean = identifier.trim().toLowerCase();
-    const user = await prisma.user.findFirst({
-      where: clean.includes('@') ? { email: clean } : { username: clean },
-      include: { wallets: true },
-    });
+    const typed = identifier.trim();
+    const clean = typed.toLowerCase();
+    // Nome como foi digitado primeiro (contas antigas podem ter maiúsculas), depois em minúsculas (padrão desde a 6.0).
+    const user = typed.includes('@')
+      ? await prisma.user.findUnique({ where: { email: clean }, include: { wallets: true } })
+      : (await prisma.user.findUnique({ where: { username: typed }, include: { wallets: true } }))
+        ?? (typed === clean ? null : await prisma.user.findUnique({ where: { username: clean }, include: { wallets: true } }));
 
     const credential = createHash('sha256').update((user?.username ?? clean) + '\0' + password).digest('hex');
     const valid = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
