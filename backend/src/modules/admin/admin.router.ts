@@ -7,6 +7,7 @@ import { emitWalletUpdate } from '../../utils/liveFeed';
 import { activitySnapshot } from './activity';
 import prisma from '../../utils/db';
 import { gameOdds, savedOdds, stageOdds } from '../../config/gameOdds';
+import { getWinRates, updateWinRates, winRateSpecs } from '../../config/winRates';
 import { BankService } from '../bank/bank.service';
 import { recordAdminAction } from './audit';
 
@@ -33,6 +34,7 @@ const bankMoves = {
   withdraw: ['BANK_WITHDRAW_POOL', BankService.withdrawPool.bind(BankService)],
   'retained-to-pool': ['BANK_RETAINED_TO_POOL', BankService.retainedToPool.bind(BankService)],
   'withdraw-retained': ['BANK_WITHDRAW_RETAINED', BankService.withdrawRetained.bind(BankService)],
+  'set-base-xno': ['BANK_ALLOCATE', BankService.setBaseXno.bind(BankService)],
 } as const;
 
 router.post('/bank/:move', async (req: AuthenticatedRequest, res) => {
@@ -40,8 +42,12 @@ router.post('/bank/:move', async (req: AuthenticatedRequest, res) => {
   if (!move) return res.status(404).json({ error: 'Operação desconhecida.' });
   try {
     const note = typeof req.body?.note === 'string' ? req.body.note : undefined;
-    const summary = await move[1](req.body?.amountMxc, req.user!.username, note);
-    await recordAdminAction(req, move[0], null, { amountMxc: Number(req.body?.amountMxc), ...(note ? { reason: note.slice(0, 200) } : {}) });
+    const rawAmount = req.params.move === 'set-base-xno' ? (req.body?.amountXno ?? req.body?.amountMxc) : req.body?.amountMxc;
+    const summary = await move[1](rawAmount, req.user!.username, note);
+    await recordAdminAction(req, move[0], null, {
+      ...(req.params.move === 'set-base-xno' ? { amountXno: Number(rawAmount) } : { amountMxc: Number(rawAmount) }),
+      ...(note ? { reason: note.slice(0, 200) } : {}),
+    });
     return res.json(summary);
   } catch (error) {
     return res.status(400).json({ error: error instanceof Error ? error.message : 'Operação recusada.' });
@@ -64,6 +70,16 @@ router.put('/game-odds', (req, res) => {
     return res.json({ saved: stageOdds(req.body), active: gameOdds });
   } catch (error) {
     return res.status(400).json({ error: error instanceof Error ? error.message : 'Falha ao salvar.' });
+  }
+});
+router.get('/win-rates', (_req, res) => res.json({ rates: getWinRates(), specs: winRateSpecs }));
+router.put('/win-rates', async (req: AuthenticatedRequest, res) => {
+  try {
+    const rates = updateWinRates(req.body);
+    await recordAdminAction(req, 'WIN_RATES_UPDATED', null);
+    return res.json({ rates, specs: winRateSpecs });
+  } catch (error) {
+    return res.status(400).json({ error: error instanceof Error ? error.message : 'Falha ao salvar taxas.' });
   }
 });
 router.get('/monthly-games', async (req, res, next) => {

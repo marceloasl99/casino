@@ -3,33 +3,36 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>xCyber MatriX · Painel de Gestão</title>
+  <title>xCyber MatriX · Console Técnico de Gestão</title>
   <style>
     :root {
       color-scheme: dark;
-      --bg: #030705;
-      --panel: #08130e;
-      --panel-alt: #0c1d15;
-      --border: #16492e;
-      --border-strong: #227247;
+      --bg: #040806;
+      --panel: #08110c;
+      --panel-alt: #0c1812;
+      --panel-deep: #050b08;
+      --border: #173a27;
+      --border-strong: #23613f;
       --accent: #00ff41;
       --accent-soft: #7afaa1;
-      --text: #ecf6f0;
-      --muted: #98b4a5;
+      --text: #e6f2eb;
+      --muted: #8aa696;
       --warn: #facc15;
       --danger: #fb7185;
       --info: #38bdf8;
       --sim-color: #f97316;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: radial-gradient(900px 420px at 20% -5%, rgba(0,255,65,.08), transparent 60%),
-                  radial-gradient(800px 420px at 85% 0%, rgba(56,189,248,.06), transparent 60%),
-                  var(--bg);
+      background: var(--bg);
       color: var(--text);
-      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      line-height: 1.45;
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.38;
       min-height: 100vh;
+      overflow-x: hidden;
     }
 
     /* ── BARRA DE AMBIENTE ── */
@@ -37,12 +40,12 @@
       display: none;
       position: sticky;
       top: 0;
-      z-index: 999;
+      z-index: 1001;
       width: 100%;
-      padding: 10px 20px;
+      padding: 6px 16px;
       text-align: center;
       font-weight: 800;
-      font-size: 0.95rem;
+      font-size: 0.8rem;
       letter-spacing: 0.08em;
       text-transform: uppercase;
     }
@@ -50,138 +53,353 @@
     #env-bar.sim  { background: #d97706; color: #000; display: block; }
     #env-bar.off  { background: #374151; color: #d1d5db; display: block; }
 
-    .wrap { max-width: 1360px; margin: 0 auto; padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
-
-    /* ── HEADER ── */
-    .header {
-      display: flex; align-items: center; justify-content: space-between;
-      flex-wrap: wrap; gap: 10px;
+    /* ── TOP TELEMETRY BAR (FULL WIDTH) ── */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 950;
+      background: rgba(6, 14, 10, 0.97);
+      border-bottom: 1px solid var(--border-strong);
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      backdrop-filter: blur(8px);
     }
-    .header h1 { font-size: 1.3rem; color: #fff; }
-    .header h1 span { color: var(--accent); }
+    .topbar-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .topbar h1 { font-size: 0.96rem; font-weight: 800; letter-spacing: .03em; color: #fff; white-space: nowrap; }
+    .topbar h1 span { color: var(--accent); }
+    .topbar-kpis {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      flex: 1;
+      justify-content: center;
+    }
+    .tkpi {
+      background: var(--panel-deep);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 9px;
+      display: flex;
+      flex-direction: column;
+      min-width: 112px;
+    }
+    .tkpi.hi { border-color: var(--border-strong); background: rgba(0,255,65,.06); }
+    .tkpi-lbl { font-size: 0.62rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+    .tkpi-val { font-family: var(--mono); font-size: 0.79rem; font-weight: 700; color: var(--accent-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .tkpi.hi .tkpi-val { color: var(--accent); }
+    .topbar-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
     .badge {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 4px 12px; border-radius: 999px; font-size: 0.78rem;
-      font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 999px; font-size: 0.7rem;
+      font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;
     }
     .badge.live  { background: rgba(0,255,65,.12); color: var(--accent); border: 1px solid var(--accent); }
     .badge.sim   { background: rgba(249,115,22,.12); color: var(--sim-color); border: 1px solid var(--sim-color); }
     .badge.dev   { background: rgba(220,38,38,.12); color: var(--danger); border: 1px solid var(--danger); }
     .badge.off   { background: rgba(100,116,139,.12); color: var(--muted); border: 1px solid var(--muted); }
-    .dot { width:8px; height:8px; border-radius: 50%; background: currentColor; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
     .dot.pulse { animation: pulse 1.5s infinite; }
-    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
 
-    /* ── CARDS ── */
-    .card {
-      background: linear-gradient(180deg, rgba(12,29,21,.9), rgba(8,19,14,.97));
+    /* ── FULLHD 2-COLUMN CONSOLE SHELL ── */
+    .console-shell {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      min-height: calc(100vh - 54px);
+    }
+    .console-shell.sidebar-expanded {
+      grid-template-columns: 640px minmax(0, 1fr);
+    }
+    .console-shell.sidebar-collapsed {
+      grid-template-columns: 44px minmax(0, 1fr);
+    }
+
+    /* ── LEFT LIVE CLIENTS SIDEBAR ── */
+    .live-sidebar {
+      background: var(--panel-deep);
+      border-right: 1px solid var(--border-strong);
+      position: sticky;
+      top: 52px;
+      height: calc(100vh - 52px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sidebar-collapsed .live-sidebar-body { display: none; }
+    .sidebar-collapsed .live-sidebar-head {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      padding: 12px 8px;
+      height: 100%;
+      justify-content: flex-end;
+    }
+    .live-sidebar-head {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .live-sidebar-head h2 {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--accent-soft);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .live-sidebar-body {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .side-overview {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      background: #060e0a;
+      flex-shrink: 0;
+    }
+    .side-stat {
+      background: var(--panel-alt);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      box-shadow: 0 14px 36px rgba(0,0,0,.42);
+      border-radius: 5px;
+      padding: 4px 6px;
+    }
+    .side-stat-lbl { font-size: 0.58rem; color: var(--muted); text-transform: uppercase; }
+    .side-stat-val { font-family: var(--mono); font-size: 0.8rem; font-weight: 800; color: var(--accent-soft); font-variant-numeric: tabular-nums; }
+    .side-controls {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .side-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .side-chip {
+      min-height: 22px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 0.68rem;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .side-chip[aria-pressed="true"] {
+      background: rgba(0,255,65,.14);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .side-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .client-item {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 9px;
+      cursor: pointer;
+      display: grid;
+      gap: 4px;
+      transition: border-color .12s, background .12s;
+    }
+    .client-item:hover { border-color: var(--border-strong); background: var(--panel-alt); }
+    .client-item.selected { border-color: var(--accent); background: rgba(0,255,65,.07); box-shadow: inset 3px 0 0 var(--accent); }
+    .client-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .client-name { font-weight: 700; font-size: 0.82rem; color: #fff; display: flex; align-items: center; gap: 5px; }
+    .client-time { font-family: var(--mono); font-size: 0.7rem; color: var(--info); }
+    .client-activity { font-size: 0.74rem; color: var(--accent-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .client-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      font-family: var(--mono);
+      font-size: 0.69rem;
+      font-variant-numeric: tabular-nums;
+      padding-top: 3px;
+      border-top: 1px dashed rgba(23, 58, 39, 0.7);
+    }
+    .sidebar-expanded .client-metrics {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .cm-lbl { color: var(--muted); font-size: 0.6rem; display: block; text-transform: uppercase; }
+    .side-footer {
+      padding: 6px 10px;
+      border-top: 1px solid var(--border);
+      font-size: 0.68rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    /* ── MAIN WORKSPACE ── */
+    .console-main {
+      padding: 12px 14px 28px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+      align-content: start;
+      min-width: 0;
+    }
+
+    /* ── CARDS (TECHNICAL / HIGH DENSITY) ── */
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
     }
     .card h2 {
-      font-size: 1rem; color: #fff;
-      border-bottom: 1px solid rgba(22,73,46,.7);
-      padding-bottom: 10px; margin-bottom: 14px;
-      display: flex; align-items: center; gap: 8px;
+      font-size: 0.86rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: #fff;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 7px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
     }
-    .card h2 .ico { font-size: 1.1rem; }
+    .card h2 .title-l { display: flex; align-items: center; gap: 7px; }
+    .card h3 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--accent-soft); margin-bottom: 6px; }
 
     /* ── GRIDS ── */
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
-    .grid-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .grid-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; }
+
+    .pillar-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .pillar {
+      background: var(--panel-deep);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 10px 12px;
+      display: grid;
+      gap: 8px;
+    }
+    .pillar.hi { border-color: var(--border-strong); background: linear-gradient(180deg, rgba(0,255,65,.04), var(--panel-deep)); }
+    .pillar-title {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--info);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+    }
+    .pillar.hi .pillar-title { color: var(--accent); }
+    .pillar-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .stat-box {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .stat-box.accent { border-color: var(--accent); background: rgba(0,255,65,.06); }
+    .stat-label { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .stat-value { font-family: var(--mono); font-size: 1rem; font-weight: 800; color: var(--accent-soft); margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .stat-box.accent .stat-value { color: var(--accent); }
+    .sub-xno { font-size: .72rem; color: var(--info); font-family: var(--mono); margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    /* ── PLAYER INSPECTOR ── */
+    .inspector {
+      border: 1px solid var(--accent);
+      background: linear-gradient(180deg, rgba(0,255,65,.05), var(--panel));
+    }
 
     /* ── MODE CARDS ── */
     .mode-card {
       background: var(--panel-alt);
-      border: 2px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      display: flex; flex-direction: column; gap: 10px;
-      transition: border-color .15s, box-shadow .15s, transform .1s;
-      cursor: default;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 12px;
+      display: flex; flex-direction: column; gap: 8px;
     }
-    .mode-card:hover { transform: translateY(-2px); }
-    .mode-card.active-live {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 1px rgba(0,255,65,.3), 0 0 32px rgba(0,255,65,.12);
-    }
-    .mode-card.active-sim {
-      border-color: var(--sim-color);
-      box-shadow: 0 0 0 1px rgba(249,115,22,.3), 0 0 32px rgba(249,115,22,.1);
-    }
-    .mode-card.active-dev {
-      border-color: var(--danger);
-      box-shadow: 0 0 0 1px rgba(220,38,38,.3);
-    }
-    .mode-card.active-off {
-      border-color: var(--muted);
-    }
-    .mode-card-icon { font-size: 2rem; }
-    .mode-card h3 { font-size: 0.95rem; color: #fff; }
-    .mode-card p { font-size: 0.8rem; color: var(--muted); flex: 1; }
+    .mode-card.active-live { border-color: var(--accent); box-shadow: inset 0 0 0 1px rgba(0,255,65,.25); }
+    .mode-card.active-sim  { border-color: var(--sim-color); box-shadow: inset 0 0 0 1px rgba(249,115,22,.25); }
+    .mode-card.active-dev  { border-color: var(--danger); box-shadow: inset 0 0 0 1px rgba(220,38,38,.25); }
+    .mode-card.active-off  { border-color: var(--muted); }
+    .mode-card h3 { font-size: 0.85rem; color: #fff; margin: 0; }
+    .mode-card p { font-size: 0.76rem; color: var(--muted); flex: 1; }
     .mode-active-label {
-      font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
-      letter-spacing: .06em; padding: 2px 8px; border-radius: 4px;
-      display: inline-block; width: fit-content;
+      font-size: 0.66rem; font-weight: 800; text-transform: uppercase;
+      letter-spacing: .05em; padding: 2px 7px; border-radius: 4px;
     }
     .active-live .mode-active-label { background: rgba(0,255,65,.15); color: var(--accent); }
     .active-sim  .mode-active-label { background: rgba(249,115,22,.15); color: var(--sim-color); }
     .active-dev  .mode-active-label { background: rgba(220,38,38,.15); color: var(--danger); }
     .active-off  .mode-active-label { background: rgba(100,116,139,.15); color: var(--muted); }
 
-    /* ── STAT BOXES ── */
-    .stat-box {
-      background: var(--panel-alt);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-    }
-    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-    .stat-value { font-size: 1.15rem; font-weight: 700; color: var(--accent-soft); margin-top: 4px; font-variant-numeric: tabular-nums; }
-
     /* ── FORM ELEMENTS ── */
-    label { display: grid; gap: 4px; font-size: .81rem; color: var(--muted); }
+    label { display: grid; gap: 3px; font-size: .74rem; color: var(--muted); }
     input, select {
       background: #030705; color: var(--text);
-      border: 1px solid var(--border); border-radius: 8px;
-      padding: 8px 10px; font-size: .88rem; min-height: 38px; width: 100%;
+      border: 1px solid var(--border); border-radius: 5px;
+      padding: 5px 8px; font-size: .8rem; min-height: 31px; width: 100%;
+      font-family: var(--mono);
     }
-    input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    input[readonly] { opacity: .6; cursor: default; }
+    input:focus, select:focus, button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 
     button {
-      cursor: pointer; border-radius: 8px;
+      cursor: pointer; border-radius: 5px;
       border: 1px solid var(--border-strong);
-      background: #10291c; color: var(--text);
-      padding: 8px 14px; min-height: 38px;
-      font-weight: 600; font-size: .86rem;
-      transition: background .12s, border-color .12s, transform .08s;
+      background: #0f2519; color: var(--text);
+      padding: 5px 10px; min-height: 31px;
+      font-weight: 600; font-size: .78rem;
+      transition: background .1s, border-color .1s;
       white-space: nowrap;
     }
-    button:hover { background: #18402a; border-color: var(--accent); }
-    button:active { transform: scale(.97); }
+    button:hover { background: #173a27; border-color: var(--accent); }
     button:disabled { opacity: .45; cursor: not-allowed; }
-
     button.btn-live  { background: rgba(0,255,65,.12); border-color: var(--accent); color: var(--accent); }
     button.btn-live:hover { background: rgba(0,255,65,.22); }
-    button.btn-sim   { background: rgba(249,115,22,.1); border-color: var(--sim-color); color: var(--sim-color); }
-    button.btn-sim:hover { background: rgba(249,115,22,.2); }
-    button.btn-dev   { background: rgba(220,38,38,.1); border-color: var(--danger); color: var(--danger); }
-    button.btn-dev:hover { background: rgba(220,38,38,.2); }
-    button.btn-off   { background: rgba(100,116,139,.1); border-color: var(--muted); color: var(--muted); }
-    button.btn-off:hover { background: rgba(100,116,139,.2); }
+    button.btn-sim   { background: rgba(249,115,22,.12); border-color: var(--sim-color); color: var(--sim-color); }
+    button.btn-dev   { background: rgba(220,38,38,.12); border-color: var(--danger); color: var(--danger); }
+    button.btn-off   { background: rgba(100,116,139,.12); border-color: var(--muted); color: var(--muted); }
     button.btn-warn  { background: rgba(250,204,21,.1); border-color: var(--warn); color: var(--warn); }
-    button.btn-warn:hover { background: rgba(250,204,21,.2); }
-    button.btn-sm { padding: 4px 10px; min-height: 28px; font-size: .78rem; }
+    button.btn-danger { background: rgba(251,113,133,.1); border-color: var(--danger); color: var(--danger); }
+    button.btn-sm { padding: 3px 8px; min-height: 25px; font-size: .72rem; }
 
-    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    .col { display: flex; flex-direction: column; gap: 8px; }
+    .row { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+    .col { display: flex; flex-direction: column; gap: 7px; }
     .between { justify-content: space-between; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; word-break: break-all; font-size: .82rem; }
-    .muted { color: var(--muted); font-size: .84rem; }
+    .mono { font-family: var(--mono); word-break: break-all; font-size: .76rem; font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted); font-size: .76rem; }
     .text-green { color: var(--accent); }
     .text-red   { color: var(--danger); }
     .text-warn  { color: var(--warn); }
@@ -189,598 +407,646 @@
 
     /* ── TOAST ── */
     #toast-container {
-      position: fixed; bottom: 20px; right: 20px; z-index: 9999;
-      display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+      position: fixed; bottom: 16px; right: 16px; z-index: 9999;
+      display: flex; flex-direction: column; gap: 6px; pointer-events: none;
     }
     .toast {
-      background: #132118; border: 1px solid var(--border-strong);
-      border-radius: 10px; padding: 12px 16px;
-      font-size: .88rem; min-width: 220px; max-width: 340px; overflow-wrap: anywhere;
-      box-shadow: 0 8px 24px rgba(0,0,0,.5);
-      animation: slideIn .2s ease;
+      background: #102017; border: 1px solid var(--border-strong);
+      border-radius: 6px; padding: 9px 13px;
+      font-size: .8rem; min-width: 220px; max-width: 360px; overflow-wrap: anywhere;
+      box-shadow: 0 8px 24px rgba(0,0,0,.6);
       pointer-events: auto;
     }
-    .toast.ok  { border-color: var(--accent);  color: var(--accent-soft); }
-    .toast.err { border-color: var(--danger);   color: var(--danger); }
-    .toast.inf { border-color: var(--info);     color: var(--info); }
-    .toast.wrn { border-color: var(--warn);     color: var(--warn); }
-    @keyframes slideIn { from { opacity:0; transform: translateX(20px); } }
+    .toast.ok  { border-color: var(--accent); color: var(--accent-soft); }
+    .toast.err { border-color: var(--danger); color: var(--danger); }
+    .toast.inf { border-color: var(--info); color: var(--info); }
+    .toast.wrn { border-color: var(--warn); color: var(--warn); }
 
     /* ── TABLE ── */
-    .table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); }
-    table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+    .table-wrap { overflow-x: auto; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-deep); }
+    table { width: 100%; border-collapse: collapse; font-size: .76rem; font-variant-numeric: tabular-nums; }
     thead th {
       background: var(--panel-alt); color: var(--muted);
-      text-align: left; padding: 10px 12px;
-      font-size: .72rem; text-transform: uppercase; letter-spacing: .04em;
+      text-align: left; padding: 6px 9px;
+      font-size: .66rem; text-transform: uppercase; letter-spacing: .04em;
       border-bottom: 1px solid var(--border);
+      white-space: nowrap;
     }
-    tbody tr { border-bottom: 1px solid rgba(22,73,46,.35); transition: background .1s; }
+    tbody tr { border-bottom: 1px solid rgba(23,58,39,.4); }
     tbody tr:last-child { border-bottom: none; }
-    tbody tr:hover { background: rgba(0,255,65,.03); }
-    td { padding: 10px 12px; vertical-align: middle; }
-    .net-badge {
-      display: inline-block; padding: 2px 7px; border-radius: 4px;
-      font-size: .7rem; font-weight: 700;
-    }
+    tbody tr:hover { background: rgba(0,255,65,.04); }
+    td { padding: 6px 9px; vertical-align: middle; }
+
+    .net-badge { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: .66rem; font-weight: 700; font-family: var(--mono); }
     .net-live { background: rgba(0,255,65,.1); color: var(--accent); }
     .net-dev  { background: rgba(220,38,38,.1); color: var(--danger); }
     .net-sim  { background: rgba(249,115,22,.1); color: var(--sim-color); }
 
-    /* ── NODE SYNC BAR ── */
-    .sync-bar-wrap { background: var(--panel-alt); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; height: 8px; }
-    .sync-bar { height: 100%; background: var(--accent); transition: width .4s; }
+    .sync-bar-wrap { background: var(--panel-alt); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; height: 7px; }
+    .sync-bar { height: 100%; background: var(--accent); transition: width .3s; }
 
-    /* ── SPINNER ── */
-    .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(0,255,65,.2); border-top-color: var(--accent); border-radius: 50%; animation: spin .6s linear infinite; vertical-align: middle; }
+    .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid rgba(0,255,65,.2); border-top-color: var(--accent); border-radius: 50%; animation: spin .6s linear infinite; vertical-align: middle; }
     @keyframes spin { to { transform: rotate(360deg); } }
-
-    /* ── COLLAPSIBLE ── */
-    details summary { cursor: pointer; padding: 8px 0; color: var(--muted); font-size: .88rem; list-style: none; display: flex; align-items: center; gap: 6px; }
-    details summary::before { content: '▶'; font-size: .6rem; transition: transform .15s; }
-    details[open] summary::before { transform: rotate(90deg); }
-    details > *:not(summary) { padding-top: 10px; }
-
-    /* ── DIVIDER ── */
-    .divider { border: none; border-top: 1px solid rgba(22,73,46,.5); margin: 4px 0; }
-
-    /* ── REFRESH INDICATOR ── */
-    #refresh-btn { position: relative; }
-    #refresh-btn .spinner { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: none; }
+    #refresh-btn .spinner { display: none; margin-left: 5px; }
     #refresh-btn.loading .spinner { display: inline-block; }
 
-    /* ── GESTÃO DE CONTAS E E-MAILS ── */
-    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    details summary { cursor: pointer; padding: 4px 0; color: var(--muted); font-size: .8rem; list-style: none; display: flex; align-items: center; gap: 6px; }
+    details summary::before { content: '▶'; font-size: .58rem; transition: transform .15s; }
+    details[open] summary::before { transform: rotate(90deg); }
+    details > *:not(summary) { padding-top: 8px; }
+    .divider { border: none; border-top: 1px solid rgba(23,58,39,.6); margin: 4px 0; }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 9px; }
     .toolbar .grow { flex: 1; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    button.chip { min-height: 30px; padding: 3px 10px; border-radius: 999px; font-size: .78rem; background: transparent; border-color: var(--border); color: var(--muted); }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    button.chip { min-height: 25px; padding: 2px 8px; border-radius: 999px; font-size: .72rem; background: transparent; border-color: var(--border); color: var(--muted); }
     button.chip[aria-pressed=true] { background: rgba(0,255,65,.12); border-color: var(--accent); color: var(--accent-soft); }
-    .tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: .7rem; font-weight: 700; white-space: nowrap; }
-    .tag-ok   { background: rgba(0,255,65,.1); color: var(--accent); }
+    .tag { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: .66rem; font-weight: 700; white-space: nowrap; font-family: var(--mono); }
+    .tag-ok   { background: rgba(0,255,65,.12); color: var(--accent); }
     .tag-wait { background: rgba(250,204,21,.12); color: var(--warn); }
     .tag-none { background: rgba(100,116,139,.18); color: var(--muted); }
     .tag-bad  { background: rgba(251,113,133,.14); color: var(--danger); }
     .tag-info { background: rgba(56,189,248,.12); color: var(--info); }
-    .cell-sub { display: block; max-width: 280px; color: var(--muted); font-size: .74rem; margin-top: 2px; overflow-wrap: anywhere; }
-    /* E-mails inteiros em uma linha: a tabela rola de lado dentro do quadro em vez de quebrar o endereço letra a letra. */
-    .mail { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: .82rem; overflow-wrap: break-word; }
+    .cell-sub { display: block; color: var(--muted); font-size: .69rem; margin-top: 1px; overflow-wrap: anywhere; }
+    .mail { font-family: var(--mono); font-size: .76rem; overflow-wrap: break-word; }
     td .mail { white-space: nowrap; }
-    .pager { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 10px; }
-    button.btn-danger { background: rgba(251,113,133,.1); border-color: var(--danger); color: var(--danger); }
-    button.btn-danger:hover { background: rgba(251,113,133,.2); }
+    .pager { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 8px; }
+
     dialog.sheet {
-      margin: auto; width: min(100% - 24px, 780px); max-height: 90vh; overflow: auto;
+      margin: auto; width: min(100% - 24px, 820px); max-height: 90vh; overflow: auto;
       background: var(--panel); color: var(--text);
-      border: 1px solid var(--border-strong); border-radius: 14px; padding: 18px;
+      border: 1px solid var(--border-strong); border-radius: 8px; padding: 16px;
     }
-    dialog.sheet::backdrop { background: rgba(0,0,0,.78); }
-    .sheet h3 { font-size: .9rem; color: var(--accent-soft); }
-    .sheet section { display: grid; gap: 8px; padding-top: 12px; margin-top: 12px; border-top: 1px solid rgba(22,73,46,.5); }
-    .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 16px; margin-top: 12px; }
-    .facts dt { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-    .facts dd { font-size: .88rem; overflow-wrap: anywhere; }
+    dialog.sheet::backdrop { background: rgba(0,0,0,.8); }
+    .sheet h3 { font-size: .82rem; color: var(--accent-soft); }
+    .sheet section { display: grid; gap: 7px; padding-top: 10px; margin-top: 10px; border-top: 1px solid rgba(23,58,39,.6); }
+    .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 14px; margin-top: 10px; }
+    .facts dt { font-size: .66rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .facts dd { font-size: .8rem; overflow-wrap: anywhere; font-family: var(--mono); }
     .facts .wide { grid-column: span 2; }
-    @media (max-width: 480px) { .facts .wide { grid-column: auto; } }
     .mail-body {
       white-space: pre-wrap; word-break: break-word; background: #030705;
-      border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-top: 10px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: .8rem;
-      max-height: 320px; overflow: auto;
+      border: 1px solid var(--border); border-radius: 6px; padding: 10px; margin-top: 8px;
+      font-family: var(--mono); font-size: .76rem; max-height: 320px; overflow: auto;
     }
-    .notice-box { border: 1px solid var(--warn); background: rgba(250,204,21,.07); border-radius: 10px; padding: 10px 12px; font-size: .85rem; }
+    .notice-box { border: 1px solid var(--warn); background: rgba(250,204,21,.06); border-radius: 6px; padding: 8px 12px; font-size: .78rem; }
     .notice-box.locked { border-color: var(--border-strong); background: rgba(0,255,65,.05); }
-    .notice-box ol { margin: 6px 0 0 20px; display: grid; gap: 2px; }
+    .notice-box ol { margin: 5px 0 0 18px; display: grid; gap: 2px; }
     .notice-box a { color: var(--accent-soft); }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 14px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px 12px; }
     .result-ok { color: var(--accent-soft); }
     .result-bad { color: var(--danger); }
-    .check { display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; color: var(--text); cursor: pointer; }
+    .check { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; color: var(--text); cursor: pointer; }
     .check input { width: auto; min-height: auto; accent-color: var(--accent); cursor: pointer; }
-    .code-sim-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 10px; }
-    .code-sim-item {
-      background: var(--panel-alt); border: 1px solid var(--border); border-radius: 10px;
-      padding: 12px; display: grid; gap: 6px;
-    }
-    .code-pill {
-      display: inline-block; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 1.35rem; font-weight: 800; letter-spacing: .16em;
-      color: var(--accent); background: #030705; border: 1px solid var(--border-strong);
-      border-radius: 8px; padding: 4px 10px;
-    }
 
-    footer { text-align: center; padding: 20px; color: var(--muted); font-size: .78rem; }
+    .code-sim-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 8px; }
+    .code-sim-item { background: var(--panel-alt); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; display: grid; gap: 5px; }
+    .code-pill {
+      display: inline-block; font-family: var(--mono);
+      font-size: 1.15rem; font-weight: 800; letter-spacing: .14em;
+      color: var(--accent); background: #030705; border: 1px solid var(--border-strong);
+      border-radius: 5px; padding: 2px 8px;
+    }
+    .rate-input { width: 76px; min-height: 27px; padding: 3px 6px; text-align: right; font-weight: 700; }
+    .badge-online { display: inline-flex; align-items: center; gap: 4px; background: rgba(0,255,65,.12); color: var(--accent); border: 1px solid rgba(0,255,65,.45); padding: 1px 6px; border-radius: 4px; font-size: .64rem; font-weight: 800; font-family: var(--mono); }
+    .badge-recent { display: inline-flex; align-items: center; gap: 4px; background: rgba(250,204,21,.1); color: var(--warn); border: 1px solid rgba(250,204,21,.4); padding: 1px 6px; border-radius: 4px; font-size: .64rem; font-weight: 800; font-family: var(--mono); }
+    footer { text-align: center; padding: 12px; color: var(--muted); font-size: .72rem; }
     footer a { color: var(--muted); }
 
-    @media (max-width: 600px) {
-      .wrap { padding: 10px; }
-      .header { flex-direction: column; align-items: flex-start; }
+    @media (max-width: 1320px) {
+      .pillar-grid { grid-template-columns: 1fr; }
+      .grid-3 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 1080px) {
+      .console-shell, .console-shell.sidebar-expanded, .console-shell.sidebar-collapsed { grid-template-columns: minmax(0, 1fr); }
+      .live-sidebar { position: static; height: auto; max-height: 460px; border-right: none; border-bottom: 1px solid var(--border-strong); }
+      .sidebar-collapsed .live-sidebar-body { display: flex; }
+      .sidebar-collapsed .live-sidebar-head { writing-mode: horizontal-tb; transform: none; height: auto; justify-content: space-between; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .facts .wide { grid-column: auto; }
     }
   </style>
 </head>
 <body>
 
-<!-- Barra de ambiente -->
 <div id="env-bar"></div>
 
-<div class="wrap">
-
-  <!-- Header -->
-  <div class="header card" style="padding:14px 18px;">
-    <div class="row" style="gap:12px;">
-      <h1>⚡ <span>xCyber MatriX</span> · Painel de Gestão</h1>
-      <span id="mode-badge" class="badge off"><span class="dot"></span> Carregando…</span>
-    </div>
-    <div class="row" style="gap:8px;">
-      <label style="display:inline-flex;gap:6px;align-items:center;font-size:.8rem;color:var(--muted);">
-        API Base:
-        <input id="api-base" type="text" value="" placeholder="http://localhost:3001" style="width:220px;min-height:32px;" />
-      </label>
-      <button id="refresh-btn" onclick="loadState()" style="min-height:32px;padding:0 14px;">
-        🔄 Atualizar
-        <span class="spinner"></span>
-      </button>
-    </div>
+<!-- Top Telemetry Header -->
+<header class="topbar">
+  <div class="topbar-left">
+    <h1>⚡ <span>xCyber MatriX</span> · ADMIN TELEMETRY</h1>
+    <span id="mode-badge" class="badge off"><span class="dot"></span> Carregando…</span>
   </div>
-
-  <!-- Como o painel está protegido -->
-  <div id="access-box" class="notice-box" style="display:none;"></div>
-
-  <!-- Simulador de códigos por e-mail (teste) -->
-  <div class="card" id="code-sim-card">
-    <h2><span class="ico">🔑</span> Simulador de Códigos por E-mail · <span style="color:var(--muted);font-size:.85rem;font-weight:400;">ambiente de teste (sem precisar de SMTP)</span></h2>
-    <div class="toolbar">
-      <select id="code-sim-user" aria-label="Conta para simular código" style="width:min(100%,220px);">
-        <option value="">Escolha a conta…</option>
-      </select>
-      <select id="code-sim-purpose" aria-label="Tipo de código" style="width:min(100%,210px);">
-        <option value="VERIFY_EMAIL">Confirmação de e-mail</option>
-        <option value="CHANGE_EMAIL">Troca de e-mail</option>
-        <option value="RESET_PASSWORD">Redefinição de senha</option>
-        <option value="WITHDRAW">Código de saque</option>
-      </select>
-      <input id="code-sim-email" type="email" placeholder="e-mail (opcional, usa o da conta)" aria-label="E-mail opcional para o código" style="width:min(100%,240px);" />
-      <button class="btn-sim" onclick="simulateEmailCode()">🧪 Simular / Gerar Código na Tela</button>
-    </div>
-    <div id="code-sim-latest" class="notice-box locked" style="display:none;margin-bottom:12px;"></div>
-    <div id="code-sim-list" class="code-sim-grid">
-      <p class="muted">Carregando códigos recentes…</p>
-    </div>
+  <div class="topbar-kpis">
+    <div class="tkpi"><span class="tkpi-lbl">Banca Total (Caixa)</span><span class="tkpi-val" id="top-bank-collected">–</span></div>
+    <div class="tkpi"><span class="tkpi-lbl">Saldo de Prêmios</span><span class="tkpi-val" id="top-bank-pool">–</span></div>
+    <div class="tkpi hi"><span class="tkpi-lbl">Livre p/ Apostas</span><span class="tkpi-val" id="top-bank-free">–</span></div>
+    <div class="tkpi"><span class="tkpi-lbl">Reservado</span><span class="tkpi-val" id="top-bank-reserved">–</span></div>
+    <div class="tkpi"><span class="tkpi-lbl">Teto / Rodada</span><span class="tkpi-val" id="top-bank-limit">–</span></div>
+    <div class="tkpi"><span class="tkpi-lbl">Lucro Retido</span><span class="tkpi-val" id="top-bank-retained">–</span></div>
+    <div class="tkpi"><span class="tkpi-lbl">Jackpot Real</span><span class="tkpi-val" id="top-bank-jackpot">–</span></div>
+    <div class="tkpi"><span class="tkpi-lbl">Saldo Jogadores</span><span class="tkpi-val" id="top-players-bal">–</span></div>
   </div>
+  <div class="topbar-right">
+    <input id="api-base" type="text" value="" placeholder="http://localhost:3001" aria-label="URL base da API" style="width:165px;" />
+    <button id="refresh-btn" onclick="loadState()">🔄 Atualizar<span class="spinner"></span></button>
+  </div>
+</header>
 
-  <!-- Banca do cassino (só administradores) -->
-  <div class="card" id="bank-card">
-    <h2><span class="ico">🏦</span> Banca do cassino · <span style="color:var(--muted);font-size:.85rem;font-weight:400;">saldo real, visível só para administradores</span></h2>
-    <div id="bank-locked" class="muted">Carregando…</div>
-    <div id="bank-body" style="display:none;">
-      <div class="grid-stats">
-        <div class="stat-box"><div class="stat-label">Saldo de prêmios</div><div class="stat-value" id="bank-pool">–</div></div>
-        <div class="stat-box"><div class="stat-label">Livre para novas apostas</div><div class="stat-value" id="bank-free">–</div></div>
-        <div class="stat-box"><div class="stat-label">Reservado em rodadas abertas</div><div class="stat-value" id="bank-reserved">–</div></div>
-        <div class="stat-box"><div class="stat-label">Lucro retido do cassino</div><div class="stat-value" id="bank-retained">–</div></div>
-        <div class="stat-box"><div class="stat-label">Arrecadado em caixa (prêmios + retido)</div><div class="stat-value" id="bank-collected">–</div></div>
-        <div class="stat-box"><div class="stat-label">Pote do jackpot (fora do saldo de prêmios)</div><div class="stat-value" id="bank-jackpot">–</div></div>
-        <div class="stat-box"><div class="stat-label">Resultado dos jogos desde a abertura</div><div class="stat-value" id="bank-result">–</div></div>
-        <div class="stat-box"><div class="stat-label">Maior prêmio líquido por rodada agora</div><div class="stat-value" id="bank-limit">–</div></div>
+<div class="console-shell" id="console-shell">
+
+  <!-- Menu Lateral Esquerdo: Clientes LIVE -->
+  <aside class="live-sidebar" id="live-sidebar">
+    <div class="live-sidebar-head">
+      <h2><span class="dot pulse text-green"></span> LIVE CLIENTS <span class="tag tag-ok" id="side-online-count">0</span></h2>
+      <div class="row" style="gap:4px;">
+        <button class="btn-sm" id="btn-expand-side" onclick="toggleSidebarExpand()" title="Expandir / Recolher detalhes do menu lateral">⤢ Expandir</button>
+        <button class="btn-sm" id="btn-collapse-side" onclick="toggleSidebarCollapse()" title="Minimizar barra lateral">◀</button>
       </div>
-      <p class="muted" style="margin-top:10px;">Todo prêmio sai do saldo de prêmios. Uma aposta com saldo real só é aceita se o maior prêmio possível dela couber no saldo livre; sem saldo, a mesa recusa a aposta e os sorteios não são alterados. Do lucro novo dos jogos, a retenção fica com o cassino e o resto volta para o saldo de prêmios.</p>
+    </div>
 
-      <div class="grid-2" style="margin-top:14px;">
-        <div class="col">
-          <h3 style="color:var(--accent-soft);font-size:.9rem;">Regras</h3>
-          <label>Retenção do lucro para o cassino (%)
-            <input id="bank-retain" type="number" min="0" max="100" step="1" />
-          </label>
-          <label>Limite por rodada (% do saldo livre que uma única rodada pode comprometer)
-            <input id="bank-round" type="number" min="1" max="100" step="1" />
-          </label>
-          <button id="bank-save">Salvar regras</button>
-          <p class="muted">A retenção vale para o lucro que entrar daqui em diante. Com limite menor, um prêmio grande não esvazia a banca de uma vez, mas a aposta máxima de cada mesa cai.</p>
+    <div class="live-sidebar-body">
+      <div class="side-overview">
+        <div class="side-stat"><div class="side-stat-lbl">Online</div><div class="side-stat-val text-green" id="side-kpi-online">0</div></div>
+        <div class="side-stat"><div class="side-stat-lbl">Jogando</div><div class="side-stat-val text-info" id="side-kpi-playing">0</div></div>
+        <div class="side-stat"><div class="side-stat-lbl">Abertas</div><div class="side-stat-val text-warn" id="side-kpi-open">0</div></div>
+        <div class="side-stat"><div class="side-stat-lbl">Lucro Hoje</div><div class="side-stat-val" id="side-kpi-profit">0</div></div>
+      </div>
+
+      <div class="side-controls">
+        <div class="row" style="gap:6px;flex-wrap:nowrap;">
+          <input id="side-search" type="search" placeholder="Filtrar cliente, mesa, ação…" aria-label="Filtrar clientes ao vivo" />
+          <select id="side-sort" aria-label="Ordenar clientes" style="width:138px;flex-shrink:0;">
+            <option value="recent">Mais recente</option>
+            <option value="spent">Maior gasto REAL</option>
+            <option value="won">Maior ganho REAL</option>
+            <option value="balance">Maior saldo REAL</option>
+            <option value="uptime">Tempo online</option>
+          </select>
         </div>
-        <div class="col">
-          <h3 style="color:var(--accent-soft);font-size:.9rem;">Movimentar</h3>
-          <label>Valor em MXC
-            <input id="bank-amount" type="number" min="0" step="0.01" placeholder="ex.: 1000" />
-          </label>
-          <label>Observação (fica no extrato)
-            <input id="bank-note" type="text" maxlength="200" />
-          </label>
-          <div class="row">
-            <button class="btn-live" data-bank="allocate">Aportar em prêmios</button>
-            <button class="btn-warn" data-bank="withdraw">Retirar de prêmios</button>
+        <div class="side-chips" id="side-filters">
+          <button class="side-chip" data-sfilter="all" aria-pressed="true">Todos</button>
+          <button class="side-chip" data-sfilter="online" aria-pressed="false">Online</button>
+          <button class="side-chip" data-sfilter="playing" aria-pressed="false">Em jogo</button>
+          <button class="side-chip" data-sfilter="roulette" aria-pressed="false">Roleta</button>
+          <button class="side-chip" data-sfilter="blackjack" aria-pressed="false">Blackjack</button>
+          <button class="side-chip" data-sfilter="slots" aria-pressed="false">Slots</button>
+          <button class="side-chip" data-sfilter="mines" aria-pressed="false">Mines</button>
+          <button class="side-chip" data-sfilter="crash" aria-pressed="false">Crash</button>
+          <button class="side-chip" data-sfilter="plinko" aria-pressed="false">Plinko</button>
+        </div>
+      </div>
+
+      <div class="side-list" id="side-client-list">
+        <p class="muted" style="padding:12px;">Carregando clientes em tempo real…</p>
+      </div>
+
+      <div class="side-footer">
+        <span id="side-count-label">0 clientes</span>
+        <span id="online-updated-at">–</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Área Principal Técnica (FullHD) -->
+  <main class="console-main">
+
+    <div id="access-box" class="notice-box" style="display:none;"></div>
+
+    <!-- Inspector Técnico do Cliente Selecionado -->
+    <section class="card inspector" id="player-inspector" style="display:none;"></section>
+
+    <!-- 1. BANCA DO CASSINO · VISÃO TÉCNICA -->
+    <section class="card" id="bank-card">
+      <h2>
+        <span class="title-l"><span>🏦</span> BANCA DO CASSINO · SALDOS, CAPACIDADE DE PAGAMENTO &amp; BASE INICIAL (1 XNO = 1.000 MXC)</span>
+        <span class="muted" id="bank-started-label">–</span>
+      </h2>
+      <div id="bank-locked" class="muted">Carregando…</div>
+      <div id="bank-body" style="display:none;">
+
+        <div class="pillar-grid">
+          <div class="pillar">
+            <div class="pillar-title">1. Saldo do Cassino / Banca Total</div>
+            <div class="pillar-rows">
+              <div class="stat-box"><div class="stat-label">Arrecadado em Caixa (Prêmios + Retido)</div><div class="stat-value" id="bank-collected">–</div><div class="sub-xno" id="bank-collected-xno">–</div></div>
+              <div class="stat-box"><div class="stat-label">Resultado dos Jogos (Apostas − Pagos)</div><div class="stat-value" id="bank-result">–</div><div class="sub-xno" id="bank-volume-io">–</div></div>
+              <div class="stat-box"><div class="stat-label">Passivo: Saldo REAL dos Jogadores</div><div class="stat-value text-info" id="bank-players-real">–</div><div class="sub-xno" id="bank-players-real-xno">–</div></div>
+              <div class="stat-box"><div class="stat-label">Passivo: Saldo DEMO dos Jogadores</div><div class="stat-value" id="bank-players-demo">–</div><div class="sub-xno">sem valor financeiro</div></div>
+            </div>
           </div>
-          <div class="row">
-            <button data-bank="retained-to-pool">Passar retido para prêmios</button>
-            <button class="btn-warn" data-bank="withdraw-retained">Sacar lucro retido</button>
+
+          <div class="pillar hi">
+            <div class="pillar-title">2. Saldo de Prêmios &amp; Livre para Novas Apostas</div>
+            <div class="pillar-rows">
+              <div class="stat-box"><div class="stat-label">Saldo de Prêmios Alocado (Pool)</div><div class="stat-value" id="bank-pool">–</div><div class="sub-xno" id="bank-pool-xno">–</div></div>
+              <div class="stat-box"><div class="stat-label">(−) Reservado em Rodadas Abertas</div><div class="stat-value text-warn" id="bank-reserved">–</div><div class="sub-xno" id="bank-reserved-xno">–</div></div>
+              <div class="stat-box accent"><div class="stat-label">(=) Saldo Livre para Novas Apostas</div><div class="stat-value" id="bank-free">–</div><div class="sub-xno" id="bank-free-xno">–</div></div>
+              <div class="stat-box"><div class="stat-label">Teto Máximo por Rodada Agora</div><div class="stat-value" id="bank-limit">–</div><div class="sub-xno" id="bank-limit-xno">–</div></div>
+            </div>
+          </div>
+
+          <div class="pillar">
+            <div class="pillar-title">3. Lucro Retido do Cassino &amp; Jackpot Real</div>
+            <div class="pillar-rows">
+              <div class="stat-box"><div class="stat-label">Lucro Retido do Cassino</div><div class="stat-value" id="bank-retained">–</div><div class="sub-xno" id="bank-retained-xno">–</div></div>
+              <div class="stat-box"><div class="stat-label">Pote do Jackpot Real (fora do pool)</div><div class="stat-value" id="bank-jackpot">–</div><div class="sub-xno" id="bank-jackpot-xno">–</div></div>
+              <div class="stat-box"><div class="stat-label">Total Apostado (REAL histórico)</div><div class="stat-value" id="bank-staked-total">–</div><div class="sub-xno" id="bank-staked-xno">–</div></div>
+              <div class="stat-box"><div class="stat-label">Total Pago (REAL histórico)</div><div class="stat-value" id="bank-paid-total">–</div><div class="sub-xno" id="bank-paid-xno">–</div></div>
+            </div>
           </div>
         </div>
-      </div>
 
-      <h3 style="color:var(--accent-soft);font-size:.9rem;margin:14px 0 8px;">Extrato da banca</h3>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Data</th><th>Movimento</th><th>Valor</th><th>Prêmios depois</th><th>Retido depois</th><th>Quem</th><th>Observação</th></tr></thead>
-          <tbody id="bank-entries"><tr><td colspan="7" class="muted" style="text-align:center;padding:12px;">–</td></tr></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
+        <div class="grid-3" style="margin-bottom:12px;">
+          <div class="col" style="background:var(--panel-deep);border:1px solid var(--border);border-radius:7px;padding:10px;">
+            <h3>Base Inicial (XNO) &amp; Movimentação</h3>
+            <div class="row" style="gap:5px;">
+              <button class="btn-sm btn-live" data-bank-base="100">🚀 Base 100 XNO</button>
+              <button class="btn-sm" data-bank-base="500">Base 500 XNO</button>
+              <button class="btn-sm" data-bank-alloc-xno="100">+100 XNO</button>
+              <button class="btn-sm" data-bank-alloc-xno="500">+500 XNO</button>
+            </div>
+            <div class="grid-2" style="gap:6px;">
+              <label>Valor em XNO
+                <input id="bank-xno" type="number" min="0" step="0.0001" placeholder="100" />
+              </label>
+              <label>Equivalente em MXC
+                <input id="bank-amount" type="number" min="0" step="0.01" placeholder="100000" />
+              </label>
+            </div>
+            <label>Observação (extrato)
+              <input id="bank-note" type="text" maxlength="200" placeholder="ex.: Base inicial de abertura (100 XNO)" />
+            </label>
+            <div class="row" style="gap:5px;">
+              <button class="btn-sm btn-live" data-bank="set-base-xno">🚀 Definir Base XNO</button>
+              <button class="btn-sm btn-live" data-bank="allocate">➕ Aportar Prêmios</button>
+              <button class="btn-sm btn-warn" data-bank="withdraw">Retirar Prêmios</button>
+              <button class="btn-sm" data-bank="retained-to-pool">Retido → Prêmios</button>
+              <button class="btn-sm btn-warn" data-bank="withdraw-retained">Sacar Retido</button>
+            </div>
+          </div>
 
-  <!-- Modo de operação -->
-  <div class="card">
-    <h2><span class="ico">🌐</span> Modo de Operação · <span style="color:var(--muted);font-size:.85rem;font-weight:400;">Cotação fixa: 1 XNO = 1.000 MXC</span></h2>
-    <div class="grid-3" id="mode-cards">
+          <div class="col" style="background:var(--panel-deep);border:1px solid var(--border);border-radius:7px;padding:10px;">
+            <h3>Regras da Banca</h3>
+            <div class="grid-2" style="gap:6px;">
+              <label>Retenção do lucro novo (%)
+                <input id="bank-retain" type="number" min="0" max="100" step="1" />
+              </label>
+              <label>Limite por rodada (% do saldo livre)
+                <input id="bank-round" type="number" min="1" max="100" step="1" />
+              </label>
+            </div>
+            <button id="bank-save" class="btn-sm">Salvar Regras da Banca</button>
+            <p class="muted">Retenção incide apenas sobre lucro novo acima da última marca máxima. Limite por rodada define o teto de aposta abaixo ao lado.</p>
+          </div>
 
-      <div class="mode-card" id="card-live">
-        <div class="row between">
-          <div class="mode-card-icon">🔴</div>
-          <span class="mode-active-label" id="label-live" style="display:none;">✓ ATIVO</span>
+          <div class="col" style="background:var(--panel-deep);border:1px solid var(--border);border-radius:7px;padding:10px;">
+            <h3>Aposta Máxima Aceita Agora por Mesa</h3>
+            <div class="table-wrap" style="max-height:195px;overflow:auto;">
+              <table>
+                <thead><tr><th>Mesa / Multiplicador</th><th>Aposta Máx (MXC)</th><th>Em XNO</th></tr></thead>
+                <tbody id="bank-table-limits"><tr><td colspan="3" class="muted">–</td></tr></tbody>
+              </table>
+            </div>
+          </div>
         </div>
-        <h3>PROD · Crypto Real (LIVE)</h3>
-        <p>Nó Nano Mainnet. XNO real. Saques e depósitos reais. HTTPS recomendado.</p>
-        <div class="col" style="gap:6px;">
-          <label>RPC URL do Nó Nano
-            <input id="live-rpc" type="text" placeholder="http://127.0.0.1:7076" />
-          </label>
-          <label>Wallet ID (64 hex)
-            <input id="live-wallet" type="text" placeholder="auto (usa carteira salva)" />
-          </label>
-        </div>
-        <button class="btn-live" onclick="setMode('live')">🚀 Ativar LIVE</button>
+
+        <details>
+          <summary>Extrato completo da banca (últimos 30 lançamentos)</summary>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Data</th><th>Movimento</th><th>Valor</th><th>Prêmios depois</th><th>Retido depois</th><th>Quem</th><th>Observação</th></tr></thead>
+              <tbody id="bank-entries"><tr><td colspan="7" class="muted" style="text-align:center;padding:10px;">–</td></tr></tbody>
+            </table>
+          </div>
+        </details>
       </div>
+    </section>
 
-      <div class="mode-card" id="card-sim">
-        <div class="row between">
-          <div class="mode-card-icon">🧪</div>
-          <span class="mode-active-label" id="label-sim" style="display:none;">✓ ATIVO</span>
-        </div>
-        <h3>SIMULADOR (SIM)</h3>
-        <p>Mock RPC local. Sem blockchain real. Depósitos instantâneos via botão. Ideal para testes.</p>
-        <div class="col" style="gap:6px; display:none;" id="sim-extra">
-          <button class="btn-sim btn-sm" onclick="simulateDeposit(null, 10)">+10 XNO → 10.000 MXC</button>
-          <button class="btn-sim btn-sm" onclick="simulateDeposit(null, 100)">+100 XNO → 100.000 MXC</button>
-        </div>
-        <button class="btn-sim" onclick="setMode('sim')">🧪 Ativar Simulador</button>
+    <!-- 2. CONTROLE DE ODDS & LUCRO DO CASSINO -->
+    <section class="card" id="win-rates-card">
+      <h2>
+        <span class="title-l"><span>🎯</span> ODDS SELECIONÁVEIS POR JOGO &amp; TIPO DE ESCOLHA</span>
+        <span class="muted">Ex.: Roleta Preto/Vermelho 48% × 60 = 28,80% cliente (40% lucro cassino)</span>
+      </h2>
+      <div class="toolbar">
+        <button class="btn-sm btn-live" onclick="applyWinRatePreset(60)">🏦 Padrão 60% Acerto / 40% Lucro</button>
+        <button class="btn-sm btn-warn" onclick="applyWinRatePreset(50)">🔥 50% Acerto / 50% Lucro</button>
+        <button class="btn-sm" onclick="applyWinRatePreset(100)">⚖️ 100% Natural (Sem Viés)</button>
+        <span class="grow"></span>
+        <button class="btn-live" id="save-win-rates-btn" onclick="saveWinRates()">💾 Salvar Todas as Odds</button>
       </div>
-
-      <div class="mode-card" id="card-off">
-        <div class="row between">
-          <div class="mode-card-icon">⚫</div>
-          <span class="mode-active-label" id="label-off" style="display:none;">✓ ATIVO</span>
-        </div>
-        <h3>Somente DEMO (OFF)</h3>
-        <p>Sem caixa crypto. Apenas créditos virtuais de demonstração. Apostas reais bloqueadas.</p>
-        <div style="flex:1;"></div>
-        <button class="btn-off" onclick="setMode('off')">⚫ Desligar Crypto</button>
-      </div>
-
-    </div>
-
-    <!-- Toggle apostas REAL -->
-    <div style="margin-top:14px;" class="row">
-      <label style="flex:1;display:flex;align-items:center;gap:10px;cursor:pointer;font-size:.88rem;color:var(--text);">
-        <input type="checkbox" id="real-betting-toggle" onchange="toggleRealBetting()" style="width:auto;min-height:auto;cursor:pointer;accent-color:var(--accent);" />
-        Permitir apostas em modo REAL (ALLOW_REAL_BETTING)
-      </label>
-      <span class="muted" id="real-betting-status">–</span>
-    </div>
-  </div>
-
-  <!-- Stats do sistema -->
-  <div class="card">
-    <h2><span class="ico">📊</span> Estatísticas do Sistema</h2>
-    <div class="grid-stats">
-      <div class="stat-box"><div class="stat-label">Usuários</div><div class="stat-value" id="s-users">–</div></div>
-      <div class="stat-box"><div class="stat-label">Total Depositado</div><div class="stat-value" id="s-deposited">–</div></div>
-      <div class="stat-box"><div class="stat-label">Total Sacado</div><div class="stat-value" id="s-withdrawn">–</div></div>
-      <div class="stat-box"><div class="stat-label">Saques Pendentes</div><div class="stat-value" id="s-pending">–</div></div>
-      <div class="stat-box"><div class="stat-label">Apostado (saldo real)</div><div class="stat-value" id="s-staked">–</div></div>
-      <div class="stat-box"><div class="stat-label">Resultado da casa (saldo real)</div><div class="stat-value" id="s-house">–</div></div>
-    </div>
-  </div>
-
-  <!-- Nó Nano -->
-  <div class="card" id="nano-node-card">
-    <h2><span class="ico">⛓️</span> Nó Nano</h2>
-    <div id="nano-node-content">
-      <p class="muted">Nenhum nó configurado.</p>
-    </div>
-  </div>
-
-  <!-- Usuários -->
-  <div class="card" id="users-card">
-    <h2><span class="ico">👥</span> Usuários</h2>
-    <div class="toolbar">
-      <input id="user-search" type="search" placeholder="Buscar por usuário ou e-mail" aria-label="Buscar por usuário ou e-mail" style="width:min(100%,280px);" />
-      <div class="chips" id="user-filters" role="group" aria-label="Filtrar contas"></div>
-      <span class="grow"></span>
-      <button class="btn-sm btn-live" onclick="createAdminAndLogin()">👑 Criar ADMIN + Entrar</button>
-      <button class="btn-sm" onclick="createTestUser()">➕ Criar usuário de teste</button>
-      <button class="btn-sm btn-warn" onclick="resetDevAccounts()">🗑 Limpar contas DEV</button>
-    </div>
-    <div id="test-user-box" class="notice-box" style="display:none;margin-bottom:12px;"></div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Usuário</th>
-            <th>E-mail</th>
-            <th>Situação</th>
-            <th>Saldo REAL (MXC)</th>
-            <th>Saldo DEMO (MXC)</th>
-            <th>Endereço Nano</th>
-            <th>Cadastro · último acesso</th>
-            <th>Ações</th>
-          </tr>
-        </thead>
-        <tbody id="users-table">
-          <tr><td colspan="8" class="muted" style="text-align:center;padding:16px;">Carregando…</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="pager">
-      <span class="muted" id="users-count">–</span>
-      <div class="row" style="gap:6px;">
-        <button class="btn-sm" id="users-prev">← Anterior</button>
-        <span class="muted" id="users-page">–</span>
-        <button class="btn-sm" id="users-next">Próxima →</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- E-mails -->
-  <div class="card" id="emails-card">
-    <h2><span class="ico">✉️</span> E-mails enviados</h2>
-    <p class="muted" id="email-config">–</p>
-    <details id="email-settings" style="margin-top:6px;">
-      <summary>⚙ Configurar o envio de e-mails</summary>
-      <div class="col" style="gap:10px;">
-        <div class="form-grid">
-          <label>Provedor
-            <select id="mail-preset">
-              <option value="">Preencher para…</option>
-              <option value="gmail">Gmail (com senha de app)</option>
-              <option value="custom">Outro provedor (SMTP)</option>
-            </select>
-          </label>
-          <label>Servidor SMTP
-            <input id="mail-host" type="text" placeholder="smtp.seuprovedor.com" autocomplete="off" spellcheck="false" />
-          </label>
-          <label>Porta
-            <input id="mail-port" type="number" min="1" max="65535" placeholder="587" />
-          </label>
-          <label>Usuário
-            <input id="mail-user" type="text" placeholder="usuário do SMTP" autocomplete="off" spellcheck="false" />
-          </label>
-          <label>Senha
-            <input id="mail-pass" type="password" autocomplete="new-password" />
-          </label>
-          <label>Remetente
-            <input id="mail-from" type="text" placeholder="Nome do site &lt;no-reply@seudominio.com&gt;" autocomplete="off" spellcheck="false" />
-          </label>
-          <label>Endereço público do site (opcional)
-            <input id="mail-site" type="url" placeholder="https://seucassino.com" autocomplete="off" />
-          </label>
-        </div>
-        <label class="check"><input type="checkbox" id="mail-secure" /> TLS direto desde a conexão (porta 465). Na porta 587 deixe desmarcado.</label>
-        <label class="check"><input type="checkbox" id="mail-keep" /> Guardar o texto dos e-mails na caixa de saída (mostra os códigos aqui; só para teste)</label>
-        <p class="muted" id="mail-hint">O painel confere a conexão e o login no servidor antes de gravar. Se o servidor recusar, nada muda.</p>
-        <div class="row">
-          <button class="btn-live" id="mail-save">Testar conexão e salvar</button>
-          <button class="btn-warn" id="mail-off">Desligar o envio</button>
-        </div>
-        <p id="mail-result" class="muted" role="status"></p>
-      </div>
-    </details>
-    <div class="toolbar" style="margin-top:10px;">
-      <input id="email-test-to" type="email" placeholder="endereço para o teste" aria-label="Endereço para o e-mail de teste" style="width:min(100%,260px);" />
-      <button class="btn-sm" onclick="sendTestEmail()">✉️ Enviar e-mail de teste</button>
-      <span class="grow"></span>
-      <button class="btn-sm" onclick="loadEmails()">🔄 Atualizar</button>
-    </div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>Data</th><th>Para</th><th>Usuário</th><th>Tipo</th><th>Situação</th><th>Mensagem</th></tr>
-        </thead>
-        <tbody id="emails-table">
-          <tr><td colspan="6" class="muted" style="text-align:center;padding:16px;">–</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- Registro das ações de gestão -->
-  <details class="card" id="actions-card">
-    <summary>🧾 Registro das ações de gestão</summary>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>Data</th><th>Quem</th><th>Ação</th><th>Conta</th><th>Detalhes</th></tr>
-        </thead>
-        <tbody id="actions-table">
-          <tr><td colspan="5" class="muted" style="text-align:center;padding:16px;">–</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </details>
-
-  <!-- Grid 2 colunas: depósitos + saques -->
-  <div class="grid-2">
-
-    <!-- Depósitos -->
-    <div class="card">
-      <h2><span class="ico">📥</span> Últimos Depósitos</h2>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Usuário</th><th>XNO</th><th>MXC</th><th>Rede</th><th>Data</th></tr>
+            <tr>
+              <th>Jogo</th>
+              <th>Escolha / Variante</th>
+              <th>Pagamento</th>
+              <th>Chance Natural</th>
+              <th>Fator Casa (0–100)</th>
+              <th>Chance Real Cliente</th>
+              <th>Lucro Esperado Cassino</th>
+            </tr>
           </thead>
-          <tbody id="deposits-table">
-            <tr><td colspan="5" class="muted" style="text-align:center;padding:16px;">–</td></tr>
+          <tbody id="win-rates-table">
+            <tr><td colspan="7" class="muted" style="text-align:center;padding:12px;">Carregando parâmetros…</td></tr>
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
 
-    <!-- Saques -->
-    <div class="card">
-      <h2><span class="ico">📤</span> Últimos Saques</h2>
-      <div class="table-wrap">
+    <!-- 3. GRADE COMPLETA DE JOGADORES ONLINE & FEED AO VIVO -->
+    <section class="card" id="online-players-card">
+      <h2>
+        <span class="title-l"><span>🟢</span> MATRIZ DE JOGADORES ATIVOS &amp; FEED DE RODADAS AO VIVO</span>
+        <div class="row" style="gap:6px;">
+          <span class="tag tag-ok">Online: <span id="op-online">0</span></span>
+          <span class="tag tag-info">Jogando: <span id="op-playing">0</span></span>
+          <span class="tag tag-wait">Abertas: <span id="op-active-sessions">0</span></span>
+          <span class="tag tag-none">Lucro Hoje: <span id="op-profit-day">–</span></span>
+          <span class="tag tag-none">Semana: <span id="op-profit-week">–</span></span>
+          <span class="tag tag-none">Mês: <span id="op-profit-month">–</span></span>
+          <button class="btn-sm" onclick="loadOnlinePlayers()">🔄</button>
+        </div>
+      </h2>
+      <div class="table-wrap" style="margin-bottom:10px;">
         <table>
           <thead>
-            <tr><th>Usuário</th><th>XNO</th><th>Situação</th><th>Rede</th><th>Data</th></tr>
+            <tr>
+              <th>Jogador</th>
+              <th>Local / Atividade</th>
+              <th>Tempo Online</th>
+              <th>Saldo Atual</th>
+              <th>Apostado (Sessão / Total)</th>
+              <th>Ganho (Sessão / Total)</th>
+              <th>Lucro Casa · XNO</th>
+              <th>Inspecionar</th>
+            </tr>
           </thead>
-          <tbody id="withdrawals-table">
-            <tr><td colspan="5" class="muted" style="text-align:center;padding:16px;">–</td></tr>
+          <tbody id="online-players-table">
+            <tr><td colspan="8" class="muted" style="text-align:center;padding:12px;">Carregando…</td></tr>
           </tbody>
         </table>
       </div>
-    </div>
+      <details open>
+        <summary>⚡ Últimas jogadas em tempo real (Feed ao vivo)</summary>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Hora</th><th>Jogador</th><th>Jogo</th><th>Modo</th><th>Apostou</th><th>Ganhou</th><th>Mult.</th></tr>
+            </thead>
+            <tbody id="live-rounds-table">
+              <tr><td colspan="7" class="muted" style="text-align:center;padding:10px;">Nenhuma jogada recente.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
 
-  </div>
-
-  <!-- Ajuste de saldo manual -->
-  <div class="card">
-    <h2><span class="ico">⚙️</span> Operações Manuais</h2>
+    <!-- 4. SIMULADOR DE CÓDIGOS + MODO DE OPERAÇÃO / NÓ NANO -->
     <div class="grid-2">
-
-      <div class="col">
-        <h3 style="color:var(--accent-soft);font-size:.9rem;">Ajustar saldo de usuário</h3>
-        <label>Usuário
-          <select id="adj-user">
-            <option value="">Selecione…</option>
+      <section class="card" id="code-sim-card">
+        <h2><span class="title-l"><span>🔑</span> SIMULADOR DE CÓDIGOS POR E-MAIL (TESTE)</span></h2>
+        <div class="toolbar">
+          <select id="code-sim-user" aria-label="Conta para simular código" style="width:175px;">
+            <option value="">Escolha a conta…</option>
           </select>
-        </label>
-        <label>Tipo de saldo
-          <select id="adj-type">
-            <option value="real">REAL (MXC)</option>
-            <option value="demo">DEMO (MXC)</option>
+          <select id="code-sim-purpose" aria-label="Tipo de código" style="width:170px;">
+            <option value="VERIFY_EMAIL">Confirmação de e-mail</option>
+            <option value="CHANGE_EMAIL">Troca de e-mail</option>
+            <option value="RESET_PASSWORD">Redefinição de senha</option>
+            <option value="WITHDRAW">Código de saque</option>
           </select>
-        </label>
-        <label>Valor em MXC (positivo = crédito, negativo = débito)
-          <input id="adj-amount" type="number" step="0.01" placeholder="ex.: 1000 (crédito de 1.000,00 MXC)" />
-        </label>
-        <label>Motivo (opcional)
-          <input id="adj-reason" type="text" maxlength="200" placeholder="Fica no livro-razão e no registro de ações" />
-        </label>
-        <button onclick="adjustBalance()">💸 Aplicar ajuste</button>
-      </div>
-
-      <div class="col">
-        <h3 style="color:var(--accent-soft);font-size:.9rem;">Simular depósito XNO</h3>
-        <p class="muted" style="font-size:.8rem;">Apenas em modo SIM. Injeta XNO na carteira Nano do usuário.</p>
-        <label>Usuário
-          <select id="sim-user">
-            <option value="">Selecione…</option>
-          </select>
-        </label>
-        <label>Quantidade XNO
-          <input id="sim-amount" type="number" value="10" min="0.001" step="0.001" />
-        </label>
-        <button class="btn-sim" onclick="simulateDeposit(null, null)">🧪 Simular depósito</button>
-        <hr class="divider" />
-        <h3 style="color:var(--accent-soft);font-size:.9rem;">Gerar endereço Nano</h3>
-        <label>Usuário
-          <select id="sync-user">
-            <option value="">Selecione…</option>
-          </select>
-        </label>
-        <button onclick="openAccount()">🔗 Gerar / Sincronizar endereço</button>
-      </div>
-
-    </div>
-  </div>
-
-  <!-- Carteira / Seed -->
-  <details class="card">
-    <summary>🔐 Carteira Nano &amp; Backup de Seed</summary>
-    <div class="col" style="gap:12px;">
-      <div class="grid-2">
-        <div class="col">
-          <div class="stat-label">Wallet ID (nó live)</div>
-          <div class="mono text-info" id="wallet-id-display">–</div>
-          <button class="btn-sm" onclick="copyText(document.getElementById('wallet-id-display').textContent)">📋 Copiar</button>
+          <input id="code-sim-email" type="email" placeholder="e-mail (opcional)" style="width:170px;" />
+          <button class="btn-sim" onclick="simulateEmailCode()">🧪 Gerar Código</button>
         </div>
-        <div class="col">
-          <div class="stat-label">Seed (exibir apenas em local seguro)</div>
-          <div class="mono" id="seed-display" style="color:var(--muted);">*** oculta ***</div>
-          <div class="row" style="gap:6px;">
-            <button class="btn-sm btn-warn" onclick="revealSeed()">👁 Revelar seed</button>
-            <button class="btn-sm" onclick="createNewWallet()">🆕 Criar nova carteira</button>
+        <div id="code-sim-latest" class="notice-box locked" style="display:none;margin-bottom:8px;"></div>
+        <div id="code-sim-list" class="code-sim-grid">
+          <p class="muted">Carregando códigos recentes…</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span class="title-l"><span>🌐</span> MODO DO CAIXA &amp; NÓ NANO</span><span class="muted">1 XNO = 1.000 MXC</span></h2>
+        <div class="grid-3" id="mode-cards" style="margin-bottom:10px;">
+          <div class="mode-card" id="card-live">
+            <div class="row between"><strong>🔴 LIVE</strong><span class="mode-active-label" id="label-live" style="display:none;">ATIVO</span></div>
+            <input id="live-rpc" type="text" placeholder="http://127.0.0.1:7076" />
+            <input id="live-wallet" type="text" placeholder="Wallet ID (auto)" />
+            <button class="btn-sm btn-live" onclick="setMode('live')">Ativar LIVE</button>
+          </div>
+          <div class="mode-card" id="card-sim">
+            <div class="row between"><strong>🧪 SIM</strong><span class="mode-active-label" id="label-sim" style="display:none;">ATIVO</span></div>
+            <p>Mock RPC local sem blockchain real.</p>
+            <div class="row" style="display:none;" id="sim-extra">
+              <button class="btn-sim btn-sm" onclick="simulateDeposit(null, 10)">+10 XNO</button>
+              <button class="btn-sim btn-sm" onclick="simulateDeposit(null, 100)">+100 XNO</button>
+            </div>
+            <button class="btn-sm btn-sim" onclick="setMode('sim')">Ativar SIM</button>
+          </div>
+          <div class="mode-card" id="card-off">
+            <div class="row between"><strong>⚫ OFF</strong><span class="mode-active-label" id="label-off" style="display:none;">ATIVO</span></div>
+            <p>Apenas créditos demo.</p>
+            <button class="btn-sm btn-off" onclick="setMode('off')">Desligar Crypto</button>
           </div>
         </div>
-      </div>
-      <p class="muted" style="font-size:.78rem;">⚠ Nunca exponha a seed publicamente. Faça backup offline imediatamente após criar uma nova carteira.</p>
+        <div class="row between" style="margin-bottom:10px;">
+          <label class="check"><input type="checkbox" id="real-betting-toggle" onchange="toggleRealBetting()" /> Permitir apostas REAL (ALLOW_REAL_BETTING)</label>
+          <span class="mono" id="real-betting-status">–</span>
+        </div>
+        <div id="nano-node-content"><p class="muted">Nenhum nó configurado.</p></div>
+      </section>
     </div>
-  </details>
 
-  <footer>
-    <p>xCyber MatriX Casino · Painel de gestão · exige sessão ADMIN · desative com <code>DISABLE_TEMP_ADMIN=true</code> · <a href="/api/crypto-admin/state" target="_blank">/api/crypto-admin/state</a></p>
-  </footer>
+    <!-- 5. STATS DO SISTEMA + USUÁRIOS -->
+    <section class="card" id="users-card">
+      <h2>
+        <span class="title-l"><span>👥</span> CONTAS &amp; ESTATÍSTICAS GLOBAIS</span>
+        <div class="row" style="gap:6px;">
+          <span class="tag tag-none">Usuários: <strong id="s-users">–</strong></span>
+          <span class="tag tag-ok">Depositado: <strong id="s-deposited">–</strong></span>
+          <span class="tag tag-info">Sacado: <strong id="s-withdrawn">–</strong></span>
+          <span class="tag tag-wait">Pend.: <strong id="s-pending">–</strong></span>
+          <span class="tag tag-none">Apostado: <strong id="s-staked">–</strong></span>
+          <span class="tag tag-ok">Lucro Casa: <strong id="s-house">–</strong></span>
+        </div>
+      </h2>
+      <div class="toolbar">
+        <input id="user-search" type="search" placeholder="Buscar usuário ou e-mail" style="width:230px;" />
+        <div class="chips" id="user-filters" role="group"></div>
+        <span class="grow"></span>
+        <button class="btn-sm btn-live" onclick="createAdminAndLogin()">👑 Criar ADMIN + Entrar</button>
+        <button class="btn-sm" onclick="createTestUser()">➕ Usuário de teste</button>
+        <button class="btn-sm btn-warn" onclick="resetDevAccounts()">🗑 Limpar DEV</button>
+      </div>
+      <div id="test-user-box" class="notice-box" style="display:none;margin-bottom:8px;"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Usuário</th><th>E-mail</th><th>Situação</th><th>Saldo REAL</th><th>Saldo DEMO</th><th>Endereço Nano</th><th>Cadastro · Último acesso</th><th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="users-table">
+            <tr><td colspan="8" class="muted" style="text-align:center;padding:12px;">Carregando…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span class="muted" id="users-count">–</span>
+        <div class="row" style="gap:6px;">
+          <button class="btn-sm" id="users-prev">← Anterior</button>
+          <span class="muted" id="users-page">–</span>
+          <button class="btn-sm" id="users-next">Próxima →</button>
+        </div>
+      </div>
+    </section>
 
+    <!-- 6. E-MAILS & AUDITORIA -->
+    <div class="grid-2">
+      <section class="card" id="emails-card">
+        <h2><span class="title-l"><span>✉️</span> E-MAILS ENVIADOS</span><button class="btn-sm" onclick="loadEmails()">🔄</button></h2>
+        <p class="muted" id="email-config" style="margin-bottom:6px;">–</p>
+        <details id="email-settings" style="margin-bottom:8px;">
+          <summary>⚙ Configurar envio SMTP</summary>
+          <div class="col" style="gap:8px;">
+            <div class="form-grid">
+              <label>Provedor<select id="mail-preset"><option value="">Preencher para…</option><option value="gmail">Gmail (senha de app)</option><option value="custom">Outro SMTP</option></select></label>
+              <label>Servidor SMTP<input id="mail-host" type="text" placeholder="smtp.seuprovedor.com" /></label>
+              <label>Porta<input id="mail-port" type="number" min="1" max="65535" placeholder="587" /></label>
+              <label>Usuário<input id="mail-user" type="text" /></label>
+              <label>Senha<input id="mail-pass" type="password" autocomplete="new-password" /></label>
+              <label>Remetente<input id="mail-from" type="text" placeholder="Nome <no-reply@dominio.com>" /></label>
+              <label>Site URL<input id="mail-site" type="url" placeholder="https://seucassino.com" /></label>
+            </div>
+            <label class="check"><input type="checkbox" id="mail-secure" /> TLS direto (porta 465)</label>
+            <label class="check"><input type="checkbox" id="mail-keep" /> Guardar texto dos e-mails (exibe códigos)</label>
+            <p class="muted" id="mail-hint">O painel testa a conexão antes de gravar.</p>
+            <div class="row">
+              <button class="btn-sm btn-live" id="mail-save">Testar e salvar</button>
+              <button class="btn-sm btn-warn" id="mail-off">Desligar envio</button>
+            </div>
+            <p id="mail-result" class="muted" role="status"></p>
+          </div>
+        </details>
+        <div class="toolbar">
+          <input id="email-test-to" type="email" placeholder="e-mail para teste" style="width:220px;" />
+          <button class="btn-sm" onclick="sendTestEmail()">✉️ Enviar teste</button>
+        </div>
+        <div class="table-wrap" style="max-height:260px;overflow:auto;">
+          <table>
+            <thead><tr><th>Data</th><th>Para</th><th>Usuário</th><th>Tipo</th><th>Situação</th><th>Código / Texto</th></tr></thead>
+            <tbody id="emails-table"><tr><td colspan="6" class="muted" style="text-align:center;padding:12px;">–</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="actions-card">
+        <h2><span class="title-l"><span>🧾</span> REGISTRO DE AÇÕES DA GESTÃO</span></h2>
+        <div class="table-wrap" style="max-height:360px;overflow:auto;">
+          <table>
+            <thead><tr><th>Data</th><th>Quem</th><th>Ação</th><th>Conta</th><th>Detalhes</th></tr></thead>
+            <tbody id="actions-table"><tr><td colspan="5" class="muted" style="text-align:center;padding:12px;">–</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- 7. DEPÓSITOS, SAQUES, OPERAÇÕES MANUAIS & CARTEIRA -->
+    <div class="grid-3">
+      <section class="card">
+        <h2><span class="title-l"><span>📥</span> ÚLTIMOS DEPÓSITOS</span></h2>
+        <div class="table-wrap" style="max-height:260px;overflow:auto;">
+          <table>
+            <thead><tr><th>Usuário</th><th>XNO</th><th>MXC</th><th>Rede</th><th>Data</th></tr></thead>
+            <tbody id="deposits-table"><tr><td colspan="5" class="muted" style="text-align:center;padding:12px;">–</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span class="title-l"><span>📤</span> ÚLTIMOS SAQUES</span></h2>
+        <div class="table-wrap" style="max-height:260px;overflow:auto;">
+          <table>
+            <thead><tr><th>Usuário</th><th>XNO</th><th>Situação</th><th>Rede</th><th>Data</th></tr></thead>
+            <tbody id="withdrawals-table"><tr><td colspan="5" class="muted" style="text-align:center;padding:12px;">–</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span class="title-l"><span>⚙️</span> OPERAÇÕES &amp; CARTEIRA</span></h2>
+        <div class="col">
+          <div class="grid-2" style="gap:6px;">
+            <label>Usuário<select id="adj-user"><option value="">Selecione…</option></select></label>
+            <label>Saldo<select id="adj-type"><option value="real">REAL</option><option value="demo">DEMO</option></select></label>
+          </div>
+          <div class="grid-2" style="gap:6px;">
+            <label>Delta MXC<input id="adj-amount" type="number" step="0.01" placeholder="1000" /></label>
+            <label>Motivo<input id="adj-reason" type="text" maxlength="200" placeholder="Ajuste manual" /></label>
+          </div>
+          <button class="btn-sm" onclick="adjustBalance()">💸 Aplicar ajuste de saldo</button>
+          <hr class="divider" />
+          <div class="grid-2" style="gap:6px;">
+            <label>Simular XNO (SIM)<select id="sim-user"><option value="">Selecione…</option></select></label>
+            <label>Qtd XNO<input id="sim-amount" type="number" value="10" min="0.001" step="0.001" /></label>
+          </div>
+          <div class="row">
+            <button class="btn-sm btn-sim" onclick="simulateDeposit(null, null)">🧪 Simular Depósito</button>
+            <select id="sync-user" style="width:140px;"><option value="">Conta Nano…</option></select>
+            <button class="btn-sm" onclick="openAccount()">🔗 Sincronizar</button>
+          </div>
+          <hr class="divider" />
+          <div class="mono text-info" style="font-size:.7rem;">Wallet ID: <span id="wallet-id-display">–</span></div>
+          <div class="mono muted" id="seed-display" style="font-size:.7rem;">Seed: *** oculta ***</div>
+          <div class="row">
+            <button class="btn-sm" onclick="copyText(document.getElementById('wallet-id-display').textContent)">📋 Copiar Wallet</button>
+            <button class="btn-sm btn-warn" onclick="revealSeed()">👁 Seed</button>
+            <button class="btn-sm" onclick="createNewWallet()">🆕 Nova Carteira</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer>
+      xCyber MatriX Casino · Console Técnico v8.0 · <a href="/api/crypto-admin/state" target="_blank">/api/crypto-admin/state</a> · <a href="/api/crypto-admin/online-players" target="_blank">/api/crypto-admin/online-players</a>
+    </footer>
+  </main>
 </div>
 
-<!-- Ficha da conta -->
 <dialog id="user-dialog" class="sheet" aria-labelledby="user-dialog-title">
   <div class="row between">
-    <h2 id="user-dialog-title" style="font-size:1.05rem;color:#fff;">Conta</h2>
+    <h2 id="user-dialog-title" style="font-size:1rem;color:#fff;">Conta</h2>
     <button class="btn-sm" id="user-dialog-close">Fechar</button>
   </div>
   <div id="user-dialog-body"></div>
 </dialog>
 
-<!-- Texto de um e-mail da caixa de saída -->
 <dialog id="mail-dialog" class="sheet" aria-labelledby="mail-dialog-title">
   <div class="row between">
-    <h2 id="mail-dialog-title" style="font-size:1.05rem;color:#fff;">Mensagem</h2>
+    <h2 id="mail-dialog-title" style="font-size:1rem;color:#fff;">Mensagem</h2>
     <button class="btn-sm" id="mail-dialog-close">Fechar</button>
   </div>
-  <p class="muted" id="mail-dialog-meta" style="margin-top:8px;"></p>
+  <p class="muted" id="mail-dialog-meta" style="margin-top:6px;"></p>
   <div class="mail-body" id="mail-dialog-body"></div>
 </dialog>
 
-<!-- Toast container -->
 <div id="toast-container"></div>
 
 <script>
 (function() {
-  // ── CONFIG ──
   const DEFAULT_BASE = window.location.origin;
-  let apiBase = '';
-
   function getBase() {
     return (document.getElementById('api-base').value.trim().replace(/\/$/, '')) || DEFAULT_BASE;
   }
 
-  // ── ESCAPE ──
-  // Tudo que vem do banco ou do nó (nomes, e-mails, motivos, mensagens de erro) passa por aqui antes de virar HTML.
   const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   function esc(value) {
     return String(value ?? '').replace(/[&<>"']/g, (char) => ESCAPES[char]);
   }
   const post = (body) => ({ method: 'POST', body: JSON.stringify(body || {}) });
 
-  // ── TOAST ──
   function toast(msg, type = 'ok', duration = 4000) {
     const el = document.createElement('div');
     el.className = `toast ${type}`;
@@ -789,7 +1055,6 @@
     setTimeout(() => el.remove(), duration);
   }
 
-  // ── API ──
   function sessionToken() {
     try { return localStorage.getItem('matrix_auth_token') || ''; } catch { return ''; }
   }
@@ -802,7 +1067,7 @@
     });
     const data = await res.json().catch(() => ({}));
     if ((res.status === 401 || res.status === 403) && !data.code) {
-      const denied = new Error('Entre no site com uma conta administradora (menu Entrar) e recarregue este painel.');
+      const denied = new Error('Entre no site com uma conta administradora e recarregue este painel.');
       denied.locked = true;
       throw denied;
     }
@@ -814,36 +1079,17 @@
     return data;
   }
 
-  /** Rotas de /api/admin: exigem sessão de administrador mesmo quando o painel está aberto sem login. */
-  async function adminApi(path, opts = {}) {
-    const res = await fetch(`${getBase()}/api/admin${path}`, {
-      headers: { 'Content-Type': 'application/json', ...(sessionToken() ? { Authorization: `Bearer ${sessionToken()}` } : {}) },
-      ...opts,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.status === 401 || res.status === 403) {
-      const denied = new Error('Entre no site com uma conta administradora para ver a banca.');
-      denied.locked = true;
-      throw denied;
-    }
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-    return data;
-  }
-
   function copyText(t) {
     if (!t || t === '–') return;
     navigator.clipboard.writeText(t.trim()).then(() => toast('📋 Copiado!', 'inf', 2000));
   }
   window.copyText = copyText;
 
-  // ── FORMAT ──
-  /** Valor que a API já entrega em MXC, como "1234.50". */
   function fmtMxc(value) {
     const n = Number(value);
     if (value == null || value === '' || !Number.isFinite(n)) return '–';
     return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' MXC';
   }
-  /** Mesmo valor, sem a unidade (colunas que já dizem MXC no cabeçalho). */
   function fmtNumber(value) {
     const n = Number(value);
     return Number.isFinite(n) ? n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '–';
@@ -852,7 +1098,36 @@
     if (!d) return '–';
     return new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   }
-  // ── ENVIRONMENT BAR ──
+  const centsMxc = (cents) => fmtMxc(Number(cents) / 100);
+  const fmtXno = (xno) => {
+    const n = Number(xno);
+    return Number.isFinite(n) ? n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) + ' XNO' : '–';
+  };
+  function fmtDuration(seconds) {
+    const s = Math.max(0, Number(seconds) || 0);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const rem = s % 60;
+    if (h > 0) return `${h}h ${m}m ${rem}s`;
+    if (m > 0) return `${m}m ${rem}s`;
+    return `${rem}s`;
+  }
+
+  // ── SIDEBAR EXPAND / COLLAPSE ──
+  window.toggleSidebarExpand = function() {
+    const shell = document.getElementById('console-shell');
+    shell.classList.remove('sidebar-collapsed');
+    const expanded = shell.classList.toggle('sidebar-expanded');
+    document.getElementById('btn-expand-side').textContent = expanded ? '⤡ Recolher' : '⤢ Expandir';
+  };
+  window.toggleSidebarCollapse = function() {
+    const shell = document.getElementById('console-shell');
+    shell.classList.remove('sidebar-expanded');
+    const collapsed = shell.classList.toggle('sidebar-collapsed');
+    document.getElementById('btn-collapse-side').textContent = collapsed ? '▶' : '◀';
+    document.getElementById('btn-expand-side').textContent = '⤢ Expandir';
+  };
+
   function updateEnvBar(mode) {
     const bar = document.getElementById('env-bar');
     bar.className = '';
@@ -864,12 +1139,9 @@
     } else if (mode === 'off') {
       bar.className = 'off';
       bar.textContent = '⚫ MODO OFF — Crypto desabilitado — Apenas créditos demo';
-    } else {
-      bar.className = '';
     }
   }
 
-  // ── MODE BADGE ──
   function updateModeBadge(mode) {
     const badge = document.getElementById('mode-badge');
     const labels = {
@@ -880,20 +1152,16 @@
     };
     const [icon, label, cls] = labels[mode] || ['⚫', 'OFF', 'off'];
     badge.className = `badge ${cls}`;
-    badge.innerHTML = `<span class="dot${mode==='live'?' pulse':''}"></span> ${icon} ${label}`;
+    badge.innerHTML = `<span class="dot${mode === 'live' ? ' pulse' : ''}"></span> ${icon} ${label}`;
 
-    // Mode cards
-    ['live','sim','dev','off'].forEach(m => {
+    ['live', 'sim', 'dev', 'off'].forEach((m) => {
       const card = document.getElementById(`card-${m}`);
-      const lbl  = document.getElementById(`label-${m}`);
+      const lbl = document.getElementById(`label-${m}`);
       if (!card) return;
       card.className = 'mode-card' + (m === mode ? ` active-${m}` : '');
       if (lbl) lbl.style.display = m === mode ? 'inline-block' : 'none';
     });
-
-    // Sim extra buttons
     document.getElementById('sim-extra').style.display = mode === 'sim' ? 'flex' : 'none';
-
     updateEnvBar(mode);
   }
 
@@ -903,6 +1171,8 @@
     btn.classList.add('loading');
     btn.disabled = true;
     loadBank();
+    loadWinRates();
+    loadOnlinePlayers();
     try {
       const d = await api('/state');
       renderState(d);
@@ -918,24 +1188,73 @@
 
   // ── BANCA ──
   const BANK_KINDS = {
-    INIT: 'Abertura da banca', ALLOCATE: 'Aporte em prêmios', WITHDRAW_POOL: 'Retirada de prêmios', RETAINED_TO_POOL: 'Retido para prêmios',
+    INIT: 'Abertura da banca', ALLOCATE: 'Aporte / Base em prêmios', WITHDRAW_POOL: 'Retirada de prêmios', RETAINED_TO_POOL: 'Retido para prêmios',
     WITHDRAW_RETAINED: 'Saque do lucro retido', CONFIG: 'Regras alteradas', SHORTFALL: 'Prêmio acima da reserva',
   };
-  const centsMxc = (cents) => fmtMxc(Number(cents) / 100);
+  const TABLE_LIMIT_SPECS = [
+    ['Roleta · Cor / Par / Baixo-Alto (2×)', 1],
+    ['Blackjack Clássico (2,5×)', 1.5],
+    ['Roleta · Dúzia / Coluna (3×)', 2],
+    ['Plinko 8 Baixo (5,6×)', 4.6],
+    ['Roleta · Número Pleno (36×)', 35],
+    ['Slot · Red Pill (100×)', 99],
+    ['Plinko 12 Alto (170×)', 169],
+    ['Slots · Cyber Fruits / Oracle / Neon (324–413×)', 412],
+    ['Slot · Morpheus MegaWays (500×)', 499],
+    ['Plinko 16 Alto (1.000×)', 999],
+  ];
   let bankFormDirty = false;
 
   function renderBank(b) {
     document.getElementById('bank-locked').style.display = 'none';
     document.getElementById('bank-body').style.display = 'block';
-    const set = (id, text) => { document.getElementById(id).textContent = text; };
+    const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+    set('bank-started-label', b.startedAt ? 'Aberta em ' + fmtDate(b.startedAt) : '');
     set('bank-pool', centsMxc(b.prizePoolCents));
+    set('bank-pool-xno', fmtXno(b.prizePoolXno));
     set('bank-free', centsMxc(b.freeCents));
-    set('bank-reserved', centsMxc(b.reservedCents) + (b.openRounds ? ` · ${b.openRounds} rodada${b.openRounds === 1 ? '' : 's'}` : ''));
+    set('bank-free-xno', fmtXno(b.freeXno));
+    set('bank-reserved', centsMxc(b.reservedCents) + (b.openRounds ? ` · ${b.openRounds} aberta${b.openRounds === 1 ? '' : 's'}` : ''));
+    set('bank-reserved-xno', fmtXno(b.reservedXno));
     set('bank-retained', centsMxc(b.retainedCents));
+    set('bank-retained-xno', fmtXno(b.retainedXno));
     set('bank-collected', centsMxc(b.collectedCents));
+    set('bank-collected-xno', fmtXno(b.collectedXno));
     set('bank-jackpot', centsMxc(b.jackpotPotCents));
+    set('bank-jackpot-xno', fmtXno(b.jackpotPotXno));
     set('bank-result', centsMxc(b.gameResultCents));
+    set('bank-volume-io', `Retenção ${b.retainPercent}% · Teto ${b.maxRoundPercent}%`);
     set('bank-limit', centsMxc(b.roundLimitCents));
+    set('bank-limit-xno', fmtXno(b.roundLimitXno));
+    set('bank-players-real', centsMxc(b.playersRealBalanceCents ?? 0));
+    set('bank-players-real-xno', fmtXno(b.playersRealBalanceXno ?? 0));
+    set('bank-players-demo', centsMxc(b.playersDemoBalanceCents ?? 0));
+    set('bank-staked-total', centsMxc(b.totalStakedCents ?? 0));
+    set('bank-staked-xno', fmtXno((b.totalStakedCents ?? 0) / 100000));
+    set('bank-paid-total', centsMxc(b.totalPaidCents ?? 0));
+    set('bank-paid-xno', fmtXno((b.totalPaidCents ?? 0) / 100000));
+
+    // Top telemetry strip
+    set('top-bank-collected', `${centsMxc(b.collectedCents)} (${Number(b.collectedXno || 0).toFixed(2)} XNO)`);
+    set('top-bank-pool', `${centsMxc(b.prizePoolCents)} (${Number(b.prizePoolXno || 0).toFixed(2)} XNO)`);
+    set('top-bank-free', `${centsMxc(b.freeCents)} (${Number(b.freeXno || 0).toFixed(2)} XNO)`);
+    set('top-bank-reserved', centsMxc(b.reservedCents));
+    set('top-bank-limit', centsMxc(b.roundLimitCents));
+    set('top-bank-retained', centsMxc(b.retainedCents));
+    set('top-bank-jackpot', centsMxc(b.jackpotPotCents));
+    set('top-players-bal', `${centsMxc(b.playersRealBalanceCents ?? 0)} (${Number(b.playersRealBalanceXno || 0).toFixed(2)} XNO)`);
+
+    // Max bet capacity table
+    const limitCents = Number(b.roundLimitCents || 0);
+    document.getElementById('bank-table-limits').innerHTML = TABLE_LIMIT_SPECS.map(([label, exposure]) => {
+      const maxCents = Math.floor(limitCents / exposure);
+      return `<tr>
+        <td>${esc(label)}</td>
+        <td class="mono text-green">${centsMxc(maxCents)}</td>
+        <td class="mono text-info">${fmtXno(maxCents / 100000)}</td>
+      </tr>`;
+    }).join('');
+
     if (!bankFormDirty) {
       document.getElementById('bank-retain').value = b.retainPercent;
       document.getElementById('bank-round').value = b.maxRoundPercent;
@@ -949,32 +1268,40 @@
       <td>${centsMxc(entry.retainedAfterCents)}</td>
       <td>${esc(entry.actor)}</td>
       <td>${esc(entry.note || '')}</td>
-    </tr>`).join('') : '<tr><td colspan="7" class="muted" style="text-align:center;padding:12px;">Nenhum movimento.</td></tr>';
+    </tr>`).join('') : '<tr><td colspan="7" class="muted" style="text-align:center;padding:10px;">Nenhum movimento.</td></tr>';
   }
 
   async function loadBank() {
     try {
-      renderBank(await adminApi('/bank'));
+      renderBank(await api('/bank'));
     } catch(e) {
       document.getElementById('bank-body').style.display = 'none';
       const locked = document.getElementById('bank-locked');
       locked.style.display = 'block';
       locked.textContent = e.locked
-        ? '🔒 A banca só aparece para administradores. Entre no site com uma conta administradora neste navegador e recarregue esta página.'
+        ? '🔒 A banca só aparece para administradores. Entre no site com uma conta administradora.'
         : 'Não foi possível carregar a banca: ' + e.message;
     }
   }
   window.loadBank = loadBank;
 
+  document.getElementById('bank-xno').addEventListener('input', (event) => {
+    const xno = Number(event.target.value);
+    document.getElementById('bank-amount').value = Number.isFinite(xno) && xno > 0 ? String(Math.round(xno * 1000 * 100) / 100) : '';
+  });
+  document.getElementById('bank-amount').addEventListener('input', (event) => {
+    const mxc = Number(event.target.value);
+    document.getElementById('bank-xno').value = Number.isFinite(mxc) && mxc > 0 ? String(Math.round((mxc / 1000) * 10000) / 10000) : '';
+  });
   document.getElementById('bank-card').addEventListener('input', (event) => {
     if (event.target.id === 'bank-retain' || event.target.id === 'bank-round') bankFormDirty = true;
   });
   document.getElementById('bank-save').addEventListener('click', async () => {
     const retainPercent = Number(document.getElementById('bank-retain').value);
     const maxRoundPercent = Number(document.getElementById('bank-round').value);
-    if (!confirm(`Reter ${retainPercent}% do lucro novo para o cassino e limitar cada rodada a ${maxRoundPercent}% do saldo livre?`)) return;
+    if (!confirm(`Reter ${retainPercent}% do lucro novo e limitar cada rodada a ${maxRoundPercent}% do saldo livre?`)) return;
     try {
-      const b = await adminApi('/bank/config', { method: 'PUT', body: JSON.stringify({ retainPercent, maxRoundPercent }) });
+      const b = await api('/bank/config', { method: 'PUT', body: JSON.stringify({ retainPercent, maxRoundPercent }) });
       bankFormDirty = false;
       renderBank(b);
       toast('✅ Regras da banca salvas.', 'ok');
@@ -985,22 +1312,80 @@
   });
   const BANK_MOVES = {
     allocate: (v) => `Aportar ${v} MXC no saldo de prêmios?`,
-    withdraw: (v) => `Retirar ${v} MXC do saldo de prêmios? As mesas passam a aceitar apostas menores.`,
+    withdraw: (v) => `Retirar ${v} MXC do saldo de prêmios?`,
     'retained-to-pool': (v) => `Passar ${v} MXC do lucro retido para o saldo de prêmios?`,
-    'withdraw-retained': (v) => `Registrar o saque de ${v} MXC do lucro retido?`,
+    'withdraw-retained': (v) => `Registrar saque de ${v} MXC do lucro retido?`,
+    'set-base-xno': (v) => `Definir o saldo de prêmios para a base ${v}?`,
   };
   document.getElementById('bank-card').addEventListener('click', async (event) => {
+    const baseBtn = event.target.closest('button[data-bank-base]');
+    if (baseBtn) {
+      const amountXno = Number(baseBtn.dataset.bankBase);
+      if (!confirm(`Definir a base do saldo de prêmios em ${amountXno} XNO (${(amountXno * 1000).toLocaleString('pt-BR')} MXC)?`)) return;
+      baseBtn.disabled = true;
+      try {
+        renderBank(await api('/bank/set-base-xno', post({ amountXno, note: `Base inicial definida em ${amountXno} XNO` })));
+        toast(`🚀 Base definida em ${amountXno} XNO.`, 'ok', 5000);
+        loadActions();
+      } catch(e) {
+        toast('Erro: ' + e.message, 'err', 6000);
+      } finally {
+        baseBtn.disabled = false;
+      }
+      return;
+    }
+    const allocXnoBtn = event.target.closest('button[data-bank-alloc-xno]');
+    if (allocXnoBtn) {
+      const amountXno = Number(allocXnoBtn.dataset.bankAllocXno);
+      const amountMxc = amountXno * 1000;
+      if (!confirm(`Aportar +${amountXno} XNO (${amountMxc.toLocaleString('pt-BR')} MXC) na banca?`)) return;
+      allocXnoBtn.disabled = true;
+      try {
+        renderBank(await api('/bank/allocate', post({ amountMxc, note: `Aporte rápido de +${amountXno} XNO` })));
+        toast(`✅ Aporte de +${amountXno} XNO aplicado.`, 'ok', 5000);
+        loadActions();
+      } catch(e) {
+        toast('Erro: ' + e.message, 'err', 6000);
+      } finally {
+        allocXnoBtn.disabled = false;
+      }
+      return;
+    }
     const button = event.target.closest('button[data-bank]');
     if (!button) return;
+    const move = button.dataset.bank;
+    const xnoVal = Number(document.getElementById('bank-xno').value);
     const amountMxc = Number(document.getElementById('bank-amount').value);
-    if (!Number.isFinite(amountMxc) || amountMxc <= 0) { toast('Informe o valor em MXC.', 'wrn'); return; }
+    if (move === 'set-base-xno') {
+      const resolvedXno = Number.isFinite(xnoVal) && xnoVal > 0 ? xnoVal : (Number.isFinite(amountMxc) && amountMxc > 0 ? amountMxc / 1000 : 0);
+      if (!resolvedXno) { toast('Informe o valor em XNO (ou MXC).', 'wrn'); return; }
+      const shown = `${resolvedXno.toLocaleString('pt-BR', { maximumFractionDigits: 4 })} XNO (${(resolvedXno * 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} MXC)`;
+      if (!confirm(BANK_MOVES[move](shown))) return;
+      button.disabled = true;
+      try {
+        const note = document.getElementById('bank-note').value.trim();
+        renderBank(await api('/bank/set-base-xno', post({ amountXno: resolvedXno, note })));
+        document.getElementById('bank-amount').value = '';
+        document.getElementById('bank-xno').value = '';
+        document.getElementById('bank-note').value = '';
+        toast('✅ Base da banca definida.', 'ok');
+        loadActions();
+      } catch(e) {
+        toast('Erro: ' + e.message, 'err', 6000);
+      } finally {
+        button.disabled = false;
+      }
+      return;
+    }
+    if (!Number.isFinite(amountMxc) || amountMxc <= 0) { toast('Informe o valor em XNO ou MXC.', 'wrn'); return; }
     const shown = amountMxc.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    if (!confirm(BANK_MOVES[button.dataset.bank](shown))) return;
+    if (!confirm(BANK_MOVES[move](shown))) return;
     button.disabled = true;
     try {
       const note = document.getElementById('bank-note').value.trim();
-      renderBank(await adminApi('/bank/' + button.dataset.bank, post({ amountMxc, note })));
+      renderBank(await api('/bank/' + move, post({ amountMxc, note })));
       document.getElementById('bank-amount').value = '';
+      document.getElementById('bank-xno').value = '';
       document.getElementById('bank-note').value = '';
       toast('✅ Banca atualizada.', 'ok');
       loadActions();
@@ -1011,6 +1396,348 @@
     }
   });
 
+  // ── CONTROLE DE ODDS ──
+  let winRateSpecsCache = [];
+  let winRatesCache = {};
+
+  function updateRateRowPreview(spec, val) {
+    const rate = Math.max(0, Math.min(100, Number(val) || 0));
+    const realClient = spec.naturalPercent * (rate / 100);
+    const rtp = (spec.baseRtpPercent || 100) * (rate / 100);
+    const houseProfit = Math.max(0, 100 - rtp);
+    const realEl = document.getElementById(`wr-real-${spec.key}`);
+    const profitEl = document.getElementById(`wr-profit-${spec.key}`);
+    if (realEl) realEl.textContent = `${realClient.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+    if (profitEl) {
+      profitEl.textContent = `${houseProfit.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+      profitEl.className = houseProfit >= 35 ? 'text-green mono' : houseProfit >= 10 ? 'text-warn mono' : 'text-red mono';
+    }
+  }
+
+  function renderWinRates(data) {
+    winRateSpecsCache = data.specs || [];
+    winRatesCache = data.rates || {};
+    const tb = document.getElementById('win-rates-table');
+    if (!winRateSpecsCache.length) {
+      tb.innerHTML = '<tr><td colspan="7" class="muted" style="text-align:center;padding:12px;">Sem especificações.</td></tr>';
+      return;
+    }
+    tb.innerHTML = winRateSpecsCache.map((spec) => {
+      const val = winRatesCache[spec.key] ?? 60;
+      const realClient = spec.naturalPercent * (val / 100);
+      const rtp = (spec.baseRtpPercent || 100) * (val / 100);
+      const houseProfit = Math.max(0, 100 - rtp);
+      const profitCls = houseProfit >= 35 ? 'text-green' : houseProfit >= 10 ? 'text-warn' : 'text-red';
+      return `<tr>
+        <td><strong>${esc(spec.game)}</strong></td>
+        <td>${esc(spec.name)}<span class="cell-sub">${esc(spec.naturalNote)}</span></td>
+        <td class="mono">${esc(spec.payoutLabel)}</td>
+        <td class="mono">${spec.naturalPercent.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</td>
+        <td>
+          <div class="row" style="gap:4px;flex-wrap:nowrap;">
+            <input class="rate-input" id="wr-input-${esc(spec.key)}" data-wr-key="${esc(spec.key)}" type="number" min="0" max="100" step="1" value="${esc(val)}" />
+            <span class="muted">%</span>
+          </div>
+        </td>
+        <td class="mono text-info" id="wr-real-${esc(spec.key)}">${realClient.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</td>
+        <td class="mono ${profitCls}" id="wr-profit-${esc(spec.key)}">${houseProfit.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</td>
+      </tr>`;
+    }).join('');
+  }
+
+  document.getElementById('win-rates-table').addEventListener('input', (event) => {
+    const inp = event.target.closest('input[data-wr-key]');
+    if (!inp) return;
+    const spec = winRateSpecsCache.find((s) => s.key === inp.dataset.wrKey);
+    if (spec) updateRateRowPreview(spec, inp.value);
+  });
+
+  async function loadWinRates() {
+    try {
+      renderWinRates(await api('/win-rates'));
+    } catch(e) {
+      toast('Erro ao carregar odds: ' + e.message, 'err');
+    }
+  }
+  window.loadWinRates = loadWinRates;
+
+  window.applyWinRatePreset = async function(pct) {
+    const label = pct === 60 ? '60% Acerto / 40% Lucro do Cassino' : pct === 100 ? '100% Natural (sem viés)' : `${pct}% Acerto / ${100 - pct}% Lucro`;
+    if (!confirm(`Aplicar "${label}" em TODOS os jogos e tipos de aposta agora?`)) return;
+    const payload = {};
+    winRateSpecsCache.forEach((spec) => {
+      payload[spec.key] = pct;
+      const inp = document.getElementById(`wr-input-${spec.key}`);
+      if (inp) inp.value = String(pct);
+      updateRateRowPreview(spec, pct);
+    });
+    try {
+      renderWinRates(await api('/win-rates', { method: 'PUT', body: JSON.stringify(payload) }));
+      toast(`✅ Odds atualizadas para ${label}.`, 'ok', 5000);
+      loadActions();
+    } catch(e) {
+      toast('Erro ao salvar odds: ' + e.message, 'err', 6000);
+    }
+  };
+
+  window.saveWinRates = async function() {
+    const payload = {};
+    winRateSpecsCache.forEach((spec) => {
+      const inp = document.getElementById(`wr-input-${spec.key}`);
+      if (inp) payload[spec.key] = Number(inp.value);
+    });
+    try {
+      renderWinRates(await api('/win-rates', { method: 'PUT', body: JSON.stringify(payload) }));
+      toast('✅ Odds salvas e aplicadas!', 'ok', 5000);
+      loadActions();
+    } catch(e) {
+      toast('Erro ao salvar odds: ' + e.message, 'err', 6000);
+    }
+  };
+
+  // ── JOGADORES ONLINE, SIDEBAR LIVE & INSPECTOR ──
+  let liveSnapshot = null;
+  let sideFilter = 'all';
+  let sideSearch = '';
+  let sideSort = 'recent';
+  let selectedPlayerId = null;
+
+  function renderSideClients() {
+    if (!liveSnapshot) return;
+    const list = document.getElementById('side-client-list');
+    const players = (liveSnapshot.players || []).filter((p) => {
+      if (sideFilter === 'online' && !p.isOnline) return false;
+      if (sideFilter === 'playing' && !(p.currentGame || p.openSession)) return false;
+      if (!['all', 'online', 'playing'].includes(sideFilter)) {
+        const g = (p.currentGame || p.openSession?.gameType || '').toLowerCase();
+        if (g !== sideFilter) return false;
+      }
+      if (sideSearch) {
+        const hay = `${p.username} ${p.currentActivity || ''} ${p.lastGame || ''}`.toLowerCase();
+        if (!hay.includes(sideSearch)) return false;
+      }
+      return true;
+    }).sort((a, b) => {
+      if (sideSort === 'spent') return Number(b.totalStakedRealMxc || 0) - Number(a.totalStakedRealMxc || 0);
+      if (sideSort === 'won') return Number(b.totalWonRealMxc || 0) - Number(a.totalWonRealMxc || 0);
+      if (sideSort === 'balance') return Number(b.realBalanceMxc || 0) - Number(a.realBalanceMxc || 0);
+      if (sideSort === 'uptime') return (b.onlineSeconds || 0) - (a.onlineSeconds || 0);
+      if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
+      return new Date(b.lastSeenAt).getTime() - new Date(a.lastSeenAt).getTime();
+    });
+
+    document.getElementById('side-count-label').textContent = `${players.length} de ${(liveSnapshot.players || []).length} exibidos`;
+    if (!players.length) {
+      list.innerHTML = '<p class="muted" style="padding:10px;">Nenhum cliente neste filtro.</p>';
+      return;
+    }
+
+    list.innerHTML = players.map((p) => {
+      const selected = p.id === selectedPlayerId ? ' selected' : '';
+      const dot = p.isOnline ? '<span class="dot text-green pulse"></span>' : '<span class="dot text-warn"></span>';
+      const hp = Number(p.houseProfitRealMxc || 0);
+      const hpCls = hp > 0 ? 'text-green' : hp < 0 ? 'text-red' : 'muted';
+      return `<div class="client-item${selected}" data-inspect-id="${esc(p.id)}">
+        <div class="client-top">
+          <span class="client-name">${dot} ${esc(p.username)} ${p.role === 'ADMIN' ? '<span class="tag tag-info">admin</span>' : ''}</span>
+          <span class="client-time">⏱ ${esc(fmtDuration(p.onlineSeconds))}</span>
+        </div>
+        <div class="client-activity" title="${esc(p.currentActivity || '')}">📍 ${esc(p.currentActivity || 'Conectado')}</div>
+        <div class="client-metrics">
+          <div><span class="cm-lbl">Saldo REAL</span><span class="text-green">${fmtNumber(p.realBalanceMxc)}</span></div>
+          <div><span class="cm-lbl">Gastou</span><span>${fmtNumber(p.totalStakedRealMxc)}</span></div>
+          <div><span class="cm-lbl">Ganhou</span><span>${fmtNumber(p.totalWonRealMxc)}</span></div>
+          <div><span class="cm-lbl">Lucro Casa</span><span class="${hpCls}">${fmtNumber(p.houseProfitRealMxc)}</span></div>
+          <div><span class="cm-lbl">Saldo DEMO</span><span>${fmtNumber(p.demoBalanceMxc)}</span></div>
+          <div><span class="cm-lbl">Rodadas</span><span>${Number(p.roundsReal || 0)}R / ${Number(p.roundsDemo || 0)}D</span></div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  document.getElementById('side-filters').addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-sfilter]');
+    if (!btn) return;
+    sideFilter = btn.dataset.sfilter;
+    document.querySelectorAll('#side-filters button').forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+    renderSideClients();
+  });
+  document.getElementById('side-search').addEventListener('input', (event) => {
+    sideSearch = event.target.value.trim().toLowerCase();
+    renderSideClients();
+  });
+  document.getElementById('side-sort').addEventListener('change', (event) => {
+    sideSort = event.target.value;
+    renderSideClients();
+  });
+  document.getElementById('side-client-list').addEventListener('click', (event) => {
+    const item = event.target.closest('[data-inspect-id]');
+    if (!item) return;
+    inspectPlayer(item.dataset.inspectId, true);
+  });
+
+  window.inspectPlayer = async function(userId, scrollTo = false) {
+    selectedPlayerId = userId;
+    renderSideClients();
+    const box = document.getElementById('player-inspector');
+    box.style.display = 'block';
+    if (scrollTo) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    try {
+      const d = await api('/online-players/' + encodeURIComponent(userId));
+      const u = d.user;
+      const p = d.presence;
+      const b = d.balances;
+      const t = d.totals;
+      const statusBadge = p.isOnline
+        ? '<span class="badge-online"><span class="dot pulse"></span> ONLINE</span>'
+        : '<span class="badge-recent">RECENTE / OFFLINE</span>';
+      box.innerHTML = `
+        <h2>
+          <span class="title-l">
+            <span>🔍</span> INSPECTOR LIVE · ${esc(u.username)} ${statusBadge}
+            ${u.role === 'ADMIN' ? '<span class="tag tag-info">admin</span>' : ''}
+            ${p.isSocketConnected ? '<span class="tag tag-ok">WebSocket Ativo</span>' : ''}
+          </span>
+          <div class="row" style="gap:5px;">
+            <button class="btn-sm btn-live" onclick="openUser('${esc(u.id)}')">⚙ Ficha Completa</button>
+            <button class="btn-sm" onclick="quickLoginAs('${esc(u.id)}')">🔑 Entrar</button>
+            <button class="btn-sm btn-warn" onclick="closeInspector()">✕ Fechar</button>
+          </div>
+        </h2>
+        <div class="grid-stats" style="margin-bottom:10px;">
+          <div class="stat-box"><div class="stat-label">Fazendo Agora</div><div class="stat-value" style="font-size:.82rem;">${esc(p.currentActivity)}</div><div class="sub-xno">Tempo online: ${esc(fmtDuration(p.onlineSeconds))} · sinal ${fmtDate(p.lastSeenAt)}</div></div>
+          <div class="stat-box accent"><div class="stat-label">Saldo REAL Atual</div><div class="stat-value">${fmtMxc(b.realBalanceMxc)}</div><div class="sub-xno">${fmtXno(b.realBalanceXno)} · DEMO: ${fmtMxc(b.demoBalanceMxc)}</div></div>
+          <div class="stat-box"><div class="stat-label">Total Gastado (REAL)</div><div class="stat-value">${fmtMxc(t.real.stakedMxc)}</div><div class="sub-xno">${t.real.rounds} rodadas · DEMO: ${fmtMxc(t.demo.stakedMxc)} (${t.demo.rounds} rod.)</div></div>
+          <div class="stat-box"><div class="stat-label">Total Ganho (REAL)</div><div class="stat-value">${fmtMxc(t.real.wonMxc)}</div><div class="sub-xno">Lucro casa: ${fmtMxc(t.real.houseProfitMxc)} · DEMO ganho: ${fmtMxc(t.demo.wonMxc)}</div></div>
+          <div class="stat-box"><div class="stat-label">Crypto (XNO)</div><div class="stat-value" style="font-size:.86rem;">In: ${esc(t.crypto.cashinXno)} / Out: ${esc(t.crypto.cashoutXno)}</div><div class="sub-xno">${esc(u.nanoAddress ? u.nanoAddress.slice(0,16) + '…' : 'sem endereço')} · ${t.crypto.pendingWithdrawals} pendente(s)</div></div>
+        </div>
+        ${d.openSessions.length ? `<div class="notice-box" style="margin-bottom:10px;"><strong>Rodadas abertas agora:</strong> ${d.openSessions.map(s => `${esc(s.gameType)} (${esc(s.variant)}, ${esc(s.mode)}, reserva ${fmtMxc(s.reservedMxc)})`).join(' · ')}</div>` : ''}
+        <div class="grid-3">
+          <div>
+            <h3>Desempenho por Jogo</h3>
+            <div class="table-wrap" style="max-height:220px;overflow:auto;">
+              <table>
+                <thead><tr><th>Jogo</th><th>Modo</th><th>Rod.</th><th>Apostou</th><th>Ganhou</th><th>RTP</th></tr></thead>
+                <tbody>${d.byGame.length ? d.byGame.map(g => `<tr>
+                  <td>${esc(g.gameName)}</td><td><span class="tag ${g.mode === 'REAL' ? 'tag-ok' : 'tag-none'}">${esc(g.mode)}</span></td>
+                  <td>${g.rounds}</td><td>${fmtNumber(g.stakedMxc)}</td><td>${fmtNumber(g.wonMxc)}</td><td class="mono">${esc(g.clientRtpPercent)}%</td>
+                </tr>`).join('') : '<tr><td colspan="6" class="muted">Sem rodadas.</td></tr>'}</tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <h3>Últimas 25 Rodadas</h3>
+            <div class="table-wrap" style="max-height:220px;overflow:auto;">
+              <table>
+                <thead><tr><th>Hora</th><th>Jogo</th><th>Modo</th><th>Aposta</th><th>Prêmio</th><th>Mult.</th></tr></thead>
+                <tbody>${d.recentRounds.length ? d.recentRounds.map(r => `<tr>
+                  <td>${fmtDate(r.createdAt)}</td><td>${esc(r.gameType)} (${esc(r.variant)})</td><td>${esc(r.mode)}</td>
+                  <td>${fmtNumber(r.betMxc)}</td><td class="${Number(r.winMxc) > 0 ? 'text-green' : 'muted'}">${fmtNumber(r.winMxc)}</td><td>${esc(r.multiplier)}×</td>
+                </tr>`).join('') : '<tr><td colspan="6" class="muted">Sem rodadas.</td></tr>'}</tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <h3>Livro-Razão (Últimos 20)</h3>
+            <div class="table-wrap" style="max-height:220px;overflow:auto;">
+              <table>
+                <thead><tr><th>Hora</th><th>Evento</th><th>Modo</th><th>Delta</th><th>Depois</th></tr></thead>
+                <tbody>${d.recentLedger.length ? d.recentLedger.map(l => `<tr>
+                  <td>${fmtDate(l.createdAt)}</td><td>${esc(l.eventType)}</td><td>${esc(l.mode)}</td>
+                  <td class="${Number(l.deltaMxc) >= 0 ? 'text-green' : 'text-red'}">${fmtNumber(l.deltaMxc)}</td><td>${fmtNumber(l.balanceAfterMxc)}</td>
+                </tr>`).join('') : '<tr><td colspan="5" class="muted">Sem lançamentos.</td></tr>'}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    } catch(e) {
+      box.innerHTML = `<p class="text-red">Erro ao inspecionar cliente: ${esc(e.message)}</p>`;
+    }
+  };
+  window.closeInspector = function() {
+    selectedPlayerId = null;
+    document.getElementById('player-inspector').style.display = 'none';
+    renderSideClients();
+  };
+
+  function renderOnlinePlayers(d) {
+    liveSnapshot = d;
+    const sum = d.summary || {};
+    const gross = d.gross || {};
+    document.getElementById('side-online-count').textContent = sum.onlineNow ?? 0;
+    document.getElementById('side-kpi-online').textContent = sum.onlineNow ?? 0;
+    document.getElementById('side-kpi-playing').textContent = sum.playingNow ?? 0;
+    document.getElementById('side-kpi-open').textContent = sum.activeSessionsCount ?? 0;
+    document.getElementById('side-kpi-profit').textContent = fmtNumber(Number(gross.day || 0) / 100);
+
+    document.getElementById('op-online').textContent = sum.onlineNow ?? 0;
+    document.getElementById('op-playing').textContent = sum.playingNow ?? 0;
+    document.getElementById('op-active-sessions').textContent = sum.activeSessionsCount ?? 0;
+    document.getElementById('op-profit-day').textContent = centsMxc(gross.day || 0);
+    document.getElementById('op-profit-week').textContent = centsMxc(gross.week || 0);
+    document.getElementById('op-profit-month').textContent = centsMxc(gross.month || 0);
+    document.getElementById('online-updated-at').textContent = new Date(d.at || Date.now()).toLocaleTimeString('pt-BR');
+
+    renderSideClients();
+
+    const tb = document.getElementById('online-players-table');
+    const players = d.players || [];
+    if (!players.length) {
+      tb.innerHTML = '<tr><td colspan="8" class="muted" style="text-align:center;padding:12px;">Nenhum jogador online ou ativo hoje.</td></tr>';
+    } else {
+      tb.innerHTML = players.map((p) => {
+        const houseProfit = Number(p.houseProfitRealMxc || 0);
+        const profitCls = houseProfit > 0 ? 'text-green' : houseProfit < 0 ? 'text-red' : 'muted';
+        const statusBadge = p.isOnline
+          ? '<span class="badge-online"><span class="dot pulse"></span> ONLINE</span>'
+          : '<span class="badge-recent">RECENTE</span>';
+        const lastInfo = p.lastGame
+          ? `Última: ${p.lastGame} (${p.lastMode || 'DEMO'}) · ${fmtNumber(p.lastStakeMxc)} → ${fmtNumber(p.lastWinMxc)}`
+          : 'Sem rodadas';
+        return `<tr>
+          <td><strong>${esc(p.username)}</strong> ${p.role === 'ADMIN' ? '<span class="tag tag-info">admin</span>' : ''}<div>${statusBadge}</div></td>
+          <td><strong>${esc(p.currentActivity || 'Conectado')}</strong><span class="cell-sub">${esc(lastInfo)}</span></td>
+          <td><strong>${esc(fmtDuration(p.onlineSeconds))}</strong><span class="cell-sub">desde ${fmtDate(p.since)}</span></td>
+          <td><strong class="text-green">${fmtMxc(p.realBalanceMxc)}</strong><div class="sub-xno">${fmtXno(p.realBalanceXno)}</div><div class="cell-sub">DEMO: ${fmtMxc(p.demoBalanceMxc)}</div></td>
+          <td><strong>${fmtMxc(p.totalStakedRealMxc)}</strong> (${p.roundsReal}r)<span class="cell-sub">Sessão: ${fmtMxc(p.sessionStakedRealMxc)} · DEMO: ${fmtMxc(p.totalStakedDemoMxc)}</span></td>
+          <td><strong>${fmtMxc(p.totalWonRealMxc)}</strong><span class="cell-sub">Sessão: ${fmtMxc(p.sessionWonRealMxc)} · DEMO: ${fmtMxc(p.totalWonDemoMxc)}</span></td>
+          <td><strong class="${profitCls}">${fmtMxc(p.houseProfitRealMxc)}</strong><span class="cell-sub">In ${esc(p.cashinXno || '0')} / Out ${esc(p.cashoutXno || '0')} XNO</span></td>
+          <td><button class="btn-sm btn-live" onclick="inspectPlayer('${esc(p.id)}', true)">🔍 Detalhes</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    const rtb = document.getElementById('live-rounds-table');
+    const rounds = d.recentRounds || [];
+    if (!rounds.length) {
+      rtb.innerHTML = '<tr><td colspan="7" class="muted" style="text-align:center;padding:10px;">Nenhuma jogada recente.</td></tr>';
+    } else {
+      rtb.innerHTML = rounds.slice(0, 15).map((r) => `<tr>
+        <td>${fmtDate(r.createdAt)}</td>
+        <td><strong>${esc(r.username)}</strong></td>
+        <td>${esc(r.gameType)} <span class="muted">(${esc(r.variant)})</span></td>
+        <td><span class="tag ${r.mode === 'REAL' ? 'tag-ok' : 'tag-none'}">${esc(r.mode)}</span></td>
+        <td>${centsMxc(r.betCents)}</td>
+        <td class="${r.winCents > 0 ? 'text-green' : 'muted'}">${centsMxc(r.winCents)}</td>
+        <td class="mono">${Number(r.multiplier || 0).toFixed(2)}×</td>
+      </tr>`).join('');
+    }
+
+    if (selectedPlayerId) {
+      void inspectPlayer(selectedPlayerId, false);
+    }
+  }
+
+  async function loadOnlinePlayers() {
+    try {
+      renderOnlinePlayers(await api('/online-players'));
+    } catch(e) {
+      // Silencioso no auto-refresh
+    }
+  }
+  window.loadOnlinePlayers = loadOnlinePlayers;
+
   // ── ACESSO AO PAINEL ──
   const accessBox = document.getElementById('access-box');
   function renderAccess(access) {
@@ -1019,64 +1746,55 @@
     accessBox.style.display = 'block';
     if (!access.noAuth) {
       accessBox.className = 'notice-box locked';
-      accessBox.innerHTML = `🔒 Painel protegido: só abre para quem está no site com uma conta administradora.${who ? ` Operando como <strong>${esc(who.username)}</strong>.` : ''}`;
+      accessBox.innerHTML = `🔒 Painel protegido: exige conta administradora.${who ? ` Operando como <strong>${esc(who.username)}</strong>.` : ''}`;
       return;
     }
     accessBox.className = 'notice-box';
     const admin = who && who.role === 'ADMIN';
-    accessBox.innerHTML = `<strong>⚠ Este painel está aberto, sem login.</strong> Qualquer pessoa com o endereço do site consegue ler os códigos de e-mail, bloquear contas e operar o caixa.
+    accessBox.innerHTML = `<strong>⚠ Painel em modo aberto (TEMP_ADMIN_NO_AUTH=true).</strong>
       ${admin
-        ? `<div class="row" style="margin-top:8px;"><span>Você está no site como <strong>${esc(who.username)}</strong>, conta administradora.</span>
+        ? `<div class="row" style="margin-top:6px;"><span>Sessão ativa: <strong>${esc(who.username)}</strong> (ADMIN).</span>
             <button class="btn-sm btn-live" data-access="require">🔒 Exigir login de administrador</button></div>`
-        : `<div class="row" style="margin-top:8px;">
+        : `<div class="row" style="margin-top:6px;">
             <button class="btn-sm btn-live" data-access="quick-admin">👑 Criar Conta ADMIN e Entrar Agora</button>
             ${who ? `<button class="btn-sm" data-access="promote-self" data-id="${esc(who.id)}">👑 Tornar minha conta (${esc(who.username)}) ADMIN</button>` : ''}
-            <a href="/login?next=/admin.html" class="muted" style="font-size:.82rem;">ou entrar com uma conta existente</a>
-          </div>
-          <ol>
-            <li>Clique em <strong>Criar Conta ADMIN e Entrar Agora</strong> acima (ou use <strong>👑 Admin</strong> / <strong>🔑 Entrar</strong> na lista de usuários) para liberar a <strong>Banca do cassino</strong> neste navegador.</li>
-            <li>Para proteger este painel depois, volte aqui e clique em <strong>Exigir login de administrador</strong>.</li>
-          </ol>
-          ${who ? `<span class="cell-sub" style="max-width:none;">Você está no site como ${esc(who.username)}, que ainda não é administradora.</span>` : ''}`}`;
+            <a href="/login?next=/admin.html" class="muted">ou entrar em /login</a>
+          </div>`}`;
   }
   function renderLocked(message) {
     accessBox.style.display = 'block';
     accessBox.className = 'notice-box';
-    accessBox.innerHTML = `<strong>🔒 Este painel exige login de administrador.</strong> ${esc(message)}
-      <div class="row" style="margin-top:8px;"><a href="/login?next=/admin.html">Entrar no site</a></div>`;
+    accessBox.innerHTML = `<strong>🔒 Painel exige login de administrador.</strong> ${esc(message)} <a href="/login?next=/admin.html">Entrar no site</a>`;
   }
   accessBox.addEventListener('click', async (event) => {
     const button = event.target.closest('button[data-access]');
     if (!button) return;
     const action = button.dataset.access;
-    if (action === 'quick-admin') {
-      await window.createAdminAndLogin();
-      return;
-    }
+    if (action === 'quick-admin') { await window.createAdminAndLogin(); return; }
     if (action === 'promote-self') {
       const uid = button.dataset.id;
       if (!uid) return;
       button.disabled = true;
       try {
         await api(`/users/${encodeURIComponent(uid)}/role`, post({ role: 'ADMIN' }));
-        toast('👑 Sua conta agora é administradora!', 'ok', 6000);
+        toast('👑 Conta promovida a administradora!', 'ok', 5000);
         await loadState();
       } catch(e) {
         button.disabled = false;
-        toast('Erro: ' + e.message, 'err', 8000);
+        toast('Erro: ' + e.message, 'err', 6000);
       }
       return;
     }
     if (action !== 'require') return;
-    if (!confirm('Exigir login de administrador neste painel?\n\nDepois disso ele só abre para quem estiver no site com uma conta administradora. Para voltar ao painel sem login é preciso editar o arquivo .env no servidor.')) return;
+    if (!confirm('Exigir login de administrador neste painel?')) return;
     button.disabled = true;
     try {
       await api('/require-login', post());
-      toast('🔒 Painel protegido: agora exige login de administrador.', 'ok', 6000);
+      toast('🔒 Painel protegido.', 'ok', 5000);
       await loadState();
     } catch(e) {
       button.disabled = false;
-      toast('Erro: ' + e.message, 'err', 8000);
+      toast('Erro: ' + e.message, 'err', 6000);
     }
   });
 
@@ -1084,15 +1802,12 @@
     const cfg = d.config || {};
     renderAccess(d.access);
     const mode = (cfg.mode || 'off').toLowerCase();
-
     updateModeBadge(mode);
 
-    // Real betting toggle
     const tog = document.getElementById('real-betting-toggle');
     tog.checked = !!cfg.allowRealBetting;
-    document.getElementById('real-betting-status').textContent = cfg.allowRealBetting ? '✅ Permitido' : '❌ Bloqueado';
+    document.getElementById('real-betting-status').textContent = cfg.allowRealBetting ? '✅ LIBERADO' : '❌ BLOQUEADO';
 
-    // Stats
     const st = d.stats || {};
     document.getElementById('s-users').textContent = st.totalUsers ?? '–';
     document.getElementById('s-deposited').textContent = fmtMxc(st.totalDepositedMxc);
@@ -1101,16 +1816,9 @@
     document.getElementById('s-staked').textContent = fmtMxc(st.totalStakedMxc);
     document.getElementById('s-house').textContent = fmtMxc(st.houseProfitMxc);
 
-    // Nano node
     renderNanoNode(d.rpcHealth, cfg);
-
-    // Wallet
     document.getElementById('wallet-id-display').textContent = cfg.walletId || '–';
-
-    // Listas de usuário das operações manuais (a tabela de contas tem carga própria, com busca e páginas)
     fillUserSelects(d.users || []);
-
-    // Depósitos e saques da rede em uso
     renderDeposits(d.deposits || [], cfg.network);
     renderWithdrawals(d.withdrawals || [], cfg.network);
   }
@@ -1127,17 +1835,13 @@
     const pct = count > 0 ? Math.min(100, Math.floor(cemented / count * 1000) / 10) : 0;
     const wallet = h.walletInfo;
     el.innerHTML = `
-      <div class="grid-stats" style="margin-bottom:14px;">
-        <div class="stat-box"><div class="stat-label">Rede</div><div class="stat-value" style="font-size:.95rem;">${esc(h.network || cfg.network || '–')}</div></div>
-        <div class="stat-box"><div class="stat-label">Blocos recebidos</div><div class="stat-value">${count.toLocaleString('pt-BR')}</div></div>
-        <div class="stat-box"><div class="stat-label">Blocos confirmados</div><div class="stat-value">${cemented.toLocaleString('pt-BR')}</div></div>
-        <div class="stat-box"><div class="stat-label">Na fila para conferir</div><div class="stat-value">${Number(blocks.unchecked || 0).toLocaleString('pt-BR')}</div></div>
-        <div class="stat-box"><div class="stat-label">Saldo da carteira do nó</div><div class="stat-value" style="font-size:.95rem;">${wallet ? esc(wallet.balanceXno) + ' XNO' : '–'}</div></div>
-        <div class="stat-box"><div class="stat-label">Contas na carteira</div><div class="stat-value">${wallet ? Number(wallet.accountsCount).toLocaleString('pt-BR') : '–'}</div></div>
+      <div class="grid-stats" style="margin-bottom:8px;">
+        <div class="stat-box"><div class="stat-label">Rede / Blocos</div><div class="stat-value" style="font-size:.84rem;">${esc(h.network || cfg.network || '–')} · ${count.toLocaleString('pt-BR')}</div></div>
+        <div class="stat-box"><div class="stat-label">Confirmados (${pct}%)</div><div class="stat-value" style="font-size:.84rem;">${cemented.toLocaleString('pt-BR')}</div></div>
+        <div class="stat-box"><div class="stat-label">Carteira Nó</div><div class="stat-value" style="font-size:.84rem;">${wallet ? esc(wallet.balanceXno) + ' XNO' : '–'} (${wallet ? wallet.accountsCount : '–'} contas)</div></div>
       </div>
-      <div class="stat-label" style="margin-bottom:4px;">Confirmados sobre recebidos: ${pct.toLocaleString('pt-BR')}%</div>
       <div class="sync-bar-wrap"><div class="sync-bar" style="width:${pct}%"></div></div>
-      <p class="muted" style="margin-top:6px;font-size:.78rem;">RPC: <span class="mono">${esc(cfg.rpcUrl || '–')}</span></p>
+      <p class="muted" style="margin-top:4px;font-size:.7rem;">RPC: <span class="mono">${esc(cfg.rpcUrl || '–')}</span></p>
     `;
   }
 
@@ -1147,19 +1851,16 @@
   }
 
   function fillUserSelects(users) {
-    const selAdj  = document.getElementById('adj-user');
-    const selSim  = document.getElementById('sim-user');
+    const selAdj = document.getElementById('adj-user');
+    const selSim = document.getElementById('sim-user');
     const selSync = document.getElementById('sync-user');
     const selCode = document.getElementById('code-sim-user');
-    [selAdj, selSim, selSync, selCode].forEach(s => {
+    [selAdj, selSim, selSync, selCode].forEach((s) => {
       if (!s) return;
       const prevVal = s.value;
-      s.innerHTML = s === selCode
-        ? '<option value="">Escolha a conta…</option>'
-        : '<option value="">Selecione…</option>';
-      users.forEach(u => {
-        const opt = new Option(u.username + (u.role === 'ADMIN' ? ' (admin)' : ''), u.id);
-        s.appendChild(opt);
+      s.innerHTML = s === selCode ? '<option value="">Escolha a conta…</option>' : '<option value="">Selecione…</option>';
+      users.forEach((u) => {
+        s.appendChild(new Option(u.username + (u.role === 'ADMIN' ? ' (admin)' : ''), u.id));
       });
       if (prevVal) s.value = prevVal;
     });
@@ -1169,8 +1870,8 @@
   const usersView = { search: '', filter: 'all', page: 1, pageSize: 25, total: 0, ticket: 0 };
   const USER_FILTERS = [
     ['all', 'Todas', 'all'],
-    ['verified', 'E-mail confirmado', 'verified'],
-    ['unverified', 'Aguardando confirmação', 'unverified'],
+    ['verified', 'E-mail OK', 'verified'],
+    ['unverified', 'Aguardando', 'unverified'],
     ['noemail', 'Sem e-mail', 'noEmail'],
     ['blocked', 'Bloqueadas', 'blocked'],
   ];
@@ -1179,20 +1880,21 @@
     WITHDRAW: 'Código de saque', EMAIL_CHANGED: 'Aviso de e-mail trocado', PASSWORD_CHANGED: 'Aviso de senha trocada', TEST: 'Teste de envio',
   };
   const ADMIN_ACTIONS = {
-    EMAIL_MARKED_VERIFIED: 'E-mail marcado como confirmado', EMAIL_MARKED_UNVERIFIED: 'Confirmação do e-mail desmarcada',
-    VERIFICATION_RESENT: 'Código de confirmação reenviado', EMAIL_SET: 'E-mail alterado', ACCOUNT_BLOCKED: 'Conta bloqueada',
-    ACCOUNT_UNBLOCKED: 'Conta desbloqueada', SESSIONS_REVOKED: 'Sessões encerradas', PASSWORD_RESET_SENT: 'Código de redefinição de senha enviado',
-    EMAIL_TEST: 'E-mail de teste', MODE_CHANGED: 'Modo do caixa alterado', REAL_BETTING_SET: 'Apostas reais ligadas ou desligadas',
-    DEPOSIT_SIMULATED: 'Depósito simulado', TEST_WITHDRAWAL: 'Saque disparado pela gestão', BALANCE_ADJUSTED: 'Saldo ajustado',
+    EMAIL_MARKED_VERIFIED: 'E-mail marcado como confirmado', EMAIL_MARKED_UNVERIFIED: 'Confirmação desmarcada',
+    VERIFICATION_RESENT: 'Código reenviado', EMAIL_SET: 'E-mail alterado', ACCOUNT_BLOCKED: 'Conta bloqueada',
+    ACCOUNT_UNBLOCKED: 'Conta desbloqueada', SESSIONS_REVOKED: 'Sessões encerradas', PASSWORD_RESET_SENT: 'Redefinição enviada',
+    EMAIL_TEST: 'E-mail de teste', MODE_CHANGED: 'Modo alterado', REAL_BETTING_SET: 'Apostas reais alteradas',
+    DEPOSIT_SIMULATED: 'Depósito simulado', TEST_WITHDRAWAL: 'Saque pela gestão', BALANCE_ADJUSTED: 'Saldo ajustado',
     TEST_USER_CREATED: 'Usuário de teste criado', ADMIN_USER_CREATED: 'Conta administradora criada',
-    CODE_SIMULATED: 'Código simulado no painel', OPERATOR_SESSION_ISSUED: 'Sessão emitida pelo painel',
-    WALLET_CREATED: 'Carteira Nano criada', SEED_REVEALED: 'Seed da carteira consultada',
-    DEV_ACCOUNTS_RESET: 'Contas da rede de testes removidas', ROLE_CHANGED: 'Papel da conta alterado',
-    EMAIL_CONFIG_CHANGED: 'Envio de e-mails configurado', EMAIL_SENDING_DISABLED: 'Envio de e-mails desligado',
-    PANEL_LOGIN_REQUIRED: 'Painel passou a exigir login', BANK_ALLOCATE: 'Banca: aporte em prêmios', BANK_WITHDRAW_POOL: 'Banca: retirada de prêmios',
-    BANK_RETAINED_TO_POOL: 'Banca: retido para prêmios', BANK_WITHDRAW_RETAINED: 'Banca: saque do lucro retido', BANK_CONFIG: 'Banca: regras alteradas',
+    CODE_SIMULATED: 'Código simulado', OPERATOR_SESSION_ISSUED: 'Sessão emitida pelo painel',
+    WALLET_CREATED: 'Carteira Nano criada', SEED_REVEALED: 'Seed consultada',
+    DEV_ACCOUNTS_RESET: 'Contas DEV removidas', ROLE_CHANGED: 'Papel alterado',
+    EMAIL_CONFIG_CHANGED: 'SMTP configurado', EMAIL_SENDING_DISABLED: 'SMTP desligado',
+    PANEL_LOGIN_REQUIRED: 'Login exigido no painel', BANK_ALLOCATE: 'Banca: aporte/base', BANK_WITHDRAW_POOL: 'Banca: retirada',
+    BANK_RETAINED_TO_POOL: 'Banca: retido → prêmios', BANK_WITHDRAW_RETAINED: 'Banca: saque retido', BANK_CONFIG: 'Banca: regras',
+    WIN_RATES_UPDATED: 'Odds e taxas de acerto alteradas',
   };
-  const MAIL_STATUS = { SENT: ['enviado', 'tag-ok'], STORED: ['só na caixa de saída', 'tag-info'], FAILED: ['falhou', 'tag-bad'] };
+  const MAIL_STATUS = { SENT: ['enviado', 'tag-ok'], STORED: ['caixa de saída', 'tag-info'], FAILED: ['falhou', 'tag-bad'] };
 
   function emailTag(u) {
     if (!u.email) return '<span class="tag tag-none">sem e-mail</span>';
@@ -1204,14 +1906,12 @@
     return u.status === 'BLOCKED' ? '<span class="tag tag-bad">bloqueada</span>' : '<span class="tag tag-ok">ativa</span>';
   }
   const DETAIL_LABELS = {
-    reason: 'motivo', previousReason: 'motivo anterior', email: 'e-mail', from: 'de', to: 'para', verified: 'já confirmado', status: 'resultado',
-    mode: 'modo', allow: 'liberadas', amountXno: 'XNO', destination: 'destino', balance: 'saldo', deltaMxc: 'valor em MXC', forceNew: 'substituir a atual',
-    accounts: 'contas', deposits: 'depósitos', withdrawals: 'saques',
-    host: 'servidor', port: 'porta', secure: 'TLS direto', user: 'usuário', keepBody: 'guarda o texto', passwordChanged: 'senha trocada',
-    amountMxc: 'valor em MXC', retainPercent: 'retenção (%)', maxRoundPercent: 'limite por rodada (%)',
+    reason: 'motivo', previousReason: 'anterior', email: 'e-mail', from: 'de', to: 'para', verified: 'confirmado', status: 'resultado',
+    mode: 'modo', allow: 'liberadas', amountXno: 'XNO', destination: 'destino', balance: 'saldo', deltaMxc: 'MXC', forceNew: 'substituir',
+    accounts: 'contas', deposits: 'depósitos', withdrawals: 'saques', host: 'servidor', port: 'porta', secure: 'TLS',
+    user: 'usuário', keepBody: 'guarda texto', passwordChanged: 'senha trocada', amountMxc: 'MXC', retainPercent: 'retenção %', maxRoundPercent: 'limite %',
   };
-  const DETAIL_VALUES = { true: 'sim', false: 'não', SENT: 'enviado', STORED: 'só na caixa de saída', FAILED: 'falhou', ADMIN: 'administradora', USER: 'comum' };
-  /** Detalhes de uma ação em texto puro (quem chama escapa antes de pôr na página). */
+  const DETAIL_VALUES = { true: 'sim', false: 'não', SENT: 'enviado', STORED: 'caixa saída', FAILED: 'falhou', ADMIN: 'admin', USER: 'comum' };
   function detailsText(details) {
     if (!details || typeof details !== 'object') return '';
     return Object.entries(details).filter(([, value]) => value !== null && value !== '')
@@ -1221,7 +1921,6 @@
   async function loadUsers() {
     const query = new URLSearchParams({ page: usersView.page, pageSize: usersView.pageSize, filter: usersView.filter });
     if (usersView.search) query.set('search', usersView.search);
-    // Só a resposta do pedido mais recente vale: uma busca antiga que chegue depois não sobrescreve a nova.
     const ticket = ++usersView.ticket;
     try {
       const d = await api('/users?' + query);
@@ -1245,35 +1944,30 @@
   function renderUsers(users) {
     const tb = document.getElementById('users-table');
     if (!users.length) {
-      tb.innerHTML = '<tr><td colspan="8" class="muted" style="text-align:center;padding:16px;">Nenhuma conta neste filtro.</td></tr>';
+      tb.innerHTML = '<tr><td colspan="8" class="muted" style="text-align:center;padding:12px;">Nenhuma conta neste filtro.</td></tr>';
       return;
     }
-    tb.innerHTML = users.map(u => {
+    tb.innerHTML = users.map((u) => {
       const addr = u.nanoAddress || '';
-      const short = addr ? addr.slice(0,12)+'…'+addr.slice(-6) : '–';
+      const short = addr ? addr.slice(0, 12) + '…' + addr.slice(-6) : '–';
       const net = u.nanoNetwork || '';
       return `<tr>
-        <td><strong>${esc(u.username)}</strong>
-          ${u.role === 'ADMIN' ? '<span class="tag tag-info">admin</span>' : ''}
-          ${u.web3 ? '<span class="tag tag-none">carteira web3</span>' : ''}</td>
+        <td><strong>${esc(u.username)}</strong> ${u.role === 'ADMIN' ? '<span class="tag tag-info">admin</span>' : ''} ${u.web3 ? '<span class="tag tag-none">web3</span>' : ''}</td>
         <td>${u.email ? `<span class="mail">${esc(u.email)}</span> ` : ''}${emailTag(u)}
-          ${u.pendingEmail ? `<span class="cell-sub">troca pedida para ${esc(u.pendingEmail)}</span>` : ''}
-          ${((!u.emailVerified && u.email) || u.pendingEmail) ? `<button class="btn-sm" style="margin-top:4px;" data-act="verify-email" data-id="${esc(u.id)}" title="Confirmar e-mail em 1 clique">✅ Confirmar</button>` : ''}</td>
+          ${u.pendingEmail ? `<span class="cell-sub">troca p/ ${esc(u.pendingEmail)}</span>` : ''}
+          ${((!u.emailVerified && u.email) || u.pendingEmail) ? `<button class="btn-sm" style="margin-top:3px;" data-act="verify-email" data-id="${esc(u.id)}">✅ Confirmar</button>` : ''}</td>
         <td>${statusTag(u)}${u.blockedReason ? `<span class="cell-sub">${esc(u.blockedReason)}</span>` : ''}</td>
         <td>${fmtNumber(u.realBalanceMxc)}</td>
         <td>${fmtNumber(u.demoBalanceMxc)}</td>
-        <td>
-          ${addr ? `<span class="mono" title="${esc(addr)}">${esc(short)}</span>
-          <button class="btn-sm" style="margin-left:4px;" data-act="copy" data-text="${esc(addr)}" aria-label="Copiar endereço">📋</button>
-          ${net ? netBadge(net) : ''}` : '<span class="muted">sem endereço</span>'}
-        </td>
-        <td>${fmtDate(u.createdAt)}<span class="cell-sub">${u.lastLoginAt ? 'acesso em ' + fmtDate(u.lastLoginAt) : 'sem acesso registrado'}</span></td>
+        <td>${addr ? `<span class="mono" title="${esc(addr)}">${esc(short)}</span> <button class="btn-sm" data-act="copy" data-text="${esc(addr)}">📋</button> ${net ? netBadge(net) : ''}` : '<span class="muted">–</span>'}</td>
+        <td>${fmtDate(u.createdAt)}<span class="cell-sub">${u.lastLoginAt ? 'acesso ' + fmtDate(u.lastLoginAt) : 'sem acesso'}</span></td>
         <td><div class="row" style="gap:4px;flex-wrap:nowrap;">
-          <button class="btn-sm btn-live" data-act="manage" data-id="${esc(u.id)}">⚙ Gerenciar</button>
-          <button class="btn-sm" data-act="login-as" data-id="${esc(u.id)}" title="Entrar com esta conta neste navegador">🔑 Entrar</button>
-          ${u.role !== 'ADMIN' && !u.web3 ? `<button class="btn-sm" data-act="make-admin" data-id="${esc(u.id)}" title="Tornar administradora">👑 Admin</button>` : ''}
-          <button class="btn-sm" data-act="open-account" data-id="${esc(u.id)}" title="Gerar ou sincronizar o endereço Nano">🔗</button>
-          <button class="btn-sm btn-sim" data-act="sim10" data-id="${esc(u.id)}" title="Simular +10 XNO (apenas SIM)">🧪+10</button>
+          <button class="btn-sm btn-live" data-act="manage" data-id="${esc(u.id)}">⚙</button>
+          <button class="btn-sm" data-act="inspect" data-id="${esc(u.id)}" title="Inspecionar ao vivo">🔍</button>
+          <button class="btn-sm" data-act="login-as" data-id="${esc(u.id)}" title="Entrar como esta conta">🔑</button>
+          ${u.role !== 'ADMIN' && !u.web3 ? `<button class="btn-sm" data-act="make-admin" data-id="${esc(u.id)}" title="Tornar Admin">👑</button>` : ''}
+          <button class="btn-sm" data-act="open-account" data-id="${esc(u.id)}" title="Gerar/Sincronizar Nano">🔗</button>
+          <button class="btn-sm btn-sim" data-act="sim10" data-id="${esc(u.id)}" title="Simular +10 XNO (SIM)">🧪</button>
         </div></td>
       </tr>`;
     }).join('');
@@ -1284,6 +1978,7 @@
     if (!button) return;
     const { act, id, text } = button.dataset;
     if (act === 'manage') openUser(id);
+    else if (act === 'inspect') inspectPlayer(id, true);
     else if (act === 'open-account') window.openAccountFor(id);
     else if (act === 'sim10') window.simulateDeposit(id, 10);
     else if (act === 'copy') copyText(text);
@@ -1301,11 +1996,7 @@
   let searchTimer;
   document.getElementById('user-search').addEventListener('input', (event) => {
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => {
-      usersView.search = event.target.value.trim();
-      usersView.page = 1;
-      loadUsers();
-    }, 300);
+    searchTimer = setTimeout(() => { usersView.search = event.target.value.trim(); usersView.page = 1; loadUsers(); }, 250);
   });
   document.getElementById('users-prev').addEventListener('click', () => { usersView.page = Math.max(1, usersView.page - 1); loadUsers(); });
   document.getElementById('users-next').addEventListener('click', () => { usersView.page += 1; loadUsers(); });
@@ -1322,13 +2013,14 @@
       renderUserDialog(d);
       if (!userDialog.open) userDialog.showModal();
     } catch(e) {
-      toast('Erro ao abrir a conta: ' + e.message, 'err', 6000);
+      toast('Erro ao abrir conta: ' + e.message, 'err', 6000);
     }
   }
+  window.openUser = openUser;
 
   function miniTable(headers, rows, empty) {
     if (!rows.length) return `<p class="muted">${empty}</p>`;
-    return `<div class="table-wrap"><table><thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+    return `<div class="table-wrap"><table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
   }
 
   function renderUserDialog(d) {
@@ -1339,137 +2031,84 @@
     document.getElementById('user-dialog-body').innerHTML = `
       <dl class="facts">
         <div><dt>Usuário</dt><dd><strong>${esc(u.username)}</strong> ${u.role === 'ADMIN' ? '<span class="tag tag-info">admin</span>' : ''}</dd></div>
-        <div><dt>Situação</dt><dd>${statusTag(u)}${blocked ? `<span class="cell-sub">desde ${fmtDate(u.blockedAt)}: ${esc(u.blockedReason || 'sem motivo registrado')}</span>` : ''}</dd></div>
+        <div><dt>Situação</dt><dd>${statusTag(u)}${blocked ? `<span class="cell-sub">${esc(u.blockedReason || '')}</span>` : ''}</dd></div>
         <div class="wide"><dt>E-mail</dt><dd>${u.email ? `<span class="mail">${esc(u.email)}</span> ` : ''}${emailTag(u)}
           ${verified ? `<span class="cell-sub">confirmado em ${fmtDate(u.emailVerifiedAt)}</span>` : ''}
           ${u.pendingEmail ? `<span class="cell-sub">troca pedida para ${esc(u.pendingEmail)}</span>` : ''}</dd></div>
-        <div><dt>Entrada</dt><dd>${u.web3 ? 'Carteira Web3 (sem senha)' : 'Usuário ou e-mail e senha'}</dd></div>
         <div><dt>Cadastro</dt><dd>${fmtDate(u.createdAt)}</dd></div>
         <div><dt>Último acesso</dt><dd>${u.lastLoginAt ? fmtDate(u.lastLoginAt) : 'sem registro'}</dd></div>
-        <div><dt>Rodadas jogadas</dt><dd>${Number(u.rounds || 0).toLocaleString('pt-BR')}</dd></div>
+        <div><dt>Rodadas</dt><dd>${Number(u.rounds || 0).toLocaleString('pt-BR')}</dd></div>
       </dl>
-
       <section>
         <h3>E-mail</h3>
-        <p class="muted">Sem e-mail confirmado a conta joga, mas não deposita nem saca. Os códigos de saque vão para este endereço.</p>
         <div class="row">
-          <input id="ud-email" type="email" value="${esc(u.email || '')}" placeholder="e-mail da conta" aria-label="E-mail da conta" style="flex:1;min-width:210px;" />
+          <input id="ud-email" type="email" value="${esc(u.email || '')}" placeholder="e-mail da conta" style="flex:1;min-width:200px;" />
           <label class="check"><input type="checkbox" id="ud-email-verified" /> já confirmado</label>
           <button class="btn-sm" data-uact="set-email">Salvar e-mail</button>
         </div>
         <div class="row">
-          ${u.email && !verified ? '<button class="btn-sm" data-uact="verify">Marcar como confirmado</button><button class="btn-sm" data-uact="resend">Reenviar código de confirmação</button>' : ''}
+          ${(u.email && !verified) || u.pendingEmail ? '<button class="btn-sm" data-uact="verify">Confirmar e-mail</button>' : ''}
+          ${u.email && !verified ? '<button class="btn-sm" data-uact="resend">Reenviar código</button>' : ''}
           ${verified ? '<button class="btn-sm btn-warn" data-uact="unverify">Desmarcar confirmação</button>' : ''}
         </div>
       </section>
-
       <section>
-        <h3>Acesso</h3>
-        ${blocked
-          ? '<div class="row"><button class="btn-sm btn-live" data-uact="unblock">Desbloquear conta</button></div>'
-          : u.role === 'ADMIN'
-            ? '<p class="muted">Contas administradoras não são bloqueadas pelo painel.</p>'
-            : `<div class="row">
-                <input id="ud-reason" type="text" maxlength="300" placeholder="Motivo do bloqueio (fica no registro)" aria-label="Motivo do bloqueio" style="flex:1;min-width:210px;" />
-                <button class="btn-sm btn-danger" data-uact="block">Bloquear conta</button>
-              </div>
-              <p class="muted">O bloqueio derruba as sessões abertas, recusa novos logins e fecha o caixa. O saldo não é alterado.</p>`}
+        <h3>Acesso &amp; Papel</h3>
         <div class="row">
-          <button class="btn-sm" data-uact="revoke">Encerrar sessões abertas</button>
-          ${u.email && !u.web3 ? '<button class="btn-sm" data-uact="reset">Enviar código de redefinição de senha</button>' : ''}
+          ${u.role === 'ADMIN'
+            ? '<button class="btn-sm btn-warn" data-uact="demote">Remover ADMIN</button>'
+            : (!u.web3 && !blocked ? '<button class="btn-sm btn-live" data-uact="promote">Tornar ADMIN</button>' : '')}
+          <button class="btn-sm" data-uact="revoke">Encerrar sessões</button>
+          ${u.email && !u.web3 ? '<button class="btn-sm" data-uact="reset">Código redefinir senha</button>' : ''}
+          ${blocked ? '<button class="btn-sm btn-live" data-uact="unblock">Desbloquear</button>' : ''}
         </div>
+        ${!blocked && u.role !== 'ADMIN' ? `<div class="row"><input id="ud-reason" type="text" maxlength="300" placeholder="Motivo do bloqueio" style="flex:1;" /><button class="btn-sm btn-danger" data-uact="block">Bloquear</button></div>` : ''}
       </section>
-
-      <section>
-        <h3>Papel</h3>
-        ${u.role === 'ADMIN'
-          ? `<p class="muted">Conta administradora: abre este painel e a página de administração do site.</p>
-             <div class="row"><button class="btn-sm btn-warn" data-uact="demote">Remover administração</button></div>`
-          : u.web3
-            ? '<p class="muted">Contas que entram por carteira Web3 não podem ser administradoras.</p>'
-            : blocked
-              ? '<p class="muted">Desbloqueie a conta antes de torná-la administradora.</p>'
-              : `<p class="muted">Conta comum. Uma conta administradora opera o caixa, as contas e os e-mails.</p>
-                 <div class="row"><button class="btn-sm" data-uact="promote">Tornar administradora</button></div>`}
-      </section>
-
-      <section>
-        <h3>Códigos pendentes</h3>
-        ${miniTable(['Tipo', 'Enviado para', 'Tentativas', 'Vale até'], d.pendingCodes.map(c => `<tr>
-          <td>${esc(PURPOSES[c.purpose] || c.purpose)}</td><td><span class="mail">${esc(c.email)}</span></td><td>${Number(c.attempts)} de 5</td><td>${fmtDate(c.expiresAt)}</td>
-        </tr>`), 'Nenhum código aguardando uso.')}
-      </section>
-
       <section>
         <h3>Últimos e-mails</h3>
-        ${miniTable(['Data', 'Tipo', 'Para', 'Situação', 'Código'], d.emails.map(m => {
+        ${miniTable(['Data', 'Tipo', 'Para', 'Situação', 'Código'], d.emails.map((m) => {
           const code = extractCode(m.body);
           return `<tr>
             <td>${fmtDate(m.createdAt)}</td><td>${esc(PURPOSES[m.purpose] || m.purpose)}</td><td><span class="mail">${esc(m.to)}</span></td>
             <td><span class="tag ${(MAIL_STATUS[m.status] || ['', 'tag-none'])[1]}">${esc((MAIL_STATUS[m.status] || [m.status])[0])}</span></td>
             <td>${code ? `<strong class="mono text-green">${esc(code)}</strong> <button class="btn-sm" data-copy="${esc(code)}">📋</button>` : '–'}</td>
           </tr>`;
-        }), 'Nenhum e-mail enviado para esta conta.')}
+        }), 'Nenhum e-mail enviado.')}
       </section>
-
-      <section>
-        <h3>Ações da gestão nesta conta</h3>
-        ${miniTable(['Data', 'Quem', 'Ação', 'Detalhes'], d.actions.map(a => `<tr>
-          <td>${fmtDate(a.createdAt)}</td><td>${esc(a.actor)}</td><td>${esc(ADMIN_ACTIONS[a.action] || a.action)}</td><td>${esc(detailsText(a.details))}</td>
-        </tr>`), 'Nenhuma ação registrada.')}
-      </section>`;
+    `;
   }
 
-  const sentNote = (issued) => `para ${issued.sentTo}` + (issued.delivery === 'outbox' ? ' (sem SMTP: veja na caixa de saída abaixo)' : '');
+  const sentNote = (issued) => `para ${issued.sentTo}` + (issued.delivery === 'outbox' ? ' (caixa de saída)' : '');
   const USER_ACTIONS = {
     'set-email': async (u) => {
       const email = document.getElementById('ud-email').value.trim();
       if (!email) throw new Error('Informe o e-mail.');
       const verified = document.getElementById('ud-email-verified').checked;
       await api(`/users/${u.id}/email`, post({ email, verified }));
-      return verified ? 'E-mail salvo e marcado como confirmado.' : 'E-mail salvo. A conta precisa confirmar com o código.';
+      return 'E-mail atualizado.';
     },
-    verify: async (u) => { await api(`/users/${u.id}/verify-email`, post({ verified: true })); return 'E-mail marcado como confirmado.'; },
-    unverify: async (u) => {
-      if (!confirm(`Desmarcar a confirmação do e-mail de ${u.username}? O caixa desta conta fecha até nova confirmação.`)) return null;
-      await api(`/users/${u.id}/verify-email`, post({ verified: false }));
-      return 'Confirmação desmarcada.';
-    },
-    resend: async (u) => 'Código de confirmação enviado ' + sentNote(await api(`/users/${u.id}/resend-verification`, post())) + '.',
+    verify: async (u) => { await api(`/users/${u.id}/verify-email`, post({ verified: true })); return 'E-mail confirmado.'; },
+    unverify: async (u) => { await api(`/users/${u.id}/verify-email`, post({ verified: false })); return 'Confirmação desmarcada.'; },
+    resend: async (u) => 'Código enviado ' + sentNote(await api(`/users/${u.id}/resend-verification`, post())) + '.',
     block: async (u) => {
       const reason = document.getElementById('ud-reason').value.trim();
-      if (!reason) throw new Error('Informe o motivo do bloqueio.');
-      if (!confirm(`Bloquear a conta ${u.username}?`)) return null;
+      if (!reason) throw new Error('Informe o motivo.');
       await api(`/users/${u.id}/block`, post({ reason }));
       return 'Conta bloqueada.';
     },
     unblock: async (u) => { await api(`/users/${u.id}/unblock`, post()); return 'Conta desbloqueada.'; },
-    revoke: async (u) => {
-      if (!confirm(`Encerrar todas as sessões de ${u.username}? A pessoa precisa entrar de novo.`)) return null;
-      await api(`/users/${u.id}/revoke-sessions`, post());
-      return 'Sessões encerradas.';
-    },
-    reset: async (u) => 'Código de redefinição enviado ' + sentNote(await api(`/users/${u.id}/send-password-reset`, post())) + '.',
-    promote: async (u) => {
-      if (!confirm(`Tornar ${u.username} administradora? A conta passa a operar este painel: caixa, saldos, contas e e-mails.`)) return null;
-      await api(`/users/${u.id}/role`, post({ role: 'ADMIN' }));
-      return `${u.username} agora é administradora. Vale na hora, sem novo login.`;
-    },
-    demote: async (u) => {
-      if (!confirm(`Remover a administração de ${u.username}?`)) return null;
-      await api(`/users/${u.id}/role`, post({ role: 'USER' }));
-      return `${u.username} voltou a ser conta comum.`;
-    },
+    revoke: async (u) => { await api(`/users/${u.id}/revoke-sessions`, post()); return 'Sessões encerradas.'; },
+    reset: async (u) => 'Código enviado ' + sentNote(await api(`/users/${u.id}/send-password-reset`, post())) + '.',
+    promote: async (u) => { await api(`/users/${u.id}/role`, post({ role: 'ADMIN' })); return `${u.username} agora é ADMIN.`; },
+    demote: async (u) => { await api(`/users/${u.id}/role`, post({ role: 'USER' })); return `${u.username} voltou a ser comum.`; },
   };
-
   document.getElementById('user-dialog-body').addEventListener('click', async (event) => {
     const button = event.target.closest('button[data-uact]');
     if (!button || !currentUser || button.disabled) return;
     button.disabled = true;
     try {
       const message = await USER_ACTIONS[button.dataset.uact](currentUser);
-      if (message === null) return;
-      toast('✅ ' + message, 'ok', 6000);
+      toast('✅ ' + message, 'ok', 5000);
       await Promise.all([openUser(currentUser.id), loadUsers(), loadEmails(), loadActions()]);
       if (button.dataset.uact === 'promote' || button.dataset.uact === 'demote') await loadState();
     } catch(e) {
@@ -1489,24 +2128,16 @@
     if (!list) return;
     const withCode = (messages || []).map((m) => ({ m, code: extractCode(m.body) })).filter((x) => x.code);
     if (!withCode.length) {
-      list.innerHTML = '<p class="muted">Nenhum código gerado ainda. Peça um código no site ou clique em <strong>Simular / Gerar Código na Tela</strong> acima.</p>';
+      list.innerHTML = '<p class="muted">Nenhum código recente.</p>';
       return;
     }
-    list.innerHTML = withCode.slice(0, 8).map(({ m, code }) => {
+    list.innerHTML = withCode.slice(0, 6).map(({ m, code }) => {
       const canConfirm = m.userId && (m.purpose === 'VERIFY_EMAIL' || m.purpose === 'CHANGE_EMAIL');
       return `<div class="code-sim-item">
-        <div class="row between">
-          <span class="tag tag-info">${esc(PURPOSES[m.purpose] || m.purpose)}</span>
-          <span class="muted" style="font-size:.75rem;">${fmtDate(m.createdAt)}</span>
-        </div>
-        <div class="row between">
-          <span class="code-pill">${esc(code)}</span>
-          <button class="btn-sm" data-copy="${esc(code)}">📋 Copiar código</button>
-        </div>
-        <div class="muted" style="font-size:.8rem;">
-          Conta: <strong>${esc(m.username || '–')}</strong> · E-mail: <span class="mail">${esc(m.to)}</span>
-        </div>
-        ${canConfirm ? `<div class="row"><button class="btn-sm btn-live" data-verify-user="${esc(m.userId)}">✅ Confirmar e-mail direto</button></div>` : ''}
+        <div class="row between"><span class="tag tag-info">${esc(PURPOSES[m.purpose] || m.purpose)}</span><span class="muted" style="font-size:.68rem;">${fmtDate(m.createdAt)}</span></div>
+        <div class="row between"><span class="code-pill">${esc(code)}</span><button class="btn-sm" data-copy="${esc(code)}">📋 Copiar</button></div>
+        <div class="muted" style="font-size:.74rem;"><strong>${esc(m.username || '–')}</strong> · <span class="mail">${esc(m.to)}</span></div>
+        ${canConfirm ? `<button class="btn-sm btn-live" data-verify-user="${esc(m.userId)}">✅ Confirmar e-mail direto</button>` : ''}
       </div>`;
     }).join('');
   }
@@ -1523,18 +2154,11 @@
       renderCodeSimulator(outbox);
       const c = d.config;
       fillMailForm(c);
-      document.getElementById('email-config').textContent = [
-        c.transport === 'smtp'
-          ? `Envio por SMTP em ${c.host}:${c.port}${c.secure ? ' (TLS)' : ''}, ${c.authenticated ? 'com' : 'sem'} autenticação`
-          : 'Sem servidor SMTP configurado: as mensagens não saem do servidor, ficam só nesta caixa de saída',
-        `Remetente: ${c.from}`,
-        c.keepBody
-          ? 'O texto das mensagens é guardado (EMAIL_KEEP_BODY), então os códigos ficam visíveis aqui: use só em ambiente de teste'
-          : 'O texto das mensagens não é guardado',
-      ].join(' · ');
+      document.getElementById('email-config').textContent =
+        (c.transport === 'smtp' ? `SMTP: ${c.host}:${c.port}` : 'Sem SMTP (caixa de saída local)') + ` · Remetente: ${c.from}`;
       const tb = document.getElementById('emails-table');
       if (!outbox.length) {
-        tb.innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center;padding:12px;">Nenhum e-mail enviado.</td></tr>';
+        tb.innerHTML = '<tr><td colspan="6" class="muted" style="text-align:center;padding:10px;">Nenhum e-mail.</td></tr>';
         return;
       }
       tb.innerHTML = outbox.map((m, index) => {
@@ -1545,108 +2169,68 @@
           <td><span class="mail">${esc(m.to)}</span></td>
           <td>${esc(m.username || '–')}</td>
           <td>${esc(PURPOSES[m.purpose] || m.purpose)}</td>
-          <td><span class="tag ${cls}">${esc(label)}</span>${m.error ? `<span class="cell-sub">${esc(m.error)}</span>` : ''}</td>
+          <td><span class="tag ${cls}">${esc(label)}</span></td>
           <td>
-            ${code ? `<strong class="mono text-green" style="margin-right:6px;">${esc(code)}</strong><button class="btn-sm" data-copy="${esc(code)}" style="margin-right:4px;">📋</button>` : ''}
-            ${m.body ? `<button class="btn-sm" data-mail="${index}">Ver texto</button>` : '<span class="muted">texto não guardado</span>'}
+            ${code ? `<strong class="mono text-green">${esc(code)}</strong> <button class="btn-sm" data-copy="${esc(code)}">📋</button>` : ''}
+            ${m.body ? `<button class="btn-sm" data-mail="${index}">Texto</button>` : '<span class="muted">–</span>'}
           </td>
         </tr>`;
       }).join('');
     } catch(e) {
-      toast('Erro ao carregar e-mails: ' + e.message, 'err');
+      toast('Erro e-mails: ' + e.message, 'err');
     }
   }
   window.loadEmails = loadEmails;
 
-  // ── CONFIGURAÇÃO DO ENVIO ──
   const mailField = (id) => document.getElementById('mail-' + id);
   const MAIL_PRESETS = {
-    gmail: {
-      host: 'smtp.gmail.com', port: 587, secure: false,
-      hint: 'Gmail: o usuário é o endereço completo e a senha é uma "senha de app" de 16 letras, criada em Conta Google → Segurança → Verificação em duas etapas → Senhas de app. A senha normal da conta não funciona. O remetente precisa ser o mesmo endereço.',
-    },
-    custom: {
-      hint: 'Use os dados de SMTP do seu provedor de envio. O remetente precisa ser de um domínio autorizado nele (SPF e DKIM), senão as mensagens caem no spam ou são recusadas.',
-    },
+    gmail: { host: 'smtp.gmail.com', port: 587, secure: false, hint: 'Gmail: use senha de app de 16 letras.' },
+    custom: { hint: 'Use os dados SMTP do seu provedor.' },
   };
-  const MAIL_HINT = 'O painel confere a conexão e o login no servidor antes de gravar. Se o servidor recusar, nada muda.';
   let mailFormDirty = false;
-  let mailHasPassword = false;
-
-  /** Preenche o formulário com a configuração em uso, a menos que alguém esteja digitando nele. */
   function fillMailForm(c) {
     if (mailFormDirty) return;
-    mailHasPassword = Boolean(c.hasPassword);
     mailField('host').value = c.host || '';
     mailField('port').value = c.host ? c.port : '';
     mailField('secure').checked = Boolean(c.secure);
     mailField('user').value = c.user || '';
     mailField('pass').value = '';
-    mailField('pass').placeholder = mailHasPassword ? 'gravada; deixe em branco para manter' : '';
+    mailField('pass').placeholder = c.hasPassword ? 'gravada' : '';
     mailField('from').value = c.transport === 'smtp' ? c.from : '';
     mailField('site').value = c.siteUrl || '';
     mailField('keep').checked = c.transport === 'smtp' ? Boolean(c.keepBody) : false;
     mailField('off').disabled = c.transport !== 'smtp';
   }
-  function mailResult(message, good) {
-    const el = mailField('result');
-    el.textContent = message;
-    el.className = good === undefined ? 'muted' : good ? 'result-ok' : 'result-bad';
-  }
   document.getElementById('email-settings').addEventListener('input', () => { mailFormDirty = true; });
-  mailField('preset').addEventListener('change', (event) => {
-    const preset = MAIL_PRESETS[event.target.value];
-    mailField('hint').textContent = preset ? preset.hint : MAIL_HINT;
-    if (!preset || !preset.host) return;
-    mailField('host').value = preset.host;
-    mailField('port').value = preset.port;
-    mailField('secure').checked = preset.secure;
+  mailField('preset').addEventListener('change', (e) => {
+    const p = MAIL_PRESETS[e.target.value];
+    if (!p) return;
+    mailField('hint').textContent = p.hint;
+    if (p.host) { mailField('host').value = p.host; mailField('port').value = p.port; mailField('secure').checked = p.secure; }
   });
-
   mailField('save').addEventListener('click', async () => {
-    const payload = {
-      host: mailField('host').value.trim(),
-      port: mailField('port').value ? Number(mailField('port').value) : undefined,
-      secure: mailField('secure').checked,
-      user: mailField('user').value.trim(),
-      pass: mailField('pass').value,
-      from: mailField('from').value.trim(),
-      keepBody: mailField('keep').checked,
-      siteUrl: mailField('site').value.trim(),
-    };
-    if (!payload.host) { mailResult('Informe o servidor SMTP. Para parar de enviar, use "Desligar o envio".', false); return; }
-    if (!payload.from) { mailResult('Informe o remetente.', false); return; }
-    const button = mailField('save');
-    button.disabled = true;
-    mailResult('Conferindo a conexão e o login no servidor…');
     try {
-      await api('/email-config', post(payload));
+      await api('/email-config', post({
+        host: mailField('host').value.trim(),
+        port: mailField('port').value ? Number(mailField('port').value) : undefined,
+        secure: mailField('secure').checked,
+        user: mailField('user').value.trim(),
+        pass: mailField('pass').value,
+        from: mailField('from').value.trim(),
+        keepBody: mailField('keep').checked,
+        siteUrl: mailField('site').value.trim(),
+      }));
       mailFormDirty = false;
-      mailResult('Configuração gravada: o servidor aceitou a conexão e o login. Envie um e-mail de teste abaixo para conferir se a mensagem chega.', true);
-      toast('✅ Envio de e-mails configurado.', 'ok', 6000);
+      toast('✅ SMTP configurado.', 'ok');
       await Promise.all([loadEmails(), loadActions()]);
-    } catch(e) {
-      mailResult(e.message, false);
-      toast('Erro: ' + e.message, 'err', 8000);
-    } finally {
-      button.disabled = false;
-    }
+    } catch(e) { toast('Erro: ' + e.message, 'err', 6000); }
   });
-
   mailField('off').addEventListener('click', async () => {
-    if (!confirm('Desligar o envio de e-mails?\n\nAs mensagens voltam a ficar só na caixa de saída deste painel, com o texto guardado, e a senha do SMTP é apagada do servidor.')) return;
-    try {
-      await api('/email-config', post({ host: '' }));
-      mailFormDirty = false;
-      mailResult('Envio desligado. Os códigos voltam a aparecer só na caixa de saída.', true);
-      toast('Envio de e-mails desligado.', 'wrn', 6000);
-      await Promise.all([loadEmails(), loadActions()]);
-    } catch(e) {
-      mailResult(e.message, false);
-      toast('Erro: ' + e.message, 'err', 8000);
-    }
+    await api('/email-config', post({ host: '' }));
+    mailFormDirty = false;
+    toast('SMTP desligado.', 'wrn');
+    await Promise.all([loadEmails(), loadActions()]);
   });
-
   document.getElementById('emails-table').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-mail]');
     const message = button && outbox[Number(button.dataset.mail)];
@@ -1656,75 +2240,46 @@
     document.getElementById('mail-dialog-body').textContent = message.body;
     mailDialog.showModal();
   });
-
   window.sendTestEmail = async function() {
     const to = document.getElementById('email-test-to').value.trim();
-    if (!to) { toast('Informe o endereço para o teste.', 'wrn'); return; }
+    if (!to) { toast('Informe o e-mail.', 'wrn'); return; }
     try {
       const d = await api('/email-test', post({ to }));
-      if (d.status === 'SENT') toast('✅ E-mail de teste entregue ao servidor SMTP.', 'ok', 6000);
-      else if (d.status === 'STORED') toast('Sem SMTP configurado: o teste ficou só na caixa de saída.', 'wrn', 6000);
-      else toast('O envio falhou: ' + (d.error || 'erro desconhecido'), 'err', 8000);
+      toast(`Teste: ${d.status}`, d.status === 'FAILED' ? 'err' : 'ok');
       await Promise.all([loadEmails(), loadActions()]);
-    } catch(e) {
-      toast('Erro: ' + e.message, 'err', 6000);
-    }
+    } catch(e) { toast('Erro: ' + e.message, 'err'); }
   };
 
-  // ── REGISTRO DAS AÇÕES DE GESTÃO ──
   async function loadActions() {
     try {
       const d = await api('/actions?limit=40');
       const tb = document.getElementById('actions-table');
-      if (!d.actions.length) {
-        tb.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:12px;">Nenhuma ação registrada.</td></tr>';
-        return;
-      }
-      tb.innerHTML = d.actions.map(a => `<tr>
-        <td>${fmtDate(a.createdAt)}</td>
-        <td>${esc(a.actor)}</td>
+      tb.innerHTML = d.actions.length ? d.actions.map((a) => `<tr>
+        <td>${fmtDate(a.createdAt)}</td><td>${esc(a.actor)}</td>
         <td>${esc(ADMIN_ACTIONS[a.action] || a.action)}</td>
-        <td>${esc(a.targetUsername || '–')}</td>
-        <td>${esc(detailsText(a.details))}</td>
-      </tr>`).join('');
-    } catch(e) {
-      toast('Erro ao carregar o registro: ' + e.message, 'err');
-    }
+        <td>${esc(a.targetUsername || '–')}</td><td>${esc(detailsText(a.details))}</td>
+      </tr>`).join('') : '<tr><td colspan="5" class="muted" style="text-align:center;padding:10px;">Nenhuma ação.</td></tr>';
+    } catch(e) { toast('Erro registro: ' + e.message, 'err'); }
   }
 
   function renderDeposits(deps, network) {
     const tb = document.getElementById('deposits-table');
-    if (!deps.length) {
-      tb.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:12px;">Nenhum depósito.</td></tr>';
-      return;
-    }
-    tb.innerHTML = deps.map(d => `<tr>
-      <td>${esc(d.username || '–')}</td>
-      <td class="mono">${esc(d.amountXno)} XNO</td>
-      <td>${fmtMxc(d.creditedMxc)}</td>
-      <td>${netBadge(network)}</td>
-      <td>${fmtDate(d.createdAt)}</td>
-    </tr>`).join('');
+    tb.innerHTML = deps.length ? deps.map((d) => `<tr>
+      <td>${esc(d.username || '–')}</td><td class="mono">${esc(d.amountXno)}</td>
+      <td>${fmtMxc(d.creditedMxc)}</td><td>${netBadge(network)}</td><td>${fmtDate(d.createdAt)}</td>
+    </tr>`).join('') : '<tr><td colspan="5" class="muted" style="text-align:center;padding:10px;">Nenhum depósito.</td></tr>';
   }
-
   const WITHDRAW_STATUS = {
-    CONFIRMED: '<span class="text-green">✅ Confirmado</span>',
-    BROADCAST: '<span class="text-info">📡 Enviado, aguardando</span>',
-    PENDING: '<span class="text-warn">⏳ Aguardando envio</span>',
+    CONFIRMED: '<span class="text-green">✅ OK</span>',
+    BROADCAST: '<span class="text-info">📡 Enviado</span>',
+    PENDING: '<span class="text-warn">⏳ Pendente</span>',
   };
   function renderWithdrawals(wds, network) {
     const tb = document.getElementById('withdrawals-table');
-    if (!wds.length) {
-      tb.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:12px;">Nenhum saque.</td></tr>';
-      return;
-    }
-    tb.innerHTML = wds.map(w => `<tr>
-      <td>${esc(w.username || '–')}<span class="cell-sub mono" title="${esc(w.destination)}">para ${esc(String(w.destination || '').slice(0, 12))}…${esc(String(w.destination || '').slice(-6))}</span></td>
-      <td class="mono">${esc(w.amountXno)} XNO</td>
-      <td>${WITHDRAW_STATUS[w.status] || esc(w.status)}</td>
-      <td>${netBadge(network)}</td>
-      <td>${fmtDate(w.createdAt)}</td>
-    </tr>`).join('');
+    tb.innerHTML = wds.length ? wds.map((w) => `<tr>
+      <td>${esc(w.username || '–')}</td><td class="mono">${esc(w.amountXno)}</td>
+      <td>${WITHDRAW_STATUS[w.status] || esc(w.status)}</td><td>${netBadge(network)}</td><td>${fmtDate(w.createdAt)}</td>
+    </tr>`).join('') : '<tr><td colspan="5" class="muted" style="text-align:center;padding:10px;">Nenhum saque.</td></tr>';
   }
 
   // ── ACTIONS ──
@@ -1738,40 +2293,32 @@
     }
     if (!confirm(`Mudar para modo "${mode.toUpperCase()}"?`)) return;
     try {
-      const d = await api('/mode', { method: 'POST', body: JSON.stringify(payload) });
+      await api('/mode', post(payload));
       toast(`✅ Modo ${mode.toUpperCase()} ativado`, 'ok');
       await loadState();
-    } catch(e) {
-      toast('Erro: ' + e.message, 'err', 6000);
-    }
+    } catch(e) { toast('Erro: ' + e.message, 'err', 6000); }
   };
 
   window.toggleRealBetting = async function() {
     const toggle = document.getElementById('real-betting-toggle');
     const allow = toggle.checked;
-    if (!confirm(allow ? 'Liberar apostas com saldo REAL?' : 'Bloquear apostas com saldo REAL?')) { toggle.checked = !allow; return; }
     try {
       const d = await api('/toggle-real-betting', post({ allow }));
       renderState(d);
       toast(d.config.allowRealBetting ? '✅ Apostas REAL liberadas' : '❌ Apostas REAL bloqueadas', d.config.allowRealBetting ? 'ok' : 'wrn');
       await loadActions();
-    } catch(e) {
-      toggle.checked = !allow;
-      toast('Erro: ' + e.message, 'err', 6000);
-    }
+    } catch(e) { toggle.checked = !allow; toast('Erro: ' + e.message, 'err', 6000); }
   };
 
   window.simulateDeposit = async function(userId, amount) {
     const uid = userId || document.getElementById('sim-user').value;
     const amt = amount ?? (Number(document.getElementById('sim-amount').value) || 10);
-    if (!uid) { toast('Escolha o usuário em Operações manuais → Simular depósito XNO.', 'wrn', 6000); return; }
+    if (!uid) { toast('Selecione o usuário.', 'wrn'); return; }
     try {
-      const d = await api('/simulate-deposit', { method: 'POST', body: JSON.stringify({ userId: uid, amountXno: String(amt) }) });
-      toast(`✅ Depósito simulado: +${amt} XNO`, 'ok');
+      await api('/simulate-deposit', post({ userId: uid, amountXno: String(amt) }));
+      toast(`✅ Simulado +${amt} XNO`, 'ok');
       await loadState();
-    } catch(e) {
-      toast('Erro simulação: ' + e.message, 'err', 6000);
-    }
+    } catch(e) { toast('Erro: ' + e.message, 'err', 6000); }
   };
 
   window.openAccount = function() {
@@ -1781,47 +2328,37 @@
   };
   window.openAccountFor = async function(userId) {
     try {
-      const d = await api('/open-account', { method: 'POST', body: JSON.stringify({ userId }) });
-      toast(`🔗 Endereço: ${d.account?.address || 'não informado'}`, 'ok', 6000);
+      const d = await api('/open-account', post({ userId }));
+      toast(`🔗 Endereço: ${d.account?.address || '–'}`, 'ok', 5000);
       await loadState();
-    } catch(e) {
-      toast('Erro: ' + e.message, 'err', 6000);
-    }
+    } catch(e) { toast('Erro: ' + e.message, 'err', 6000); }
   };
 
   window.adjustBalance = async function() {
     const userId = document.getElementById('adj-user').value;
-    const mode   = document.getElementById('adj-type').value === 'demo' ? 'DEMO' : 'REAL';
+    const mode = document.getElementById('adj-type').value === 'demo' ? 'DEMO' : 'REAL';
     const deltaMxc = Number(document.getElementById('adj-amount').value);
-    const reason = document.getElementById('adj-reason').value.trim() || 'Ajuste manual pelo painel de gestão';
-    if (!userId) { toast('Selecione um usuário.', 'wrn'); return; }
-    if (!Number.isFinite(deltaMxc) || deltaMxc === 0) { toast('Informe o valor em MXC, diferente de zero.', 'wrn'); return; }
-    const amount = (deltaMxc > 0 ? '+' : '') + deltaMxc.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    if (!confirm(`Ajustar o saldo ${mode} em ${amount} MXC?`)) return;
+    const reason = document.getElementById('adj-reason').value.trim() || 'Ajuste manual pelo painel';
+    if (!userId || !Number.isFinite(deltaMxc) || deltaMxc === 0) { toast('Selecione usuário e valor ≠ 0.', 'wrn'); return; }
+    if (!confirm(`Ajustar saldo ${mode} em ${deltaMxc} MXC?`)) return;
     try {
       const d = await api('/adjust-balance', post({ userId, mode, deltaMxc, reason }));
-      toast(`✅ Saldo ajustado. Novo saldo ${mode}: ${fmtMxc(d.newBalanceMxc)}`, 'ok', 6000);
+      toast(`✅ Novo saldo ${mode}: ${fmtMxc(d.newBalanceMxc)}`, 'ok');
       document.getElementById('adj-amount').value = '';
       await loadState();
-    } catch(e) {
-      toast('Erro: ' + e.message, 'err', 6000);
-    }
+    } catch(e) { toast('Erro: ' + e.message, 'err', 6000); }
   };
 
   window.createTestUser = async function() {
     try {
-      const d = await api('/create-test-user', { method: 'POST', body: JSON.stringify({}) });
+      const d = await api('/create-test-user', post({}));
       const box = document.getElementById('test-user-box');
       box.style.display = 'block';
-      box.innerHTML = `Usuário de teste criado. Anote a senha: ela é sorteada e não aparece de novo.<br>
-        Usuário <strong class="mono">${esc(d.username)}</strong> · senha <strong class="mono">${esc(d.password)}</strong> · e-mail <span class="mono">${esc(d.email)}</span> (já confirmado)
-        <button class="btn-sm" style="margin-left:6px;" data-copy="${esc(d.username + ' / ' + d.password)}">📋 Copiar</button>
-        <button class="btn-sm" data-dismiss="1">Fechar</button>`;
-      toast('✅ Usuário de teste criado', 'ok');
+      box.innerHTML = `Usuário: <strong class="mono">${esc(d.username)}</strong> · senha: <strong class="mono">${esc(d.password)}</strong> · <span class="mono">${esc(d.email)}</span>
+        <button class="btn-sm" data-copy="${esc(d.username + ' / ' + d.password)}">📋</button> <button class="btn-sm" data-dismiss="1">Fechar</button>`;
+      toast('✅ Usuário criado', 'ok');
       await loadState();
-    } catch(e) {
-      toast('Erro: ' + e.message, 'err', 6000);
-    }
+    } catch(e) { toast('Erro: ' + e.message, 'err', 6000); }
   };
 
   window.createAdminAndLogin = async function() {
@@ -1830,41 +2367,31 @@
       try { localStorage.setItem('matrix_auth_token', d.token); } catch {}
       const box = document.getElementById('test-user-box');
       box.style.display = 'block';
-      box.innerHTML = `👑 <strong>Conta ADMIN criada e logada neste navegador!</strong> A Banca do cassino foi liberada acima.<br>
-        Usuário <strong class="mono">${esc(d.username)}</strong> · senha <strong class="mono">${esc(d.password)}</strong> · e-mail <span class="mono">${esc(d.email)}</span> (já confirmado)
-        <button class="btn-sm" style="margin-left:6px;" data-copy="${esc(d.username + ' / ' + d.password)}">📋 Copiar</button>
-        <button class="btn-sm" data-dismiss="1">Fechar</button>`;
-      toast(`👑 Conta ADMIN "${d.username}" criada e conectada!`, 'ok', 6000);
+      box.innerHTML = `👑 ADMIN criado e logado: <strong class="mono">${esc(d.username)}</strong> · senha: <strong class="mono">${esc(d.password)}</strong>
+        <button class="btn-sm" data-copy="${esc(d.username + ' / ' + d.password)}">📋</button> <button class="btn-sm" data-dismiss="1">Fechar</button>`;
+      toast(`👑 ADMIN "${d.username}" conectado!`, 'ok', 5000);
       await loadState();
-    } catch(e) {
-      toast('Erro ao criar ADMIN: ' + e.message, 'err', 6000);
-    }
+    } catch(e) { toast('Erro: ' + e.message, 'err', 6000); }
   };
 
   window.quickVerifyEmail = async function(userId, button) {
     if (button) button.disabled = true;
     try {
       const d = await api(`/users/${encodeURIComponent(userId)}/verify-email`, post({ verified: true }));
-      toast(`✅ E-mail confirmado${d.email ? ': ' + d.email : '.'}`, 'ok', 5000);
+      toast(`✅ E-mail confirmado${d.email ? ': ' + d.email : '.'}`, 'ok');
       await Promise.all([loadUsers(), loadEmails(), loadActions()]);
-    } catch(e) {
-      toast('Erro: ' + e.message, 'err', 6000);
-    } finally {
-      if (button) button.disabled = false;
-    }
+    } catch(e) { toast('Erro: ' + e.message, 'err'); }
+    finally { if (button) button.disabled = false; }
   };
 
   window.quickMakeAdmin = async function(userId, button) {
     if (button) button.disabled = true;
     try {
       await api(`/users/${encodeURIComponent(userId)}/role`, post({ role: 'ADMIN' }));
-      toast('👑 Conta promovida a administradora.', 'ok', 5000);
+      toast('👑 Conta promovida a ADMIN.', 'ok');
       await loadState();
-    } catch(e) {
-      toast('Erro: ' + e.message, 'err', 6000);
-    } finally {
-      if (button) button.disabled = false;
-    }
+    } catch(e) { toast('Erro: ' + e.message, 'err'); }
+    finally { if (button) button.disabled = false; }
   };
 
   window.quickLoginAs = async function(userId, button) {
@@ -1872,86 +2399,60 @@
     try {
       const d = await api(`/users/${encodeURIComponent(userId)}/login-session`, post());
       try { localStorage.setItem('matrix_auth_token', d.token); } catch {}
-      toast(`🔑 Conectado neste navegador como ${d.user.username}${d.user.role === 'ADMIN' ? ' (ADMIN)' : ''}.`, 'ok', 6000);
+      toast(`🔑 Conectado como ${d.user.username}`, 'ok');
       await loadState();
-    } catch(e) {
-      toast('Erro ao entrar: ' + e.message, 'err', 6000);
-    } finally {
-      if (button) button.disabled = false;
-    }
+    } catch(e) { toast('Erro: ' + e.message, 'err'); }
+    finally { if (button) button.disabled = false; }
   };
 
   window.simulateEmailCode = async function() {
     const userId = document.getElementById('code-sim-user').value;
     const purpose = document.getElementById('code-sim-purpose').value;
     const email = document.getElementById('code-sim-email').value.trim();
-    if (!userId) { toast('Escolha a conta no Simulador de Códigos.', 'wrn'); return; }
+    if (!userId) { toast('Escolha a conta.', 'wrn'); return; }
     try {
       const d = await api(`/users/${encodeURIComponent(userId)}/simulate-code`, post({ purpose, ...(email ? { email } : {}) }));
       const latest = document.getElementById('code-sim-latest');
       const canConfirm = purpose === 'VERIFY_EMAIL' || purpose === 'CHANGE_EMAIL';
       latest.style.display = 'block';
       latest.innerHTML = `<div class="row between">
-        <div>
-          <strong>Código simulado para ${esc(d.username)}</strong> (${esc(PURPOSES[d.purpose] || d.purpose)} → <span class="mail">${esc(d.email)}</span>):
-        </div>
-        <div class="row">
-          <span class="code-pill">${esc(d.code)}</span>
-          <button class="btn-sm" data-copy="${esc(d.code)}">📋 Copiar</button>
-          ${canConfirm ? `<button class="btn-sm btn-live" data-verify-user="${esc(userId)}">✅ Confirmar e-mail direto</button>` : ''}
-        </div>
+        <div><strong>${esc(d.username)}</strong> → <span class="mail">${esc(d.email)}</span></div>
+        <div class="row"><span class="code-pill">${esc(d.code)}</span><button class="btn-sm" data-copy="${esc(d.code)}">📋</button>${canConfirm ? `<button class="btn-sm btn-live" data-verify-user="${esc(userId)}">✅ Confirmar</button>` : ''}</div>
       </div>`;
-      toast(`🔑 Código ${d.code} gerado para ${d.username}`, 'ok', 6000);
+      toast(`🔑 Código ${d.code} gerado`, 'ok');
       await Promise.all([loadEmails(), loadUsers(), loadActions()]);
-    } catch(e) {
-      toast('Erro ao simular código: ' + e.message, 'err', 6000);
-    }
+    } catch(e) { toast('Erro: ' + e.message, 'err'); }
   };
 
   document.addEventListener('click', async (event) => {
     const copyBtn = event.target.closest('button[data-copy]');
-    if (copyBtn && !copyBtn.closest('#test-user-box')) {
-      copyText(copyBtn.dataset.copy);
-      return;
-    }
+    if (copyBtn && !copyBtn.closest('#test-user-box')) { copyText(copyBtn.dataset.copy); return; }
     const verifyBtn = event.target.closest('button[data-verify-user]');
-    if (verifyBtn) {
-      await window.quickVerifyEmail(verifyBtn.dataset.verifyUser, verifyBtn);
-    }
+    if (verifyBtn) await window.quickVerifyEmail(verifyBtn.dataset.verifyUser, verifyBtn);
   });
 
   window.resetDevAccounts = async function() {
-    if (!confirm('Remover todas as contas Nano de rede DEV/SIM do banco?')) return;
-    try {
-      await api('/reset-dev-accounts', { method: 'POST', body: JSON.stringify({}) });
-      toast('✅ Contas DEV removidas', 'ok');
-      await loadState();
-    } catch(e) {
-      toast('Erro: ' + e.message, 'err', 6000);
-    }
+    if (!confirm('Remover contas Nano DEV/SIM do banco?')) return;
+    await api('/reset-dev-accounts', post({}));
+    toast('✅ Contas DEV removidas', 'ok');
+    await loadState();
   };
 
   window.revealSeed = async function() {
-    if (!confirm('⚠ Revelar a seed da carteira? Nunca compartilhe esta informação.')) return;
+    if (!confirm('⚠ Revelar a seed da carteira?')) return;
     try {
       const d = await api('/wallet-seed');
-      document.getElementById('seed-display').textContent = d.seed || 'Seed não disponível';
+      document.getElementById('seed-display').textContent = 'Seed: ' + (d.seed || 'indisponível');
       document.getElementById('seed-display').className = 'mono text-warn';
-    } catch(e) {
-      toast('Erro ao obter seed: ' + e.message, 'err', 6000);
-    }
+    } catch(e) { toast('Erro: ' + e.message, 'err'); }
   };
 
   window.createNewWallet = async function() {
-    if (!confirm('⚠ Criar uma nova carteira no nó? A carteira atual não será apagada do nó, mas será substituída no .env.')) return;
-    try {
-      const d = await api('/wallet-create', { method: 'POST', body: JSON.stringify({ forceNew: true }) });
-      toast(`✅ Nova carteira: ${d.walletId}`, 'ok', 8000);
-      document.getElementById('wallet-id-display').textContent = d.walletId;
-      document.getElementById('seed-display').textContent = '*** oculta (clique em Revelar) ***';
-    } catch(e) {
-      toast('Erro: ' + e.message, 'err', 6000);
-    }
+    if (!confirm('⚠ Criar nova carteira no nó?')) return;
+    const d = await api('/wallet-create', post({ forceNew: true }));
+    toast(`✅ Nova carteira: ${d.walletId}`, 'ok');
+    document.getElementById('wallet-id-display').textContent = d.walletId;
+    document.getElementById('seed-display').textContent = 'Seed: *** oculta ***';
   };
 
   document.getElementById('test-user-box').addEventListener('click', (event) => {
@@ -1961,17 +2462,17 @@
     else if (button.dataset.dismiss) { event.currentTarget.style.display = 'none'; event.currentTarget.innerHTML = ''; }
   });
 
-  // ── AUTO-REFRESH ──
   let autoRefreshTimer;
+  let onlineRefreshTimer;
   function startAutoRefresh(ms = 30000) {
     clearInterval(autoRefreshTimer);
+    clearInterval(onlineRefreshTimer);
     autoRefreshTimer = setInterval(loadState, ms);
+    onlineRefreshTimer = setInterval(loadOnlinePlayers, 5000);
   }
 
-  // ── INIT ──
   document.getElementById('api-base').value = window.location.origin;
   loadState().then(() => startAutoRefresh(30000));
-
 })();
 </script>
 </body>

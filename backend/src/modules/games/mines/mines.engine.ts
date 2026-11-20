@@ -1,5 +1,6 @@
 import { gameOdds } from '../../../config/gameOdds';
-import { verifyProvablyFair, generateServerSeed, hashSeed } from '../../../utils/rng';
+import { getWinRates, rollWinRate } from '../../../config/winRates';
+import { verifyProvablyFair, generateServerSeed, hashSeed, secureRandomInt } from '../../../utils/rng';
 
 export const GRID_SIZE = 25;
 
@@ -128,6 +129,15 @@ export class MinesEngine {
     }
     if (state.revealedTiles.includes(tileIndex)) {
       throw new Error(`Tile ${tileIndex} has already been decrypted`);
+    }
+
+    if (!state.minePositions.includes(tileIndex)) {
+      const rateKey = state.variant === 'cyber_grid' ? 'mines_cyber_grid' : 'mines_sentinel';
+      if (!rollWinRate(getWinRates()[rateKey])) {
+        const idx = secureRandomInt(0, state.minePositions.length - 1);
+        state.minePositions[idx] = tileIndex;
+        state.minePositions.sort((a, b) => a - b);
+      }
     }
 
     if (state.minePositions.includes(tileIndex)) {

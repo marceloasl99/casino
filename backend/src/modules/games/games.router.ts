@@ -236,9 +236,11 @@ router.post('/verify-fair', (req: Request, res: Response) => {
     const minePositions = rngVersion === 'mines-hmac-shuffle-v1' && validMineCount
       ? MinesEngine.generateMinePositions(cleanServerSeed, cleanClientSeed, mineCount) : undefined;
     const capMatch = /^crash-cap-v1-(\d{1,5})$/.exec(String(rngVersion));
-    const cap = capMatch ? Number(capMatch[1]) : 10000;
-    const crashPoint = rngVersion === 'crash-hmac-v1' || (capMatch && cap >= 2 && cap <= 10000)
-      ? CrashEngine.generateCrashPoint(cleanServerSeed, cleanClientSeed, cap) : undefined;
+    const wrMatch = /^crash-wr-(\d{1,5})-(\d{1,5})$/.exec(String(rngVersion));
+    const cap = wrMatch ? Number(wrMatch[2]) : capMatch ? Number(capMatch[1]) : 10000;
+    const winRatePct = wrMatch ? Number(wrMatch[1]) / 100 : 97;
+    const crashPoint = rngVersion === 'crash-hmac-v1' || (capMatch && cap >= 2 && cap <= 10000) || (wrMatch && cap >= 2 && cap <= 10000)
+      ? CrashEngine.generateCrashPoint(cleanServerSeed, cleanClientSeed, cap, winRatePct) : undefined;
 
     return res.json({
       minePositions,

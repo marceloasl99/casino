@@ -27,8 +27,12 @@ export class BankLimitError extends Error {
   }
 }
 
+const CENTS_PER_XNO_NUM = 100_000;
+
 const money = (cents: bigint | number) =>
   (Number(cents) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const toXnoString = (cents: bigint | number) => (Number(cents) / CENTS_PER_XNO_NUM).toFixed(4);
 
 const clampPercent = (value: unknown, min: number, max: number) => {
   const n = Number(value);
@@ -223,20 +227,36 @@ export class BankService {
 
   static async summary() {
     const bank = await prisma.$transaction((tx) => this.lock(tx));
-    const [openRounds, entries] = await Promise.all([
+    const [openRounds, entries, walletTotals] = await Promise.all([
       prisma.gameSession.count({ where: { status: 'ACTIVE', mode: 'REAL', bankReserve: { gt: 0n } } }),
       prisma.bankEntry.findMany({ orderBy: { createdAt: 'desc' }, take: 30 }),
+      prisma.wallet.aggregate({ _sum: { realBalance: true, demoBalance: true } }),
     ]);
     const free = bank.prizePool - bank.reserved;
+    const freeClamped = free > 0n ? free : 0n;
+    const roundLimit = this.roundLimit(bank);
+    const collected = bank.prizePool + bank.retained;
+    const playersReal = walletTotals._sum.realBalance ?? 0n;
+    const playersDemo = walletTotals._sum.demoBalance ?? 0n;
     return {
       prizePoolCents: Number(bank.prizePool),
+      prizePoolXno: toXnoString(bank.prizePool),
       reservedCents: Number(bank.reserved),
-      freeCents: Number(free > 0n ? free : 0n),
-      roundLimitCents: Number(this.roundLimit(bank)),
+      reservedXno: toXnoString(bank.reserved),
+      freeCents: Number(freeClamped),
+      freeXno: toXnoString(freeClamped),
+      roundLimitCents: Number(roundLimit),
+      roundLimitXno: toXnoString(roundLimit),
       retainedCents: Number(bank.retained),
+      retainedXno: toXnoString(bank.retained),
       jackpotPotCents: Number(bank.jackpotPot),
+      jackpotPotXno: toXnoString(bank.jackpotPot),
       // Tudo o que o cassino tem em caixa por causa dos jogos: prêmios + retido.
-      collectedCents: Number(bank.prizePool + bank.retained),
+      collectedCents: Number(collected),
+      collectedXno: toXnoString(collected),
+      playersRealBalanceCents: Number(playersReal),
+      playersRealBalanceXno: toXnoString(playersReal),
+      playersDemoBalanceCents: Number(playersDemo),
       gameResultCents: Number(bank.gameResult),
       peakResultCents: Number(bank.peakResult),
       totalStakedCents: Number(bank.totalStaked),
@@ -276,6 +296,23 @@ export class BankService {
   static allocate(amountMxc: unknown, actor: string, note?: string) {
     const amount = positiveCents(amountMxc);
     return this.move('ALLOCATE', actor, note, (bank) => ({ prizePool: bank.prizePool + amount, amount }));
+  }
+
+  /** Define o saldo de prêmios para uma base inicial informada em XNO (1 XNO = 1.000 MXC). */
+  static setBaseXno(amountXno: unknown, actor: string, note?: string) {
+    const n = Number(amountXno);
+    if (!Number.isFinite(n) || n <= 0 || n > 1e8) {
+      throw new Error('Informe uma quantidade em XNO maior que zero.');
+    }
+    const targetPool = BigInt(Math.round(n * CENTS_PER_XNO_NUM));
+    const xnoLabel = n.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 6 });
+    const resolvedNote = note?.trim() || `Base inicial definida em ${xnoLabel} XNO (${money(targetPool)} MXC).`;
+    return this.move('ALLOCATE', actor, resolvedNote, (bank) => {
+      if (targetPool < bank.reserved) {
+        throw new Error(`A base precisa cobrir o saldo já reservado em rodadas abertas (${money(bank.reserved)} MXC).`);
+      }
+      return { prizePool: targetPool, amount: targetPool - bank.prizePool };
+    });
   }
 
   /** Retirada do saldo de prêmios: só do que está livre, nunca do que rodadas abertas reservaram. */

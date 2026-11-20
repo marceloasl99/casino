@@ -1,4 +1,4 @@
-# Banca do cassino (v7.0)
+# Banca do cassino (v8.0)
 
 A banca é o caixa do cassino para apostas com **saldo real**. Ela garante três coisas:
 
@@ -103,8 +103,9 @@ O pote de demonstração continua como antes (semente fixa, no Redis).
 
 ## Operações do administrador
 
-No cartão **Banca do cassino** do painel:
+No cartão **Banca do cassino** do painel (dividido nos pilares **Saldo do Cassino / Banca Total**, **Saldo de Prêmios & Livre para Novas Apostas** e **Lucro Retido & Jackpot Real**, além do passivo nas carteiras dos jogadores e da tabela ao vivo de aposta máxima por mesa):
 
+- **Definir base inicial em XNO (`set-base-xno`)**: define o saldo de prêmios a partir de uma quantidade em XNO (ex.: `100 XNO = 100.000,00 MXC` na abertura do site), com botões rápidos (`Base 100 XNO`, `Base 500 XNO`) e conversão sincronizada `XNO ↔ MXC`.
 - **Aportar em prêmios**: coloca dinheiro no saldo de prêmios.
 - **Retirar de prêmios**: só do saldo livre, nunca do que está reservado.
 - **Passar retido para prêmios**: usa lucro retido para aumentar o saldo de prêmios.
@@ -145,7 +146,8 @@ Os valores são de simulações de 1,5 milhão de giros por máquina, feitas com
 
 | Rota | O que faz |
 | :--- | :--- |
-| `GET /api/admin/bank` | Saldos, regras, limite por rodada atual, rodadas abertas e extrato. |
+| `GET /api/admin/bank` | Saldos (em MXC e XNO), passivo dos jogadores (`playersRealBalanceCents`), regras, limite por rodada atual, rodadas abertas e extrato. |
+| `POST /api/admin/bank/set-base-xno` | `{amountXno, note}`. Define o saldo de prêmios em XNO (1 XNO = 1.000 MXC). |
 | `POST /api/admin/bank/allocate` | `{amountMxc, note}`. Aporte em prêmios. |
 | `POST /api/admin/bank/withdraw` | Retirada do saldo livre de prêmios. |
 | `POST /api/admin/bank/retained-to-pool` | Passa lucro retido para prêmios. |

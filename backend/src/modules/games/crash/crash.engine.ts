@@ -1,4 +1,5 @@
 import { gameOdds } from '../../../config/gameOdds';
+import { getWinRates } from '../../../config/winRates';
 import { verifyProvablyFair, generateServerSeed, hashSeed } from '../../../utils/rng';
 
 export interface CrashState {
@@ -22,16 +23,18 @@ export interface CrashState {
 }
 
 export class CrashEngine {
-  static generateCrashPoint(serverSeed: string, clientSeed: string, cap = 10000): number {
+  static generateCrashPoint(serverSeed: string, clientSeed: string, cap = 10000, winRatePct = 97): number {
+    if (winRatePct <= 0) return 1.0;
     const hmac = verifyProvablyFair(serverSeed, clientSeed, 0);
     const u = Number.parseInt(hmac.slice(0, 8), 16) / 0x100000000;
+    const rtp = Math.min(1, Math.max(0.01, winRatePct / 100));
 
-    if (u < 0.03) {
+    if (u < 1 - rtp) {
       return 1.0;
     }
 
-    // Standard crash distribution: 0.97 / (1 - u)
-    const rawMultiplier = 0.97 / (1 - u);
+    // Distribution parameterized by winRatePct (e.g. 60 -> 0.60 / (1 - u))
+    const rawMultiplier = rtp / (1 - u);
     const floored = Math.floor(rawMultiplier * 100) / 100;
 
     // Cap at 10,000x for maximum solvency safety
@@ -60,7 +63,13 @@ export class CrashEngine {
 
     const serverSeed = generateServerSeed();
     const serverSeedHash = hashSeed(serverSeed);
-    const crashPoint = this.generateCrashPoint(serverSeed, clientSeed, gameOdds.crash);
+    const rateKey = variant === 'overclock' ? 'crash_overclock' : 'crash_bullet_time';
+    const winRate = getWinRates()[rateKey];
+    const crashPoint = this.generateCrashPoint(serverSeed, clientSeed, gameOdds.crash, winRate);
+
+    const rngVersion = winRate === 97
+      ? (gameOdds.crash === 10000 ? 'crash-hmac-v1' : 'crash-cap-v1-' + gameOdds.crash)
+      : `crash-wr-${Math.round(winRate * 100)}-${gameOdds.crash}`;
 
     return {
       sessionId,
@@ -75,7 +84,7 @@ export class CrashEngine {
       serverSeed,
       serverSeedHash,
       clientSeed,
-      rngVersion: gameOdds.crash === 10000 ? 'crash-hmac-v1' : 'crash-cap-v1-' + gameOdds.crash,
+      rngVersion,
       startTime: Date.now() + 1500,
     };
   }

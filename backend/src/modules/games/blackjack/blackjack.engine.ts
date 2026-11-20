@@ -1,5 +1,48 @@
 import { gameOdds } from '../../../config/gameOdds';
+import { getWinRates, rollWinRate, type WinRateKey } from '../../../config/winRates';
 import { secureShuffle, generateServerSeed, hashSeed } from '../../../utils/rng';
+
+function blackjackRateKey(variant: BlackjackState['variant']): WinRateKey {
+  if (variant === 'multihand') return 'blackjack_multihand';
+  if (variant === 'surrender') return 'blackjack_surrender';
+  return 'blackjack_classic';
+}
+
+function findDealerCardsFromPool(
+  upCard: Card,
+  pool: Card[],
+  minScore: number,
+  preferBlackjack: boolean,
+): Card[] | null {
+  for (let i = 0; i < pool.length; i++) {
+    const score = BlackjackEngine.calculateScore([upCard, pool[i]]).score;
+    if (score >= 17 && score <= 21 && (score >= minScore || (preferBlackjack && score === 21))) {
+      return [pool[i]];
+    }
+  }
+  const limit = Math.min(pool.length, 45);
+  for (let i = 0; i < limit; i++) {
+    const s1 = BlackjackEngine.calculateScore([upCard, pool[i]]).score;
+    if (s1 >= 17) continue;
+    for (let j = 0; j < limit; j++) {
+      if (j === i) continue;
+      const s2 = BlackjackEngine.calculateScore([upCard, pool[i], pool[j]]).score;
+      if (s2 >= Math.max(17, minScore) && s2 <= 21) {
+        return [pool[i], pool[j]];
+      }
+      if (s2 < 17) {
+        for (let k = 0; k < Math.min(pool.length, 24); k++) {
+          if (k === i || k === j) continue;
+          const s3 = BlackjackEngine.calculateScore([upCard, pool[i], pool[j], pool[k]]).score;
+          if (s3 >= Math.max(17, minScore) && s3 <= 21) {
+            return [pool[i], pool[j], pool[k]];
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
 
 export type Suit = 'S' | 'H' | 'D' | 'C'; // Spades, Hearts, Diamonds, Clubs
 export interface Card {
@@ -338,16 +381,52 @@ export class BlackjackEngine {
    */
   private static resolveDealerTurn(state: BlackjackState, shoe: Card[]): void {
     state.dealerHidden = false;
-    let dealer = this.calculateScore(state.dealerCards);
 
     // Check if any hands are still alive (STOOD or BLACKJACK)
     const hasLiveHands = state.hands.some((h) => h.status === 'STOOD' || h.status === 'BLACKJACK');
+    const naturalCards = [...state.dealerCards];
+    const tempShoe = [...shoe];
+    let dealer = this.calculateScore(naturalCards);
 
     if (hasLiveHands) {
       // Dealer draws until score >= 17 (stands on all 17s)
-      while (dealer.score < 17) {
-        state.dealerCards.push(shoe.pop()!);
-        dealer = this.calculateScore(state.dealerCards);
+      while (dealer.score < 17 && tempShoe.length > 0) {
+        naturalCards.push(tempShoe.pop()!);
+        dealer = this.calculateScore(naturalCards);
+      }
+
+      const naturalBust = dealer.score > 21;
+      const naturalBj = naturalCards.length === 2 && dealer.score === 21;
+      const anyWin = state.hands.some(
+        (h) => (h.status === 'BLACKJACK' && !naturalBj) || (h.status === 'STOOD' && (naturalBust || h.score > dealer.score)),
+      );
+
+      let chosenCards: Card[] | null = null;
+      if (anyWin && !rollWinRate(getWinRates()[blackjackRateKey(state.variant)])) {
+        const upCard = state.dealerCards[0];
+        const pool = [...shoe, ...state.dealerCards.slice(1)];
+        const hasBj = state.hands.some((h) => h.status === 'BLACKJACK');
+        const maxStood = Math.max(0, ...state.hands.filter((h) => h.status === 'STOOD').map((h) => h.score));
+        const strictTarget = maxStood > 0 ? Math.min(21, maxStood + 1) : 21;
+        chosenCards = findDealerCardsFromPool(upCard, pool, strictTarget, hasBj)
+          ?? (maxStood > 0 ? findDealerCardsFromPool(upCard, pool, maxStood, hasBj) : null);
+
+        if (chosenCards) {
+          state.dealerCards = [upCard, ...chosenCards];
+          for (const card of chosenCards) {
+            const idx = pool.indexOf(card);
+            if (idx >= 0) pool.splice(idx, 1);
+          }
+          shoe.length = 0;
+          shoe.push(...pool);
+          dealer = this.calculateScore(state.dealerCards);
+        }
+      }
+
+      if (!chosenCards) {
+        state.dealerCards = naturalCards;
+        shoe.length = 0;
+        shoe.push(...tempShoe);
       }
     }
 

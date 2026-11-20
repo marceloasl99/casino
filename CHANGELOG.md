@@ -1,6 +1,24 @@
 # Histórico de versões
 
-As versões seguem a numeração usada nas entregas do projeto. Cada versão publicada tem uma tag no git (`v3.0`, `v5.0`, `v6.0`, `v7.0`). O que ainda falta fazer está no [roteiro](docs/roteiro.md).
+As versões seguem a numeração usada nas entregas do projeto. Cada versão publicada tem uma tag no git (`v3.0`, `v5.0`, `v6.0`, `v7.0`, `v8.0`). O que ainda falta fazer está no [roteiro](docs/roteiro.md).
+
+## 8.0 (20/11/2026)
+
+### Console Técnico FullHD (`/admin.html`)
+- **Tela cheia (FullHD) técnica** com barra superior fixa de telemetria (`Banca Total`, `Saldo de Prêmios`, `Livre p/ Apostas`, `Reservado`, `Teto/Rodada`, `Lucro Retido`, `Jackpot Real`, `Saldo Jogadores`).
+- **Menu lateral esquerdo LIVE (`LIVE CLIENTS`)**: lista de clientes em tempo real com visão geral (`Online`, `Jogando`, `Abertas`, `Lucro Hoje`), busca, ordenação, filtros por jogo/estado, modo expandido (`⤢ Expandir`) e seleção de cliente.
+- **Inspector LIVE por jogador** (`GET /api/crypto-admin/online-players/:id`): atividade atual, tempo online, saldo `REAL` (MXC/XNO) e `DEMO`, gasto/ganho na sessão e total, lucro da casa, sessões abertas, quebra por jogo, últimas 25 rodadas e últimos 20 lançamentos do livro-razão.
+- **Simulador de códigos e Admin em 1 clique:** geração/cópia de códigos de e-mail na tela, confirmação direta inclusive de `pendingEmail`, criação imediata de conta `ADMIN` logada e entrada rápida como qualquer conta.
+
+### Banca do cassino com Base Inicial em XNO
+- `BankService.setBaseXno()` e `POST /api/crypto-admin/bank/set-base-xno` (e `/api/admin/bank/set-base-xno`) permitem definir o saldo de prêmios a partir de XNO (ex.: `100 XNO = 100.000,00 MXC`), com botões rápidos e campos sincronizados `XNO ↔ MXC`.
+- `BankService.summary()` passa a devolver equivalentes em XNO e o passivo total das carteiras dos jogadores (`playersRealBalanceCents`, `playersRealBalanceXno`, `playersDemoBalanceCents`).
+- Tabela técnica ao vivo de **Aposta Máxima Aceita Agora por Mesa** calculada sobre o limite por rodada.
+
+### Odds selecionáveis por jogo e escolha (`winRates`)
+- Novo módulo `backend/src/config/winRates.ts` (persistido em `win-rates.json`, editável sem reiniciar o servidor via `GET`/`PUT /api/crypto-admin/win-rates` e `/api/admin/win-rates`) com 23 parâmetros (`0` a `100`, padrão `60` = 40% de lucro esperado do cassino).
+- Integrado aos 6 motores: Roleta (por tipo de aposta: cor/par/baixo-alto, dúzia/coluna, seisena, quadra, rua, split, pleno), Blackjack (por mesa), Mines (por variante), Crash (com recálculo preservado em `/api/games/verify-fair`), Plinko (por risco) e Caça-níqueis (por máquina).
+- Variável `MATRIX_TEST_NATURAL_ODDS=true` mantém 100% natural durante suítes determinísticas de teste.
 
 ## 7.0 (20/11/2026)
 

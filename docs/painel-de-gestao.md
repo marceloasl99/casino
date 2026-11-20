@@ -1,6 +1,6 @@
 # Painel de gestão
 
-Guia de uso de `/admin.html`, a tela de quem opera o cassino: banca, caixa Nano, contas, e-mails e registro de ações. Existe também a página `/admin` do site, mais simples, descrita no fim.
+Guia de uso de `/admin.html`, o **Console Técnico (v8.0)** em tela cheia (FullHD) de quem opera o cassino: telemetria da banca, monitor lateral **LIVE CLIENTS**, ajuste de odds por jogo/escolha, simulador de códigos, caixa Nano, contas, e-mails e registro de ações. Existe também a página `/admin` do site, mais simples, descrita no fim.
 
 ## Como entrar
 
@@ -53,15 +53,29 @@ Vale na hora e fica gravado no `.env`. O botão só funciona para quem já está
 
 ## As seções, de cima para baixo
 
+### Barra superior de telemetria e menu lateral LIVE CLIENTS
+
+- **Barra fixa no topo:** mostra o modo do caixa e os números-chave em tempo real: `Banca Total (Caixa)`, `Saldo de Prêmios`, `Livre p/ Apostas`, `Reservado`, `Teto / Rodada`, `Lucro Retido`, `Jackpot Real` e `Saldo Jogadores`.
+- **Menu lateral esquerdo (`LIVE CLIENTS`):** lista de clientes ativos atualizada a cada 5 segundos com contadores (`Online`, `Jogando`, `Abertas`, `Lucro Hoje`), busca instantânea, ordenação (`Mais recente`, `Maior gasto REAL`, `Maior ganho REAL`, `Maior saldo REAL`, `Tempo online`), filtros por jogo/estado e botão **Expandir / Recolher** (`360px` ↔ `640px`).
+- **Inspector LIVE do cliente:** clicar em qualquer cliente abre o detalhe completo no topo da área principal: o que está fazendo agora, tempo online, saldos `REAL`/`DEMO`, gasto/ganho total e na sessão, sessões abertas, desempenho por jogo, últimas 25 rodadas e últimos 20 lançamentos do livro-razão.
+
 ### Banca do cassino
 
-Só aparece com sessão de administrador. Mostra o saldo de prêmios, o livre para novas apostas, o reservado em rodadas abertas, o lucro retido, o arrecadado em caixa, o pote do jackpot, o resultado dos jogos e o maior prêmio líquido que uma rodada pode ter agora.
+Exibe três blocos técnicos: **Saldo do Cassino / Banca Total** (com passivo das carteiras `REAL` e `DEMO`), **Saldo de Prêmios & Livre para Novas Apostas** (`Pool − Reservado = Livre` + teto por rodada) e **Lucro Retido & Jackpot Real**, acompanhados da tabela ao vivo de **Aposta Máxima Aceita Agora por Mesa**.
 
-- **Regras:** retenção do lucro e limite por rodada. **Salvar regras** vale na hora.
-- **Movimentar:** valor em MXC e observação, depois **Aportar em prêmios**, **Retirar de prêmios**, **Passar retido para prêmios** ou **Sacar lucro retido**.
+- **Base Inicial em XNO e movimentação:** botões rápidos (**Base 100 XNO**, **Base 500 XNO**, **+100 XNO**, **+500 XNO**) e campos sincronizados `XNO ↔ MXC` (`1 XNO = 1.000 MXC`) para **Definir Base XNO**, **Aportar Prêmios**, **Retirar Prêmios**, **Retido → Prêmios** ou **Sacar Retido**.
+- **Regras:** retenção do lucro e limite por rodada. **Salvar Regras da Banca** vale na hora.
 - **Extrato da banca:** cada movimento, com quem fez e a observação.
 
-Com saldo de prêmios pequeno, as mesas recusam apostas com saldo real. Significado de cada número e exemplos em [banca.md](banca.md).
+Significado de cada número e exemplos em [banca.md](banca.md).
+
+### Controle de Odds e lucro por jogo / escolha
+
+Permite configurar de `0` a `100` (padrão `60%` acerto / `40%` lucro esperado do cassino) a taxa aplicada sobre cada jogo e tipo de escolha do jogador — Roleta por tipo de aposta (cor/par/baixo-alto, dúzia/coluna, seisena, quadra, rua, split, pleno), Blackjack por mesa, Mines por variante, Crash por variante, Plinko por risco e Caça-níqueis por máquina. A tabela mostra em tempo real a chance natural, a chance real resultante para o cliente e o lucro esperado da casa, com botões de atalho (`60% / 40%`, `50% / 50%`, `100% Natural`).
+
+### Simulador de códigos por e-mail e Admin 1-clique
+
+Em ambiente de teste sem SMTP, o cartão **Simulador de Códigos por E-mail** exibe os códigos de 6 dígitos extraídos dos últimos e-mails com cópia rápida e confirmação direta, além de gerar códigos instantaneamente para qualquer conta (`VERIFY_EMAIL`, `CHANGE_EMAIL`, `RESET_PASSWORD`, `WITHDRAW`). Na barra de contas e no aviso do topo, **Criar ADMIN + Entrar** e **🔑 Entrar** emitem sessão imediata no navegador.
 
 ### Modo de operação
 

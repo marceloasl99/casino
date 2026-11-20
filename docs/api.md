@@ -168,26 +168,38 @@ Todas exigem sessão de administrador, sem exceção.
 | 🛡️ `POST /api/admin/adjust-balance` | `{targetUserId, mode, deltaCents, reason}` | Ajusta o saldo de **demonstração**. Para saldo real responde 403: use o painel de gestão. |
 | 🛡️ `GET /api/admin/activity` | — | Quem está conectado, em qual jogo, e o resultado da casa no dia, na semana e no mês (saldo real). |
 | 🛡️ `GET /api/admin/monthly-games?month=AAAA-MM` | — | Fechamento mensal por jogo, saldo real. |
-| 🛡️ `GET /api/admin/game-odds` | — | Parâmetros ativos e gravados. |
-| 🛡️ `PUT /api/admin/game-odds` | os seis parâmetros | Grava os parâmetros. Valem depois de reiniciar o backend. |
+| 🛡️ `GET /api/admin/game-odds` | — | Parâmetros ativos e gravados de pagamento (`gameOdds`). |
+| 🛡️ `PUT /api/admin/game-odds` | os seis parâmetros | Grava os parâmetros de pagamento. Valem depois de reiniciar o backend. |
+| 🛡️ `GET /api/admin/win-rates` | — | Taxas de acerto selecionáveis (`0` a `100`) por jogo e tipo de aposta (`winRates`). |
+| 🛡️ `PUT /api/admin/win-rates` | `{chave: numero, ...}` | Atualiza em tempo real e grava em `win-rates.json` as taxas de acerto por jogo/escolha. |
 | 🛡️ `GET /api/admin/invoices` | — | Faturas do gateway anterior. Nenhuma nova é criada. |
 
 ### Banca
 
 | Rota | Corpo | O que faz |
 | :--- | :--- | :--- |
-| 🛡️ `GET /api/admin/bank` | — | Saldos, regras, limite por rodada, rodadas abertas e os 30 últimos movimentos. |
+| 🛡️ `GET /api/admin/bank` | — | Saldos (MXC e XNO), passivo dos jogadores, regras, limite por rodada, rodadas abertas e os 30 últimos movimentos. |
+| 🛡️ `POST /api/admin/bank/set-base-xno` | `{amountXno, note?}` | Define o saldo de prêmios para a base informada em XNO (`1 XNO = 1.000 MXC`). |
 | 🛡️ `POST /api/admin/bank/allocate` | `{amountMxc, note?}` | Aporte no saldo de prêmios. |
 | 🛡️ `POST /api/admin/bank/withdraw` | `{amountMxc, note?}` | Retirada do saldo livre de prêmios. |
 | 🛡️ `POST /api/admin/bank/retained-to-pool` | `{amountMxc, note?}` | Passa lucro retido para prêmios. |
 | 🛡️ `POST /api/admin/bank/withdraw-retained` | `{amountMxc, note?}` | Saque do lucro retido. |
 | 🛡️ `PUT /api/admin/bank/config` | `{retainPercent, maxRoundPercent}` | Retenção de 0 a 100; limite por rodada de 1 a 100. |
 
-Campos de `GET /api/admin/bank`, todos em centavos: `prizePoolCents`, `reservedCents`, `freeCents`, `roundLimitCents`, `retainedCents`, `collectedCents`, `jackpotPotCents`, `gameResultCents`, `peakResultCents`, `totalStakedCents`, `totalPaidCents`; mais `retainPercent`, `maxRoundPercent`, `openRounds`, `startedAt` e `entries`. Significado de cada saldo em [banca.md](banca.md).
+Campos de `GET /api/admin/bank`, em centavos e XNO: `prizePoolCents` (`prizePoolXno`), `reservedCents` (`reservedXno`), `freeCents` (`freeXno`), `roundLimitCents` (`roundLimitXno`), `retainedCents` (`retainedXno`), `collectedCents` (`collectedXno`), `jackpotPotCents` (`jackpotPotXno`), `playersRealBalanceCents` (`playersRealBalanceXno`), `playersDemoBalanceCents`, `gameResultCents`, `peakResultCents`, `totalStakedCents`, `totalPaidCents`; mais `retainPercent`, `maxRoundPercent`, `openRounds`, `startedAt` e `entries`. Significado de cada saldo em [banca.md](banca.md).
 
 ## Painel de gestão
 
 Rotas em `/api/crypto-admin`, usadas pelo `admin.html`. Exigem sessão de administrador, **salvo com `TEMP_ADMIN_NO_AUTH=true`**, que as abre sem login. Com `DISABLE_TEMP_ADMIN=true`, todas respondem 404. Toda rota que altera algo grava uma linha no registro de ações.
+
+### Monitor LIVE, banca e odds
+
+| Rota | Corpo | O que faz |
+| :--- | :--- | :--- |
+| `GET /online-players` | — | Lista de clientes online/recentes, atividade atual, tempo online, saldos, gastos/ganhos e feed ao vivo. |
+| `GET /online-players/:id` | — | Detalhe técnico do cliente: presença, quebra por jogo, sessões abertas, últimas 25 rodadas e 20 lançamentos do razão. |
+| `GET /bank` · `PUT /bank/config` · `POST /bank/:move` | idem `/api/admin/bank` | Mesmas operações da banca integradas ao painel (`set-base-xno`, `allocate`, `withdraw`, `retained-to-pool`, `withdraw-retained`). |
+| `GET /win-rates` · `PUT /win-rates` | `{chave: numero, ...}` | Consulta e atualização imediata das taxas de acerto por jogo e escolha (`winRates`). |
 
 ### Caixa e ambiente
 
@@ -209,7 +221,7 @@ Rotas em `/api/crypto-admin`, usadas pelo `admin.html`. Exigem sessão de admini
 | `POST /open-account` | `{userId}` | Gera ou sincroniza o endereço Nano da conta. |
 | `POST /simulate-deposit` | `{userId, amountXno?}` | Depósito simulado (só com o simulador). |
 | `POST /test-withdraw` | `{userId, destination, amountXno}` | Saque disparado pela gestão. Não pede o código do jogador. Sem botão no painel. |
-| `POST /create-test-user` | `{username?}` | Conta de teste com e-mail fictício confirmado e senha sorteada, mostrada uma vez. |
+| `POST /create-test-user` | `{username?, password?, email?, role?}` | Cria conta de teste com e-mail confirmado (`USER` ou `ADMIN`) e senha sorteada ou informada. |
 
 ### Contas, e-mails e registro
 
@@ -218,7 +230,9 @@ Rotas em `/api/crypto-admin`, usadas pelo `admin.html`. Exigem sessão de admini
 | `GET /users?search=&filter=&page=&pageSize=` | — | Lista, busca e contagens por situação. |
 | `GET /users/:id` | — | Ficha: códigos pendentes, e-mails e ações. |
 | `POST /users/:id/email` | `{email, verified}` | Corrige o e-mail. |
-| `POST /users/:id/verify-email` | `{verified}` | Marca ou desmarca a confirmação. |
+| `POST /users/:id/verify-email` | `{verified}` | Marca ou desmarca a confirmação (também promove `pendingEmail`). |
+| `POST /users/:id/simulate-code` | `{purpose?, email?}` | Simula código de 6 dígitos na tela sem cooldown e grava na caixa de saída. |
+| `POST /users/:id/login-session` | — | Emite sessão JWT da conta para entrada direta pelo painel de testes. |
 | `POST /users/:id/resend-verification` | — | Reenvia o código de confirmação. |
 | `POST /users/:id/block` · `/unblock` | `{reason}` | Bloqueia ou desbloqueia. |
 | `POST /users/:id/revoke-sessions` | — | Encerra as sessões. |

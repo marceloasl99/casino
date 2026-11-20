@@ -1,5 +1,19 @@
 import { gameOdds } from '../../../config/gameOdds';
+import { getWinRates, rollWinRate, type WinRateKey } from '../../../config/winRates';
 import { secureRandomInt, generateServerSeed, hashSeed } from '../../../utils/rng';
+
+function betWinRateKey(type: RouletteBet['type']): WinRateKey {
+  switch (type) {
+    case 'straight': return 'roulette_straight';
+    case 'split': return 'roulette_split';
+    case 'street': return 'roulette_street';
+    case 'corner': return 'roulette_corner';
+    case 'sixline': return 'roulette_sixline';
+    case 'column':
+    case 'dozen': return 'roulette_dozen_column';
+    default: return 'roulette_color_even_odd';
+  }
+}
 
 export type RouletteVariant = 'european' | 'american' | 'speed';
 
@@ -222,8 +236,36 @@ export class RouletteEngine {
 
     // 0 to 36 for European / Speed; 0 to 37 (37 = '00') for American
     const maxNumber = variant === 'american' ? 37 : 36;
-    const drawnInt = secureRandomInt(0, maxNumber);
-    return { ...this.evaluate(bets, drawnInt), serverSeed, serverSeedHash };
+    let drawnInt = secureRandomInt(0, maxNumber);
+    let evaluated = this.evaluate(bets, drawnInt);
+
+    if (evaluated.totalWinCents > 0) {
+      const rates = getWinRates();
+      let weightedRateSum = 0;
+      for (const out of evaluated.betOutcomes) {
+        if (out.won && out.payoutCents > 0) {
+          weightedRateSum += out.payoutCents * rates[betWinRateKey(out.bet.type)];
+        }
+      }
+      const effectiveRate = weightedRateSum / evaluated.totalWinCents;
+      if (!rollWinRate(effectiveRate)) {
+        const outcomes: { drawn: number; win: number }[] = [];
+        for (let d = 0; d <= maxNumber; d++) {
+          outcomes.push({ drawn: d, win: this.evaluate(bets, d).totalWinCents });
+        }
+        const zeroWins = outcomes.filter((o) => o.win === 0);
+        if (zeroWins.length > 0) {
+          drawnInt = zeroWins[secureRandomInt(0, zeroWins.length - 1)].drawn;
+        } else {
+          const minWin = Math.min(...outcomes.map((o) => o.win));
+          const lowest = outcomes.filter((o) => o.win === minWin);
+          drawnInt = lowest[secureRandomInt(0, lowest.length - 1)].drawn;
+        }
+        evaluated = this.evaluate(bets, drawnInt);
+      }
+    }
+
+    return { ...evaluated, serverSeed, serverSeedHash };
   }
 
   /**

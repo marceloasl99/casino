@@ -1,4 +1,5 @@
 import { gameOdds } from '../../../config/gameOdds';
+import { getWinRates, rollWinRate, type WinRateKey } from '../../../config/winRates';
 import { secureWeightedIndex, generateServerSeed, hashSeed } from '../../../utils/rng';
 
 export type SlotMachineType =
@@ -241,13 +242,36 @@ export class SlotsEngine {
    * Executes a spin for standard payline slots.
    */
   static spin(machine: SlotMachineType, betCents: number): SlotSpinResult {
-    const config = SLOT_CONFIGS[machine];
     const serverSeed = generateServerSeed();
     const serverSeedHash = hashSeed(serverSeed);
+    const rateKey = `slots_${machine}` as WinRateKey;
 
-    if (machine === 'morpheus') {
-      return this.spinMorpheusCascading(betCents, serverSeed, serverSeedHash);
+    const runSpin = () => (
+      machine === 'morpheus'
+        ? this.spinMorpheusCascading(betCents, serverSeed, serverSeedHash)
+        : this.spinStandard(machine, betCents, serverSeed, serverSeedHash)
+    );
+
+    let result = runSpin();
+    if ((result.totalWinCents > 0 || (result.freeSpinsWon ?? 0) > 0) && !rollWinRate(getWinRates()[rateKey])) {
+      for (let attempt = 0; attempt < 60; attempt++) {
+        const candidate = runSpin();
+        if (candidate.totalWinCents === 0 && !candidate.freeSpinsWon) {
+          result = candidate;
+          break;
+        }
+      }
     }
+    return result;
+  }
+
+  private static spinStandard(
+    machine: SlotMachineType,
+    betCents: number,
+    serverSeed: string,
+    serverSeedHash: string,
+  ): SlotSpinResult {
+    const config = SLOT_CONFIGS[machine];
 
     const grid = this.generateGrid(machine);
     const symbolMap = new Map(config.symbols.map((s) => [s.id, s]));

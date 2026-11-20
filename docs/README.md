@@ -1,6 +1,6 @@
 # Documentação
 
-Versão 7.0. Cada documento responde a uma pergunta; comece pelo que você precisa fazer.
+Versão 8.0. Cada documento responde a uma pergunta; comece pelo que você precisa fazer.
 
 ## Por onde começar
 

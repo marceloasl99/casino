@@ -1,5 +1,6 @@
 import prisma from './db';
 import { getIO } from './socket';
+import { touchPlayerActivity } from '../modules/admin/activity';
 
 export interface LiveRoundEvent {
   id: string;
@@ -84,6 +85,14 @@ export async function publishRoundByUserId(params: {
     });
     const multiplier =
       params.betCents > 0 ? parseFloat((params.winCents / params.betCents).toFixed(2)) : 0;
+
+    touchPlayerActivity({
+      userId: params.userId,
+      username: user?.username || 'neo',
+      game: params.gameType.toLowerCase(),
+      variant: params.variant,
+      action: `Jogou ${params.gameType} (${params.mode})`,
+    });
 
     publishLiveRound({
       id: params.id,

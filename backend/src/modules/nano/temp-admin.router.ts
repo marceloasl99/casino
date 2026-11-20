@@ -11,7 +11,10 @@ import { AuthService } from '../auth/auth.service';
 import { requireAuth, requireAdmin, attachSession, type AuthenticatedRequest } from '../auth/auth.middleware';
 import { persistEnvKey as writeEnvKey } from '../../utils/env-file';
 import accountsAdminRouter from '../admin/accounts.admin.router';
-import { recordAdminAction } from '../admin/audit';
+import { adminActor, recordAdminAction } from '../admin/audit';
+import { activitySnapshot, playerLiveDetail } from '../admin/activity';
+import { BankService } from '../bank/bank.service';
+import { getWinRates, updateWinRates, winRateSpecs } from '../../config/winRates';
 import { WalletService } from '../wallet/wallet.service';
 import {
   accountFor, CENTS_PER_XNO, realBettingEnabled,
@@ -352,6 +355,88 @@ router.post('/require-login', async (req: AuthenticatedRequest, res: Response) =
 
 // Gestão de contas, e-mails e trilha de ações (seção "Usuários" do painel).
 router.use(accountsAdminRouter);
+
+// ── Banca do cassino (disponível no painel de gestão, com suporte a base inicial em XNO) ──
+router.get('/bank', async (_req: Request, res: Response) => {
+  try {
+    return res.json(await BankService.summary());
+  } catch (error) {
+    return handleError(res, error, 500);
+  }
+});
+
+router.put('/bank/config', async (req: Request, res: Response) => {
+  try {
+    const summary = await BankService.configure(
+      { retainPercent: req.body?.retainPercent, maxRoundPercent: req.body?.maxRoundPercent },
+      adminActor(req),
+    );
+    await recordAdminAction(req, 'BANK_CONFIG', null, { retainPercent: summary.retainPercent, maxRoundPercent: summary.maxRoundPercent });
+    return res.json(summary);
+  } catch (error) {
+    return handleError(res, error, 400);
+  }
+});
+
+const tempBankMoves = {
+  allocate: ['BANK_ALLOCATE', BankService.allocate.bind(BankService)],
+  withdraw: ['BANK_WITHDRAW_POOL', BankService.withdrawPool.bind(BankService)],
+  'retained-to-pool': ['BANK_RETAINED_TO_POOL', BankService.retainedToPool.bind(BankService)],
+  'withdraw-retained': ['BANK_WITHDRAW_RETAINED', BankService.withdrawRetained.bind(BankService)],
+  'set-base-xno': ['BANK_ALLOCATE', BankService.setBaseXno.bind(BankService)],
+} as const;
+
+router.post('/bank/:move', async (req: Request, res: Response) => {
+  const move = tempBankMoves[req.params.move as keyof typeof tempBankMoves];
+  if (!move) return res.status(404).json({ error: 'Operação de banca desconhecida.' });
+  try {
+    const note = typeof req.body?.note === 'string' ? req.body.note : undefined;
+    const rawAmount = req.params.move === 'set-base-xno' ? (req.body?.amountXno ?? req.body?.amountMxc) : req.body?.amountMxc;
+    const summary = await move[1](rawAmount, adminActor(req), note);
+    await recordAdminAction(req, move[0], null, {
+      ...(req.params.move === 'set-base-xno' ? { amountXno: Number(rawAmount) } : { amountMxc: Number(rawAmount) }),
+      ...(note ? { reason: note.slice(0, 200) } : {}),
+    });
+    return res.json(summary);
+  } catch (error) {
+    return handleError(res, error, 400);
+  }
+});
+
+// ── Odds / Taxas de acerto selecionáveis por jogo e tipo de escolha ──
+router.get('/win-rates', (_req: Request, res: Response) => {
+  return res.json({ rates: getWinRates(), specs: winRateSpecs });
+});
+
+router.put('/win-rates', async (req: Request, res: Response) => {
+  try {
+    const rates = updateWinRates(req.body);
+    await recordAdminAction(req, 'WIN_RATES_UPDATED', null);
+    getIO()?.emit('environment:changed');
+    return res.json({ rates, specs: winRateSpecs });
+  } catch (error) {
+    return handleError(res, error, 400);
+  }
+});
+
+// ── Jogadores online e atividade em tempo real ──
+router.get('/online-players', async (_req: Request, res: Response) => {
+  try {
+    return res.json(await activitySnapshot());
+  } catch (error) {
+    return handleError(res, error, 500);
+  }
+});
+
+router.get('/online-players/:id', async (req: Request, res: Response) => {
+  try {
+    const detail = await playerLiveDetail(req.params.id);
+    if (!detail) return res.status(404).json({ error: 'Jogador não encontrado.' });
+    return res.json(detail);
+  } catch (error) {
+    return handleError(res, error, 500);
+  }
+});
 
 router.get('/state', async (req: AuthenticatedRequest, res: Response) => {
   try {

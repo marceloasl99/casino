@@ -19,6 +19,7 @@ import { TokenPayload } from './modules/auth/auth.service';
 import { accountState } from './modules/auth/account-state';
 import { emailStatus, purgeEmailData } from './modules/email/mailer';
 import { startBankHousekeeping } from './modules/bank/recovery';
+import { touchPlayerActivity } from './modules/admin/activity';
 import { setIO } from './utils/socket';
 import { warmLiveFeedFromDb } from './utils/liveFeed';
 import prisma from './utils/db';
@@ -60,8 +61,19 @@ io.on('connection', (socket) => {
   if (user) {
     const userRoom = `user_${user.userId}`;
     socket.join(userRoom);
-    socket.on('presence:game', (game: unknown) => {
-      socket.data.game = typeof game === 'string' && ['blackjack','roulette','slots','crash','plinko','mines'].includes(game) ? game : null;
+    touchPlayerActivity({ userId: user.userId, username: user.username, action: 'Conectado no site', socketDelta: 1 });
+    socket.on('presence:game', (payload: unknown) => {
+      const rawGame = typeof payload === 'string' ? payload : (payload && typeof payload === 'object' ? (payload as any).game : null);
+      const rawVariant = payload && typeof payload === 'object' ? (payload as any).variant : null;
+      const validGame = typeof rawGame === 'string' && ['blackjack','roulette','slots','crash','plinko','mines'].includes(rawGame) ? rawGame : null;
+      socket.data.game = validGame;
+      touchPlayerActivity({
+        userId: user.userId,
+        username: user.username,
+        game: validGame,
+        variant: typeof rawVariant === 'string' ? rawVariant : null,
+        action: validGame ? `Na mesa de ${validGame}` : 'No lobby / navegando',
+      });
     });
     console.log(`[SOCKET.IO] User ${user.username} joined room ${userRoom}`);
   }
@@ -71,7 +83,9 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
-    // disconnected
+    if (user) {
+      touchPlayerActivity({ userId: user.userId, username: user.username, socketDelta: -1 });
+    }
   });
 });
 
@@ -111,7 +125,7 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'ONLINE',
     system: 'xCyber MatriX Casino Engine',
-    version: '7.0.0',
+    version: '8.0.0',
     revision: process.env.APP_REVISION || undefined,
     realBetting: realBettingEnabled(),
     cryptoNetwork: activeNet,
@@ -161,7 +175,7 @@ app.use((err: any, req: Request, res: Response, next: NextFunction) => {
 // Start Server
 server.listen(PORT, process.env.BIND_HOST || '0.0.0.0', () => {
   console.log(`=======================================================`);
-  console.log(`⚡ xCyber MatriX Casino Server v7.0.0 is running on port ${PORT}`);
+  console.log(`⚡ xCyber MatriX Casino Server v8.0.0 is running on port ${PORT}`);
   console.log(`⚡ WebSocket Server initialized with Socket.IO`);
   console.log(`⚡ Environment: ${process.env.NODE_ENV || 'production'}`);
   console.log(`=======================================================`);

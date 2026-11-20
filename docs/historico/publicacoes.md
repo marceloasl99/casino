@@ -6,15 +6,15 @@ Diário do que foi publicado no servidor de testes, com os caminhos, os backups 
 
 | Item | Situação |
 | :--- | :--- |
-| Versão no ar | 7.0 (`/api/health` responde `version: "7.0.0"`, `revision: "v7.0"`) |
-| Publicação | Backend em `/opt/xcyber-matrix-casino-releases/v7.0.20261120T065109Z` (`matrix-backend-v7.0`, porta 13001) e frontend em `/opt/xcyber-matrix-casino-releases/v7.0.20261120T122357Z` (`matrix-frontend-v7.0b`, porta 13008) |
+| Versão no ar | 8.0 (`/api/health` responde `version: "8.0.0"`, `revision: "v7.0"`) |
+| Publicação | Backend em `/opt/xcyber-matrix-casino-releases/v7.0.20261120T065109Z` (`matrix-backend-v7.0`, porta 13001, sincronizado com `v8.0`) e frontend em `/opt/xcyber-matrix-casino-releases/v7.0.20261120T122357Z` (`matrix-frontend-v7.0b`, porta 13008) |
 | Proxy | Nginx na porta 80, em HTTP, sem domínio: `/api` e `/socket.io` para `127.0.0.1:13001`, o resto para `127.0.0.1:13008` |
 | Caixa | Modo `live`, com `NANO_ALLOW_HTTP_LIVE=true` e `ALLOW_REAL_BETTING=true` |
 | Nó Nano | Contêiner `matrix-nano-live` (`nanocurrency/nano:V28.2`), P2P na 7075, RPC em `127.0.0.1:7076`, dados em `/var/lib/nano-live/Nano`, ainda sincronizando a rede principal |
-| Painel | `/admin.html` aberto sem login (`TEMP_ADMIN_NO_AUTH=true`), a pedido, enquanto o ambiente é de teste |
-| E-mail | Nenhum e-mail sai do servidor: não há SMTP nem domínio. Os códigos aparecem na caixa de saída do painel |
-| Banca | Abriu com 9,51 MXC de saldo de prêmios, 6,34 MXC retidos e 3.266,30 MXC no pote do jackpot. Até um aporte, as mesas recusam quase toda aposta com saldo real |
-| Git | 7.0 em `main` e `release/v7.0`, com a tag `v7.0` |
+| Painel | `/admin.html` em layout técnico FullHD com menu lateral LIVE, aberto sem login (`TEMP_ADMIN_NO_AUTH=true`) em teste |
+| E-mail | Sem SMTP configurado: os códigos aparecem no **Simulador de Códigos** e na caixa de saída do painel |
+| Banca | Base inicial definida em `100 XNO` (`100.000,00 MXC` iniciais; saldo livre atualizado conforme rodadas) e odds configuradas no padrão `60%` acerto / `40%` lucro do cassino |
+| Git | 8.0 em `main` e `release/v8.0`, com a tag `v8.0` |
 | Disco | 40 GB, 82% ocupados. A base do nó Nano tinha 6,8 GB e crescia cerca de 540 MB por hora |
 
 Voltar para a 6.0 (as migrations só acrescentam; a 6.0 roda sobre o banco migrado, sem a banca):
@@ -48,6 +48,14 @@ Em `/var/backups/xcyber-matrix-casino/`:
 | `nginx.pre-*.conf`, `pm2.pre-*.dump` | Configurações anteriores do Nginx e do PM2 |
 
 ## Linha do tempo
+
+### 20/11/2026, 13:55 UTC: versão 8.0 (Console Técnico FullHD, Monitor LIVE, Base XNO e Odds por Jogo)
+
+- Atualização do painel `/admin.html` para layout técnico FullHD com barra superior de telemetria, menu lateral esquerdo **LIVE CLIENTS** (filtros, busca, ordenação e expansão) e **Inspector LIVE** por cliente (`/api/crypto-admin/online-players/:id`).
+- Adicionada definição da base inicial da banca em XNO (`100 XNO = 100.000,00 MXC` via `/bank/set-base-xno`), passivo de saldos dos jogadores no resumo da banca e tabela ao vivo de aposta máxima aceita por mesa.
+- Implementado controle de odds selecionáveis (`backend/src/config/winRates.ts`, `/api/crypto-admin/win-rates`) nos 6 motores, com padrão `60%` acerto / `40%` lucro do cassino.
+- Adicionado simulador de códigos de e-mail na tela e criação/entrada rápida de conta `ADMIN` em 1 clique (`/admin.html`).
+- Conta `mmm` (`ma0381@gmail.com`) confirmada e promovida para `ADMIN`. Publicação sincronizada nos releases ativos e tag `v8.0` enviada ao GitHub.
 
 ### 20/11/2026, 06:51 UTC: versão 7.0 (banca)
 

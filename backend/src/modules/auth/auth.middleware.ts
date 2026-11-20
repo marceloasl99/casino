@@ -3,6 +3,18 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import type { TokenPayload } from './auth.service';
 import { accountState, type AccountState } from './account-state';
+import { touchPlayerActivity } from '../admin/activity';
+
+function describeRequestActivity(req: Request): { game?: string | null; action?: string } {
+  const full = `${req.baseUrl || ''}${req.path || ''}`;
+  const gameMatch = /^\/api\/games\/(blackjack|roulette|slots|crash|plinko|mines)\b/.exec(full);
+  if (gameMatch) return { game: gameMatch[1], action: `Jogando ${gameMatch[1]}` };
+  if (full.startsWith('/api/wallet/nano')) return { action: 'No caixa Nano (XNO)' };
+  if (full.startsWith('/api/wallet')) return { action: 'Na carteira' };
+  if (full.startsWith('/api/games/history') || full.startsWith('/api/games/stats')) return { action: 'Vendo histórico / estatísticas' };
+  if (full.startsWith('/api/auth')) return { action: 'Em Minha conta' };
+  return {};
+}
 
 export interface AuthenticatedRequest extends Request {
   user?: TokenPayload;
@@ -56,6 +68,7 @@ export async function requireAuth(req: AuthenticatedRequest, res: Response, next
     }
     req.user = decoded;
     req.account = state;
+    touchPlayerActivity({ userId: decoded.userId, username: decoded.username, ...describeRequestActivity(req) });
     return next();
   } catch (error) {
     return next(error);

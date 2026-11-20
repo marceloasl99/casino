@@ -1,5 +1,6 @@
 import { gameOdds } from '../../../config/gameOdds';
-import { secureRandomInt, generateServerSeed, hashSeed } from '../../../utils/rng';
+import { getWinRates, rollWinRate } from '../../../config/winRates';
+import { secureRandomInt, secureShuffle, generateServerSeed, hashSeed } from '../../../utils/rng';
 
 export type PlinkoRisk = 'low' | 'medium' | 'high';
 export type PlinkoRows = 8 | 12 | 16;
@@ -64,8 +65,21 @@ export class PlinkoEngine {
       path.push(secureRandomInt(0, 1));
     }
 
-    const slotIndex = path.reduce((sum, dir) => sum + dir, 0);
     const multiplierTable = PLINKO_PAYOUTS[rows][risk];
+    let slotIndex = path.reduce((sum, dir) => sum + dir, 0);
+    const rateKey = risk === 'low' ? 'plinko_low' : risk === 'high' ? 'plinko_high' : 'plinko_medium';
+    if (multiplierTable[slotIndex] >= 1 && !rollWinRate(getWinRates()[rateKey])) {
+      const losingSlots = multiplierTable
+        .map((mult, idx) => ({ mult, idx }))
+        .filter((entry) => entry.mult < 1);
+      if (losingSlots.length > 0) {
+        const picked = losingSlots[secureRandomInt(0, losingSlots.length - 1)].idx;
+        const rebuilt = Array.from({ length: rows }, (_, i) => (i < picked ? 1 : 0));
+        const shuffled = secureShuffle(rebuilt);
+        path.splice(0, path.length, ...shuffled);
+        slotIndex = picked;
+      }
+    }
     const multiplier = multiplierTable[slotIndex];
     const payoutCents = Math.floor(betCents * multiplier);
 
