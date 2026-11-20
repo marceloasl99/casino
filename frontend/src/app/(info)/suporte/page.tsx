@@ -1,10 +1,13 @@
-export const metadata = { title: 'Suporte · xCyber MatriX' };
+import type { Metadata } from 'next';
+import { detectRequestLocale } from '../../../lib/i18n/server';
+import { dictionaries } from '../../../lib/i18n/dictionaries';
+import { SuporteContent } from '../InfoViews';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await detectRequestLocale();
+  return { title: dictionaries[locale].meta.suporteTitle };
+}
+
 export default function Support() {
-  return <>
-    <h1>Suporte</h1>
-    <p>Fale com a equipe sobre acesso à conta, rodadas, depósitos, saques ou privacidade.</p>
-    <h2>O que incluir na mensagem</h2>
-    <p>Informe seu nome de usuário, o horário aproximado e o que aconteceu. Para uma rodada, inclua o jogo e o identificador do histórico. Para uma transferência, inclua o valor em XNO e o hash público, se disponível. Guarde senhas, chaves privadas e frases de recuperação apenas com você.</p>
-    <h2>E-mail de atendimento</h2>
-  </>;
+  return <SuporteContent />;
 }

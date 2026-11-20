@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import apiRequest from '../../lib/api';
-import { formatMxc } from '../../lib/format';
 import { gameLabel, tableFor } from '../../lib/catalog';
 import { useCasinoStore } from '../../lib/store';
+import { useI18n } from '../../lib/i18n/I18nProvider';
 
 interface Entry {
   id: string;
@@ -26,24 +26,17 @@ interface Leaderboard {
   mostActive: { username: string; rounds: number; wageredCents: number }[];
 }
 
-const periods = [
-  { id: '24h', label: '24 horas' },
-  { id: '7d', label: '7 dias' },
-  { id: '30d', label: '30 dias' },
-];
-const count = new Intl.NumberFormat('pt-BR');
-const tableName = (entry: Entry) => tableFor(entry.gameType.toLowerCase(), entry.variant)?.name ?? gameLabel(entry.gameType);
-
-function Board({ title, empty, children }: { title: string; empty: boolean; children: React.ReactNode }) {
+function Board({ title, emptyText, empty, children }: { title: string; emptyText: string; empty: boolean; children: React.ReactNode }) {
   return (
     <section className="ranking-board" aria-label={title}>
       <h2>{title}</h2>
-      {empty ? <p className="viz-empty">Ninguém pontuou aqui neste período.</p> : <ol>{children}</ol>}
+      {empty ? <p className="viz-empty">{emptyText}</p> : <ol>{children}</ol>}
     </section>
   );
 }
 
 export default function RankingPage() {
+  const { locale, t, formatMxc, formatNumber } = useI18n();
   const me = useCasinoStore((s) => s.user?.username);
   const storeMode = useCasinoStore((s) => s.mode);
   const realBetting = useCasinoStore((s) => s.realBettingEnabled);
@@ -53,6 +46,15 @@ export default function RankingPage() {
   const [request, setRequest] = useState<'loading' | 'done' | 'error'>('loading');
   const [refresh, setRefresh] = useState(0);
   const activeMode = mode ?? storeMode;
+
+  const periods = [
+    { id: '24h', label: t.ranking.period24h },
+    { id: '7d', label: t.ranking.period7d },
+    { id: '30d', label: t.ranking.period30d },
+  ];
+
+  const tableName = (entry: Entry) =>
+    tableFor(entry.gameType.toLowerCase(), entry.variant, locale)?.name ?? gameLabel(entry.gameType, locale);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,57 +70,58 @@ export default function RankingPage() {
   return (
     <section className="mx-auto max-w-6xl space-y-5">
       <header className="club-page-title">
-        <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">Ranking</h1>
-        <p className="mt-1 max-w-xl text-sm text-[#c5d3ca]">Os maiores prêmios, os melhores multiplicadores e quem mais jogou no período.</p>
+        <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">{t.ranking.title}</h1>
+        <p className="mt-1 max-w-xl text-sm text-[#c5d3ca]">{t.ranking.subtitle}</p>
       </header>
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <div className="segmented" role="group" aria-label="Período">
+        <div className="segmented" role="group" aria-label={t.ranking.periodAria}>
           {periods.map((item) => (
             <button key={item.id} type="button" className="focus-ring" aria-pressed={period === item.id} onClick={() => setPeriod(item.id)}>{item.label}</button>
           ))}
         </div>
         {realBetting && (
-          <div className="segmented" role="group" aria-label="Saldo">
-            {([['REAL', 'Real'], ['DEMO', 'Demonstração']] as const).map(([value, label]) => (
+          <div className="segmented" role="group" aria-label={t.ranking.modeAria}>
+            {([['REAL', t.common.realLong], ['DEMO', t.common.demoLong]] as const).map(([value, label]) => (
               <button key={value} type="button" className="focus-ring" aria-pressed={activeMode === value} onClick={() => setMode(value)}>{label}</button>
             ))}
           </div>
         )}
-        <button type="button" onClick={() => setRefresh((value) => value + 1)} className="focus-ring min-h-11 rounded-lg px-2 text-sm text-[#7afaa1]">Atualizar</button>
+        <button type="button" onClick={() => setRefresh((value) => value + 1)} className="focus-ring min-h-11 rounded-lg px-2 text-sm text-[#7afaa1]">{t.common.refresh}</button>
       </div>
 
-      {request === 'error' && <p role="alert" className="text-rose-300">Não foi possível carregar o ranking. Use Atualizar para tentar de novo.</p>}
-      {request === 'loading' && !board && <p role="status">Carregando ranking…</p>}
+      {request === 'error' && <p role="alert" className="text-rose-300">{t.ranking.loadError}</p>}
+      {request === 'loading' && !board && <p role="status">{t.ranking.loading}</p>}
       {nothing && (
         <p className="viz-empty">
-          Nenhuma rodada {activeMode === 'REAL' ? 'com saldo real' : 'em demonstração'} neste período. <Link href="/lobby" className="font-semibold text-[#7afaa1] underline underline-offset-4">Abra o lobby</Link> e seja o primeiro da lista.
+          {activeMode === 'REAL' ? t.ranking.emptyReal : t.ranking.emptyDemo}{' '}
+          <Link href="/lobby" className="font-semibold text-[#7afaa1] underline underline-offset-4">{t.ranking.openLobby}</Link> {t.ranking.beFirst}
         </p>
       )}
 
       {board && !nothing && (
         <div className="ranking-grid" aria-busy={request === 'loading'}>
-          <Board title="Maiores prêmios" empty={!board.topWins.length}>
+          <Board title={t.ranking.topWinsTitle} emptyText={t.ranking.boardEmpty} empty={!board.topWins.length}>
             {board.topWins.map((entry) => (
               <li key={entry.id} data-me={entry.username === me || undefined}>
-                <span className="ranking-who"><b>{entry.username}</b><small>{tableName(entry)} · aposta de {formatMxc(entry.betCents)}</small></span>
+                <span className="ranking-who"><b>{entry.username}</b><small>{tableName(entry)} · {t.ranking.betOf} {formatMxc(entry.betCents)}</small></span>
                 <span className="ranking-value tabular-nums">{formatMxc(entry.winCents)}</span>
               </li>
             ))}
           </Board>
-          <Board title="Maiores multiplicadores" empty={!board.topMultipliers.length}>
+          <Board title={t.ranking.topMultTitle} emptyText={t.ranking.boardEmpty} empty={!board.topMultipliers.length}>
             {board.topMultipliers.map((entry) => (
               <li key={entry.id} data-me={entry.username === me || undefined}>
-                <span className="ranking-who"><b>{entry.username}</b><small>{tableName(entry)} · prêmio de {formatMxc(entry.winCents)}</small></span>
-                <span className="ranking-value tabular-nums">{entry.multiplier.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}×</span>
+                <span className="ranking-who"><b>{entry.username}</b><small>{tableName(entry)} · {t.ranking.prizeOf} {formatMxc(entry.winCents)}</small></span>
+                <span className="ranking-value tabular-nums">{formatNumber(entry.multiplier, { maximumFractionDigits: 2 })}×</span>
               </li>
             ))}
           </Board>
-          <Board title="Mais rodadas" empty={!board.mostActive.length}>
+          <Board title={t.ranking.mostActiveTitle} emptyText={t.ranking.boardEmpty} empty={!board.mostActive.length}>
             {board.mostActive.map((entry) => (
               <li key={entry.username} data-me={entry.username === me || undefined}>
-                <span className="ranking-who"><b>{entry.username}</b><small>{formatMxc(entry.wageredCents)} apostados</small></span>
-                <span className="ranking-value tabular-nums">{count.format(entry.rounds)}</span>
+                <span className="ranking-who"><b>{entry.username}</b><small>{formatMxc(entry.wageredCents)} {t.ranking.wageredSuffix}</small></span>
+                <span className="ranking-value tabular-nums">{formatNumber(entry.rounds)}</span>
               </li>
             ))}
           </Board>

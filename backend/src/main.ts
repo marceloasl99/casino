@@ -8,6 +8,7 @@ import helmet from 'helmet';
 import { Server as SocketIOServer } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import authRouter from './modules/auth/auth.router';
+import geoRouter from './modules/geo/geo.router';
 import { CENTS_PER_XNO, realBettingEnabled, configuredNetwork, isLiveAllowedOnRequest } from './modules/nano/cashier';
 import nanoRouter from './modules/nano/cashier.router';
 import tempAdminRouter from './modules/nano/temp-admin.router';
@@ -97,12 +98,13 @@ app.use(
     credentials: true,
   })
 );
+app.use('/api/crypto-admin/cashouts/import-settlement', express.json({ limit: '512kb' }));
 app.use(express.json({ limit: '32kb' }));
 
 // Redis Rate Limiter Middleware
 app.use(async (req: Request, res: Response, next: NextFunction) => {
-  // Exclude health checks and static queries
-  if (req.path === '/api/health' || req.path === '/api/ready') return next();
+  // Exclude health checks and internal geo locale detection
+  if (req.path === '/api/health' || req.path === '/api/ready' || req.path === '/api/geo/locale') return next();
 
   const ip = req.ip || req.socket.remoteAddress || 'unknown-ip';
   const limiterKey = `ratelimit:${ip}:${req.path.split('/')[2] || 'api'}`;
@@ -125,8 +127,8 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'ONLINE',
     system: 'xCyber MatriX Casino Engine',
-    version: '8.0.0',
-    revision: process.env.APP_REVISION || undefined,
+    version: '8.2.0',
+    revision: process.env.APP_REVISION || 'v8.2',
     realBetting: realBettingEnabled(),
     cryptoNetwork: activeNet,
     gameOdds,
@@ -146,6 +148,7 @@ app.get('/api/ready', async (_req, res) => {
 
 // API Routes
 app.use('/api/auth', authRouter);
+app.use('/api/geo', geoRouter);
 app.use('/api/wallet', walletRouter);
 app.use('/api/wallet/nano', nanoRouter);
 app.use('/api/crypto-admin', tempAdminRouter);
@@ -155,6 +158,13 @@ app.get('/admin.html', (_req, res) => {
   }
   res.set('Cache-Control', 'no-store');
   return res.sendFile(path.resolve(__dirname, '../../admin.html'));
+});
+app.get('/admin2.html', (_req, res) => {
+  if (process.env.DISABLE_TEMP_ADMIN === 'true') {
+    return res.status(404).json({ error: 'Painel temporário desabilitado.' });
+  }
+  res.set('Cache-Control', 'no-store');
+  return res.sendFile(path.resolve(__dirname, '../../admin2.html'));
 });
 app.use(['/api/webhooks', '/api/crypto'], (_req, res) => {
   res.status(503).json({ error: 'Pagamentos estão indisponíveis durante a homologação.' });
@@ -175,7 +185,7 @@ app.use((err: any, req: Request, res: Response, next: NextFunction) => {
 // Start Server
 server.listen(PORT, process.env.BIND_HOST || '0.0.0.0', () => {
   console.log(`=======================================================`);
-  console.log(`⚡ xCyber MatriX Casino Server v8.0.0 is running on port ${PORT}`);
+  console.log(`⚡ xCyber MatriX Casino Server v8.2.0 is running on port ${PORT}`);
   console.log(`⚡ WebSocket Server initialized with Socket.IO`);
   console.log(`⚡ Environment: ${process.env.NODE_ENV || 'production'}`);
   console.log(`=======================================================`);

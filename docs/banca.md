@@ -1,4 +1,4 @@
-# Banca do cassino (v8.0)
+# Banca do cassino (v8.2)
 
 A banca é o caixa do cassino para apostas com **saldo real**. Ela garante três coisas:
 

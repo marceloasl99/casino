@@ -1,6 +1,6 @@
-# xCyber MatriX Casino — v8.1
+# xCyber MatriX Casino — v8.2
 
-Cassino autohospedado com seis jogos, saldo de demonstração e saldo real em Nano (XNO). **Versão 8.1.**
+Cassino autohospedado com seis jogos, saldo de demonstração e saldo real em Nano (XNO). **Versão 8.2.**
 
 O backend decide tudo o que envolve dinheiro: aposta, sorteio, prêmio e saldo. O site só envia a jogada e mostra a resposta. Com saldo real, uma aposta só é aceita quando a banca do cassino tem saldo reservado para o maior prêmio que ela pode pagar.
 
@@ -12,7 +12,9 @@ O backend decide tudo o que envolve dinheiro: aposta, sorteio, prêmio e saldo. 
 - **Contas:** cadastro com e-mail confirmado, código por e-mail em cada saque, recuperação de senha, sessões revogáveis.
 - **Banca do cassino:** base inicial configurável em XNO (`100 XNO = 100.000 MXC`), controle em três pilares (banca total + passivo de jogadores, saldo de prêmios & livre para apostas, lucro retido & jackpot), teto automático por mesa e retenção configurável do lucro.
 - **Odds selecionáveis por jogo e escolha:** ajuste fino de `0` a `100` (padrão `60%` acerto / `40%` lucro do cassino) para Roleta (por tipo de aposta), Blackjack, Mines, Crash, Plinko e Caça-níqueis em `backend/src/config/winRates.ts` e no painel.
-- **Console Técnico FullHD (`/admin.html`):** telemetria fixa no topo, menu lateral esquerdo **LIVE CLIENTS** com filtros/expansão e **Inspector LIVE** por jogador (atividade atual, tempo online, saldo, gasto, ganho, quebra por jogo, rodadas e razão), além de simulador de códigos por e-mail e acesso admin em 1 clique.
+- **Console Técnico FullHD (`/admin.html`) e Admin v2 Minimalista (`/admin2.html`):** telemetria fixa no topo, menu lateral esquerdo **LIVE CLIENTS** com filtros/expansão e **Inspector LIVE** por jogador, temas Claro/Escuro, tabelas densas, simulador de códigos por e-mail e fila dedicada para auditoria Cold Wallet.
+- **Custódia Offline Cold Wallet + Auditoria Forense 24h (`tools/cold-wallet-reviewer.html`):** reservas em XNO fora da rede; saques entram em `PENDING_AUDIT` (prazo de até 24h, sem disparo automático), exportam lote `.json` diário (`SHA-256`) com Cash-In, reconciliação contábil e todas as jogadas/ledger para conferência offline com QR Code Nano nativo e importação de `settlement.json` com estorno atômico automático em recusas.
+- **Bilíngue (`EN` padrão + `PT-BR`) e Conformidade:** interface integralmente traduzida (padrão inglês; português carregado automaticamente apenas para IPs geolocalizáveis em países lusófonos via `geoip-lite` ou quando o usuário seleciona português com persistência em cookie `xcm_lang`), regras claras de auditoria 24h (`/disclaimer`), LGPD/GDPR + tabela de cookies (`/lgpd`) e central de suporte categorizada (`/suporte`).
 - **Site:** lobby em galeria, cockpit **FullHD sem rolagem vertical** em todos os jogos, roda de roleta vetorial em alta definição com bola 3D, ranking, histórico com resumo, busca rápida, instalação como aplicativo, animações e som sintetizado.
 
 ## Documentação
@@ -155,4 +157,4 @@ A arquitetura completa de transição (tesouraria Hot/Cold, hardening de seguran
 
 ## Versões
 
-Cada versão publicada tem uma tag no git (`v3.0`, `v5.0`, `v6.0`, `v7.0`, `v8.0`, `v8.1`) e pacote compactado ([`v8.1.zip`](v8.1.zip)). O que mudou em cada uma está no [CHANGELOG](CHANGELOG.md).
+Cada versão publicada tem uma tag no git (`v3.0`, `v5.0`, `v6.0`, `v7.0`, `v8.0`, `v8.1`, `v8.2`) e pacote compactado ([`v8.2.zip`](v8.2.zip)). O que mudou em cada uma está no [CHANGELOG](CHANGELOG.md).

@@ -5,19 +5,17 @@ import type { CSSProperties } from 'react';
 import { Star } from 'lucide-react';
 import { gameById, type CatalogTable } from '../../lib/catalog';
 import { useLibrary } from '../../lib/library';
+import { useI18n } from '../../lib/i18n/I18nProvider';
 import sounds from '../../lib/sound';
 
-/**
- * Cartão de uma mesa ou máquina: capa própria, jogo, nome e o que a distingue.
- * O cartão inteiro leva à mesa; a estrela (fora do link) marca ou desmarca a favorita.
- */
 export default function TableTile({ table, fact, compact = false, onOpen }: {
   table: CatalogTable;
   fact?: string;
   compact?: boolean;
   onOpen?: () => void;
 }) {
-  const game = gameById(table.game)!;
+  const { locale, t } = useI18n();
+  const game = gameById(table.game, locale)!;
   const favorite = useLibrary((state) => state.favorites.includes(table.href));
   const toggleFavorite = useLibrary((state) => state.toggleFavorite);
 
@@ -34,7 +32,7 @@ export default function TableTile({ table, fact, compact = false, onOpen }: {
         </span>
       </Link>
       <button type="button" className="table-tile-star focus-ring" aria-pressed={favorite}
-        aria-label={favorite ? `Tirar ${table.name} das favoritas` : `Marcar ${table.name} como favorita`}
+        aria-label={favorite ? `${t.common.cancel} ${table.name} ${t.shell.starRemove}` : `${table.name} ${t.shell.starAdd}`}
         onClick={() => sounds.playToggle(toggleFavorite(table.href))}>
         <Star size={compact ? 15 : 17} aria-hidden="true" fill={favorite ? 'currentColor' : 'none'} />
       </button>

@@ -4,11 +4,11 @@ import GameOptions from '../ui/GameOptions';
 import React, { useState, useEffect, useRef, useCallback, type CSSProperties } from 'react';
 import confetti from 'canvas-confetti';
 import { useReducedMotion } from '../../lib/motion';
-import { formatMxc } from '../../lib/format';
 import { useCasinoStore } from '../../lib/store';
 import apiRequest from '../../lib/api';
 import sounds from '../../lib/sound';
 import haptics from '../../lib/haptics';
+import { useI18n } from '../../lib/i18n/I18nProvider';
 import ProvablyFairModal from '../ui/ProvablyFairModal';
 import { ArrowDown, ShieldCheck } from 'lucide-react';
 
@@ -44,7 +44,6 @@ interface Board {
 
 const FLASH_MS = 260;
 
-/** Pinos da fileira r ficam em r+1 posições; as faixas ocupam a fileira seguinte à última. */
 function measure(width: number, height: number, rows: number): Board {
   const spacing = Math.min(46, (width - 12) / (rows + 1));
   const top = 30;
@@ -61,7 +60,6 @@ function measure(width: number, height: number, rows: number): Board {
 const columnX = (board: Board, row: number, index: number) => board.center + (index - row / 2) * board.spacing;
 const segmentMs = (rows: number) => Math.min(150, Math.max(88, 1500 / rows));
 
-/** Posição da bola `elapsed` ms depois do lançamento. Trechos: queda até o topo, um por fileira, e a queda na faixa. */
 function ballPosition(board: Board, ball: Ball, elapsed: number) {
   const { rows } = ball;
   const segment = segmentMs(rows);
@@ -86,17 +84,13 @@ function ballPosition(board: Board, ball: Ball, elapsed: number) {
   };
 }
 
-function compactMultiplier(value: number) {
-  if (value >= 1000) return `${(value / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}k×`;
-  return `${value.toLocaleString('pt-BR', { maximumFractionDigits: value >= 100 ? 0 : 1 })}×`;
-}
-
 export const PlinkoGame: React.FC<{ initialVariant?: string }> = ({
   initialVariant = '12_medium',
 }) => {
   const { token, mode, fetchWallet, addToast } = useCasinoStore();
+  const { t, formatMxc, formatNumber } = useI18n();
   const reducedMotion = useReducedMotion();
-  const [betCents, setBetCents] = useState<number>(500); // 5.00 MXC default
+  const [betCents, setBetCents] = useState<number>(500);
   const [initialRows, initialRisk] = initialVariant.split('_');
   const [rows, setRows] = useState<8 | 12 | 16>(initialRows === '8' ? 8 : initialRows === '16' ? 16 : 12);
   const [risk, setRisk] = useState<'low' | 'medium' | 'high'>(initialRisk === 'low' || initialRisk === 'high' ? initialRisk : 'medium');
@@ -117,6 +111,11 @@ export const PlinkoGame: React.FC<{ initialVariant?: string }> = ({
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
 
+  const compactMultiplier = (value: number) => {
+    if (value >= 1000) return `${formatNumber(value / 1000, { maximumFractionDigits: 1 })}k×`;
+    return `${formatNumber(value, { maximumFractionDigits: value >= 100 ? 0 : 1 })}×`;
+  };
+
   useEffect(() => {
     const controller = new AbortController();
     apiRequest('/games/plinko/configs', { signal: controller.signal })
@@ -124,7 +123,6 @@ export const PlinkoGame: React.FC<{ initialVariant?: string }> = ({
     return () => controller.abort();
   }, []);
 
-  /** Mostra o resultado quando a bola chega à faixa: destaque, som, carteira e aviso. */
   const land = useCallback((result: DropResult, pan: number) => {
     setHitBin({ index: result.slotIndex, at: Date.now() });
     setLastResult(result);
@@ -142,10 +140,10 @@ export const PlinkoGame: React.FC<{ initialVariant?: string }> = ({
     }
     addToast({
       type: result.multiplier >= 1 ? 'win' : 'info',
-      title: `Plinko: ${result.multiplier.toLocaleString('pt-BR')}×`,
-      message: `Retorno de ${formatMxc(result.payoutCents)}`,
+      title: `Plinko: ${formatNumber(result.multiplier)}×`,
+      message: `${t.plinko.toastReturnPrefix} ${formatMxc(result.payoutCents)}`,
     });
-  }, [fetchWallet, addToast, reducedMotion]);
+  }, [fetchWallet, addToast, reducedMotion, formatMxc, formatNumber, t.plinko.toastReturnPrefix]);
 
   const draw = useCallback((now: number) => {
     frame.current = 0;
@@ -167,7 +165,6 @@ export const PlinkoGame: React.FC<{ initialVariant?: string }> = ({
     const board = measure(width, height, boardRows);
     setBinWidth((previous) => (Math.abs(previous - board.spacing) > 0.5 ? board.spacing : previous));
 
-    // Pinos: dourados, com um clarão curto quando a bola encosta.
     for (let row = 0; row < boardRows; row++) {
       for (let index = 0; index <= row; index++) {
         const x = columnX(board, row, index);
@@ -187,7 +184,6 @@ export const PlinkoGame: React.FC<{ initialVariant?: string }> = ({
 
     const active: Ball[] = [];
     for (const ball of balls.current) {
-      // Se o tabuleiro mudou com a peça no ar, o resultado aparece na hora em vez de se perder.
       if (ball.rows !== boardRows) {
         land(ball.result, 0);
         continue;
@@ -197,7 +193,6 @@ export const PlinkoGame: React.FC<{ initialVariant?: string }> = ({
       const position = ballPosition(board, ball, Math.min(elapsed, total));
       const pan = (position.x - board.center) / (board.width / 2);
 
-      // Cada novo trecho começa no contato com um pino.
       while (ball.reached < Math.min(position.index, ball.rows)) {
         const row = ball.reached;
         const rights = ball.result.path.slice(0, row).reduce((sum, step) => sum + step, 0);
@@ -285,7 +280,7 @@ export const PlinkoGame: React.FC<{ initialVariant?: string }> = ({
       }
     } catch (err: any) {
       sounds.playError();
-      setError(err.message || 'Não foi possível lançar a peça. Tente de novo.');
+      setError(err.message || t.plinko.dropFailErr);
     } finally {
       setLoading(false);
     }
@@ -300,64 +295,65 @@ export const PlinkoGame: React.FC<{ initialVariant?: string }> = ({
   };
 
   const settingsLocked = loading || falling > 0;
+  const riskLower = t.plinko.risks[risk].toLowerCase();
 
   return (
     <div className="space-y-3">
       {error && <p role="alert" className="rounded-xl border border-rose-800 bg-rose-950 p-3 text-sm text-rose-200">{error}</p>}
       <div className="matrix-game-columns">
-        <section aria-label="Tabuleiro de Plinko" className="matrix-stage matrix-plinko-stage p-3 sm:p-5">
-          <div className="matrix-stage-label mb-2">Pirâmide de {rows} fileiras</div>
+        <section aria-label={t.plinko.boardAria} className="matrix-stage matrix-plinko-stage p-3 sm:p-5">
+          <div className="matrix-stage-label mb-2">{rows} {t.plinko.rowsSuffix}</div>
           <canvas ref={canvasRef} aria-hidden="true" className="matrix-plinko-canvas block w-full" />
-          <div aria-label="Tabela de multiplicadores" className="plinko-bins" style={{ '--bin-w': binWidth ? `${binWidth}px` : undefined } as CSSProperties}>
+          <div aria-label={t.plinko.binsAria} className="plinko-bins" style={{ '--bin-w': binWidth ? `${binWidth}px` : undefined } as CSSProperties}>
             {multipliers.map((multiplier, index) => (
               <div key={hitBin?.index === index ? `${index}-${hitBin.at}` : index} className="plinko-bin tabular-nums"
                 data-tone={binTone(multiplier)} data-hit={hitBin?.index === index || undefined}
-                title={`${Number(multiplier).toLocaleString('pt-BR')}×`}>
+                title={`${formatNumber(Number(multiplier))}×`}>
                 {compactMultiplier(Number(multiplier))}
               </div>
             ))}
           </div>
           <div role="status" className="matrix-stage-footer text-sm">
-            {falling > 0 ? <span className="text-[#d9cfa5]">Peça em queda…</span>
-              : lastResult ? <><span>Multiplicador <strong>{Number(lastResult.multiplier).toLocaleString('pt-BR')}×</strong></span>
-                <span>Retorno total <strong>{formatMxc(lastResult.payoutCents)}</strong></span></>
-              : <span className="text-[#b1c0b6]">A faixa em que a peça cair define o retorno.</span>}
+            {falling > 0 ? <span className="text-[#d9cfa5]">{t.plinko.dropping}</span>
+              : lastResult ? <><span>{t.plinko.multiplierLabel} <strong>{formatNumber(Number(lastResult.multiplier))}×</strong></span>
+                <span>{t.common.totalReturn} <strong>{formatMxc(lastResult.payoutCents)}</strong></span></>
+              : <span className="text-[#b1c0b6]">{t.plinko.hint}</span>}
           </div>
         </section>
 
-        <section aria-label="Controles do Plinko" className="matrix-panel matrix-panel--sticky space-y-3">
-          <div className="matrix-control-heading"><ArrowDown size={17} aria-hidden="true" /><h2 className="matrix-panel-title">Configurar lançamento</h2></div>
-          <GameOptions summary={`Ajustar lançamento · ${rows} fileiras · risco ${{ low: 'baixo', medium: 'médio', high: 'alto' }[risk]}`}>
-          <div className="matrix-inline-options" role="group" aria-label="Risco">
-            <span className="w-full">Risco</span>
-            {(['low', 'medium', 'high'] as const).map((item) => (
-              <button key={item} type="button" disabled={settingsLocked} aria-pressed={risk === item}
-                className="matrix-choice focus-ring flex-1" onClick={() => { sounds.playClick(); setRisk(item); }}>
-                {{ low: 'Baixo', medium: 'Médio', high: 'Alto' }[item]}
-              </button>
-            ))}
-          </div>
-          <div className="matrix-inline-options" role="group" aria-label="Fileiras">
-            <span className="w-full">Fileiras</span>
-            {([8, 12, 16] as const).map((count) => (
-              <button key={count} type="button" disabled={settingsLocked} aria-pressed={rows === count}
-                className="matrix-choice focus-ring flex-1" onClick={() => { sounds.playClick(); setRows(count); setHitBin(null); }}>{count}</button>
-            ))}
-          </div>
-          <div className="matrix-inline-options" role="group" aria-label="Valor da aposta">
-            <span className="w-full">Valor da aposta</span>
-            {[100, 500, 1000, 2500, 5000].map((value) => (
-              <button key={value} type="button" disabled={loading} aria-pressed={betCents === value}
-                className="matrix-choice focus-ring" onClick={() => { sounds.playChip(); setBetCents(value); }}>{value / 100} MXC</button>
-            ))}
-          </div>
+        <section aria-label={t.plinko.controlsAria} className="matrix-panel matrix-panel--sticky space-y-3">
+          <div className="matrix-control-heading"><ArrowDown size={17} aria-hidden="true" /><h2 className="matrix-panel-title">{t.plinko.panelTitle}</h2></div>
+          <GameOptions summary={`${t.plinko.optionsSummaryPrefix} ${rows} ${t.plinko.rowsSuffix} · ${t.plinko.riskLabel.toLowerCase()} ${riskLower}`}>
+            <div className="matrix-inline-options" role="group" aria-label={t.plinko.riskLabel}>
+              <span className="w-full">{t.plinko.riskLabel}</span>
+              {(['low', 'medium', 'high'] as const).map((item) => (
+                <button key={item} type="button" disabled={settingsLocked} aria-pressed={risk === item}
+                  className="matrix-choice focus-ring flex-1" onClick={() => { sounds.playClick(); setRisk(item); }}>
+                  {t.plinko.risks[item]}
+                </button>
+              ))}
+            </div>
+            <div className="matrix-inline-options" role="group" aria-label={t.plinko.rowsLabel}>
+              <span className="w-full">{t.plinko.rowsLabel}</span>
+              {([8, 12, 16] as const).map((count) => (
+                <button key={count} type="button" disabled={settingsLocked} aria-pressed={rows === count}
+                  className="matrix-choice focus-ring flex-1" onClick={() => { sounds.playClick(); setRows(count); setHitBin(null); }}>{count}</button>
+              ))}
+            </div>
+            <div className="matrix-inline-options" role="group" aria-label={t.plinko.betLabel}>
+              <span className="w-full">{t.plinko.betLabel}</span>
+              {[100, 500, 1000, 2500, 5000].map((value) => (
+                <button key={value} type="button" disabled={loading} aria-pressed={betCents === value}
+                  className="matrix-choice focus-ring" onClick={() => { sounds.playChip(); setBetCents(value); }}>{value / 100} MXC</button>
+              ))}
+            </div>
           </GameOptions>
-          <div className="matrix-metrics"><span>Aposta por peça</span><strong>{formatMxc(betCents)}</strong></div>
+          <div className="matrix-metrics"><span>{t.plinko.betPerChip}</span><strong>{formatMxc(betCents)}</strong></div>
           <button type="button" onClick={handleDrop} disabled={loading} className="matrix-primary focus-ring w-full">
-            <ArrowDown size={17} aria-hidden="true" /> {loading ? 'Lançando…' : 'Lançar peça'}
+            <ArrowDown size={17} aria-hidden="true" /> {loading ? t.plinko.droppingBtn : t.plinko.dropBtn}
           </button>
           {lastResult && <button type="button" onClick={() => setFairOpen(true)} className="matrix-choice focus-ring w-full">
-            <ShieldCheck className="mr-1 inline" size={16} aria-hidden="true" /> Dados da rodada
+            <ShieldCheck className="mr-1 inline" size={16} aria-hidden="true" /> {t.common.roundData}
           </button>}
         </section>
       </div>
@@ -365,7 +361,7 @@ export const PlinkoGame: React.FC<{ initialVariant?: string }> = ({
         <ProvablyFairModal
           isOpen={fairOpen}
           onClose={() => setFairOpen(false)}
-          roundSummary={`Plinko · ${rows} fileiras · risco ${{ low: 'baixo', medium: 'médio', high: 'alto' }[risk]}`}
+          roundSummary={`Plinko · ${rows} ${t.plinko.rowsSuffix} · ${riskLower}`}
           serverSeedHash={lastResult.serverSeedHash}
           serverSeed={lastResult.serverSeed}
           clientSeedOverride={lastResult.clientSeed}

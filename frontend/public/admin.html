@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>xCyber MatriX · Console Técnico de Gestão</title>
+  <title>xCyber MatriX v8.2 · Console Técnico de Gestão</title>
   <style>
     :root {
       color-scheme: dark;
@@ -549,6 +549,7 @@
   </div>
   <div class="topbar-right">
     <input id="api-base" type="text" value="" placeholder="http://localhost:3001" aria-label="URL base da API" style="width:165px;" />
+    <a href="/admin2.html" style="display:inline-flex;align-items:center;padding:3px 8px;min-height:25px;border:1px solid var(--border-strong);border-radius:5px;background:#0f2519;color:var(--text);text-decoration:none;font-size:.72rem;font-weight:600;white-space:nowrap;" title="Abrir segunda página admin minimalista e compacta (claro/escuro)">▤ Compacto</a>
     <button id="refresh-btn" onclick="loadState()">🔄 Atualizar<span class="spinner"></span></button>
   </div>
 </header>
@@ -966,7 +967,13 @@
       </section>
 
       <section class="card">
-        <h2><span class="title-l"><span>📤</span> ÚLTIMOS SAQUES</span></h2>
+        <h2>
+          <span class="title-l"><span>📤</span> ÚLTIMOS SAQUES (COLD WALLET)</span>
+          <div class="row" style="gap:4px;">
+            <button class="btn-sm btn-live" onclick="exportPendingCashoutsJson()">⬇ JSON Pendentes</button>
+            <a href="/cold-wallet-reviewer.html" download="cold-wallet-reviewer.html" class="btn-sm" style="display:inline-flex;align-items:center;text-decoration:none;border:1px solid var(--border-strong);border-radius:5px;padding:3px 8px;background:#0f2519;color:var(--text);">💻 Notebook (.html)</a>
+          </div>
+        </h2>
         <div class="table-wrap" style="max-height:260px;overflow:auto;">
           <table>
             <thead><tr><th>Usuário</th><th>XNO</th><th>Situação</th><th>Rede</th><th>Data</th></tr></thead>
@@ -1010,7 +1017,7 @@
     </div>
 
     <footer>
-      xCyber MatriX Casino · Console Técnico v8.0 · <a href="/api/crypto-admin/state" target="_blank">/api/crypto-admin/state</a> · <a href="/api/crypto-admin/online-players" target="_blank">/api/crypto-admin/online-players</a>
+      xCyber MatriX Casino · Console Técnico v8.2 · <a href="/api/crypto-admin/state" target="_blank">/api/crypto-admin/state</a> · <a href="/api/crypto-admin/online-players" target="_blank">/api/crypto-admin/online-players</a>
     </footer>
   </main>
 </div>
@@ -2272,7 +2279,21 @@
   const WITHDRAW_STATUS = {
     CONFIRMED: '<span class="text-green">✅ OK</span>',
     BROADCAST: '<span class="text-info">📡 Enviado</span>',
+    PENDING_AUDIT: '<span class="text-warn">🕒 Auditoria 24h</span>',
     PENDING: '<span class="text-warn">⏳ Pendente</span>',
+    REJECTED: '<span class="text-red">❌ Recusado</span>',
+  };
+  window.exportPendingCashoutsJson = async function() {
+    try {
+      const data = await api('/cashouts/export?pendingOnly=1');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'cashouts-pending.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      toast(`✅ Exportado lote ${data.batchId} (${data.summary.totalItems} saques)`, 'ok');
+    } catch(e) { toast('Erro ao exportar JSON: ' + e.message, 'err'); }
   };
   function renderWithdrawals(wds, network) {
     const tb = document.getElementById('withdrawals-table');

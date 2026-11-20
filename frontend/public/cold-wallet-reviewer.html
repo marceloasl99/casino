@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>xCyber MatriX v8.2 · Cold Wallet Audit &amp; Settlement (Offline)</title>
+  <style>
+    :root {
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0b0d10; --surface: #111419; --surface-2: #161a21; --surface-hover: #1d2430;
+      --zebra: rgba(255,255,255,.02); --border: #232a35; --border-strong: #343f4f;
+      --text: #e6ebf2; --text-2: #9ba6b5; --muted: #6c7788; --inp: #090b0e;
+      --ok: #22c55e; --ok-ink: #4ade80; --ok-bg: rgba(34,197,94,.13);
+      --info: #38bdf8; --info-bg: rgba(56,189,248,.13);
+      --warn: #eab308; --warn-bg: rgba(234,179,8,.13);
+      --bad: #f43f5e; --bad-bg: rgba(244,63,94,.13);
+      --sel: rgba(34,197,94,.09);
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #edf1f5; --surface: #ffffff; --surface-2: #f6f8fb; --surface-hover: #e7eef7;
+      --zebra: rgba(15,23,42,.025); --border: #d5dde7; --border-strong: #aebbc9;
+      --text: #0f172a; --text-2: #334155; --muted: #64748b; --inp: #ffffff;
+      --ok: #15803d; --ok-ink: #166534; --ok-bg: rgba(21,128,61,.10);
+      --info: #0369a1; --info-bg: rgba(3,105,161,.10);
+      --warn: #a16207; --warn-bg: rgba(161,98,7,.11);
+      --bad: #be123c; --bad-bg: rgba(190,18,60,.10);
+      --sel: rgba(21,128,61,.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 12px; line-height: 1.32; }
+    .app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    .topbar {
+      height: 40px; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--border-strong);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;
+    }
+    .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .between { justify-content: space-between; }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted); }
+    .c-ok { color: var(--ok-ink); } .c-info { color: var(--info); } .c-warn { color: var(--warn); } .c-bad { color: var(--bad); }
+    .pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 3px; font-family: var(--mono); font-size: 10px; font-weight: 700; border: 1px solid transparent; }
+    .p-ok { background: var(--ok-bg); color: var(--ok-ink); border-color: rgba(34,197,94,.35); }
+    .p-warn { background: var(--warn-bg); color: var(--warn); border-color: rgba(234,179,8,.35); }
+    .p-bad { background: var(--bad-bg); color: var(--bad); border-color: rgba(244,63,94,.35); }
+    .p-info { background: var(--info-bg); color: var(--info); border-color: rgba(56,189,248,.35); }
+    .p-mute { background: var(--surface-2); color: var(--muted); border-color: var(--border); }
+
+    button, .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 26px; padding: 0 8px;
+      border-radius: 4px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text);
+      font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    button:hover { background: var(--surface-hover); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    button.btn-pri { background: var(--ok-bg); border-color: var(--ok); color: var(--ok-ink); }
+    button.btn-bad { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+    button.btn-xs { height: 21px; padding: 0 6px; font-size: 10px; }
+    input, select {
+      background: var(--inp); color: var(--text); border: 1px solid var(--border); border-radius: 4px;
+      padding: 0 7px; height: 26px; font-family: var(--mono); font-size: 11px;
+    }
+
+    .dropzone {
+      flex: 1; display: grid; place-items: center; padding: 24px;
+    }
+    .dropcard {
+      max-width: 560px; width: 100%; border: 2px dashed var(--border-strong); background: var(--surface);
+      border-radius: 8px; padding: 32px; text-align: center; display: grid; gap: 12px;
+    }
+    .dropcard.drag { border-color: var(--ok); background: var(--sel); }
+
+    .ws { flex: 1; min-height: 0; display: grid; grid-template-columns: 310px minmax(0, 1fr); }
+    .rail { background: var(--surface); border-right: 1px solid var(--border-strong); display: flex; flex-direction: column; min-height: 0; }
+    .rail-list { flex: 1; min-height: 0; overflow-y: auto; }
+    .item { padding: 7px 9px; border-bottom: 1px solid var(--border); cursor: pointer; display: grid; gap: 3px; }
+    .item:nth-child(even) { background: var(--zebra); }
+    .item:hover { background: var(--surface-hover); }
+    .item.sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--ok); }
+
+    .detail { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; padding: 8px; gap: 8px; }
+    .kgrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 4px; background: var(--surface); overflow: hidden; flex-shrink: 0; }
+    .kc { padding: 6px 8px; border-right: 1px solid var(--border); }
+    .kc:last-child { border-right: none; }
+    .kc-l { font-size: 9.5px; text-transform: uppercase; color: var(--muted); }
+    .kc-v { font-family: var(--mono); font-size: 13px; font-weight: 800; margin-top: 1px; }
+    .kc-s { font-family: var(--mono); font-size: 10px; color: var(--text-2); }
+
+    .action-box {
+      display: grid; grid-template-columns: 112px minmax(0, 1fr) 360px; gap: 10px; align-items: center;
+      background: var(--surface); border: 1px solid var(--border-strong); border-radius: 5px; padding: 8px 10px; flex-shrink: 0;
+    }
+    .qr-box { width: 104px; height: 104px; background: #fff; padding: 4px; border-radius: 4px; display: grid; place-items: center; }
+    .qr-box svg { width: 96px; height: 96px; display: block; }
+
+    .subtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border-strong); background: var(--surface); padding: 0 6px; flex-shrink: 0; }
+    .st-btn { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; height: 28px; color: var(--muted); font-size: 11px; padding: 0 10px; }
+    .st-btn.on { color: var(--text); border-bottom-color: var(--ok); font-weight: 700; }
+
+    .pane { flex: 1; min-height: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; display: flex; flex-direction: column; overflow: hidden; }
+    .tbl-wrap { flex: 1; min-height: 0; overflow: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+    thead th { position: sticky; top: 0; background: var(--surface-2); color: var(--muted); font-size: 9.5px; text-transform: uppercase; letter-spacing: .04em; text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--border-strong); white-space: nowrap; }
+    th.num, td.num { text-align: right; font-family: var(--mono); white-space: nowrap; }
+    tbody tr { border-bottom: 1px solid var(--border); }
+    tbody tr:nth-child(even) { background: var(--zebra); }
+    tbody tr:hover { background: var(--surface-hover); }
+    td { padding: 3px 6px; vertical-align: middle; }
+    .clip { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    @media (max-width: 1120px) {
+      html, body { height: auto; overflow: auto; }
+      .app, .ws { height: auto; overflow: visible; grid-template-columns: 1fr; }
+      .kgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .action-box { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="row">
+      <strong style="font-size:13px;">xCyber MatriX · Cold Wallet Reviewer v8.2</strong>
+      <span class="pill p-info">100% OFFLINE</span>
+      <span id="batch-pill" class="pill p-mute">Nenhum lote carregado</span>
+      <span id="sha-pill" class="pill p-mute" style="display:none;"></span>
+    </div>
+    <div class="row">
+      <label class="btn" style="cursor:pointer;">
+        Abrir .json Diário
+        <input id="file-inp" type="file" accept=".json,application/json" style="display:none;" />
+      </label>
+      <button id="btn-export" class="btn-pri" disabled>Exportar Settlement (.json)</button>
+      <button id="btn-lang">EN</button>
+      <button id="btn-theme">☀ Claro</button>
+    </div>
+  </header>
+
+  <div id="dropzone" class="dropzone">
+    <div id="dropcard" class="dropcard">
+      <h1 style="font-size:16px;" data-i="dropTitle">Auditoria Offline de Saques (Cold Wallet XNO)</h1>
+      <p class="muted" data-i="dropDesc">Arraste aqui o arquivo <code>cashouts-AAAA-MM-DD.json</code> exportado pelo painel administrativo ou clique abaixo para selecionar. Funciona 100% sem internet no seu notebook.</p>
+      <div class="row" style="justify-content:center;">
+        <label class="btn btn-pri" style="cursor:pointer;height:32px;padding:0 14px;">
+          <span data-i="pickFile">Selecionar arquivo .json</span>
+          <input id="file-inp-2" type="file" accept=".json,application/json" style="display:none;" />
+        </label>
+      </div>
+      <p class="muted mono" style="font-size:10.5px;" data-i="dropHint">Verifica SHA-256 · Conferência contábil Cash-In vs Jogadas · QR Code Nano nativo · Gera settlement.json</p>
+    </div>
+  </div>
+
+  <div id="workspace" class="ws" style="display:none;">
+    <aside class="rail">
+      <div style="padding:7px 8px;border-bottom:1px solid var(--border);background:var(--surface-2);display:grid;gap:5px;">
+        <div class="row between">
+          <span class="mono" id="sum-counts" style="font-size:11px;font-weight:700;">–</span>
+          <span class="mono c-ok" id="sum-xno" style="font-size:11px;font-weight:700;">–</span>
+        </div>
+        <div class="row" style="gap:4px;">
+          <input id="q-search" type="search" placeholder="Buscar cliente / endereço…" style="flex:1;min-width:0;" />
+          <select id="q-filter" style="width:96px;">
+            <option value="all">Todos</option>
+            <option value="pending">Pendentes</option>
+            <option value="flagged">Com Flags</option>
+            <option value="approved">Aprovados</option>
+            <option value="rejected">Recusados</option>
+          </select>
+        </div>
+      </div>
+      <div id="rail-list" class="rail-list"></div>
+    </aside>
+
+    <main id="detail" class="detail"></main>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ── Pure JS FIPS 180-4 SHA-256 (works reliably over file:// where crypto.subtle may be blocked) ──
+  const K256 = new Uint32Array([
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+  ]);
+  function sha256Hex(str) {
+    const bytes = new TextEncoder().encode(str);
+    const bitLen = bytes.length * 8;
+    const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+    const buf = new Uint8Array(paddedLen);
+    buf.set(bytes);
+    buf[bytes.length] = 0x80;
+    const dv = new DataView(buf.buffer);
+    dv.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+    dv.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+    let h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19;
+    const w = new Uint32Array(64);
+    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let i = 0; i < paddedLen; i += 64) {
+      for (let t = 0; t < 16; t++) w[t] = dv.getUint32(i + t * 4, false);
+      for (let t = 16; t < 64; t++) {
+        const s0 = rotr(w[t-15],7) ^ rotr(w[t-15],18) ^ (w[t-15]>>>3);
+        const s1 = rotr(w[t-2],17) ^ rotr(w[t-2],19) ^ (w[t-2]>>>10);
+        w[t] = (w[t-16] + s0 + w[t-7] + s1) >>> 0;
+      }
+      let a=h0,b=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;
+      for (let t = 0; t < 64; t++) {
+        const S1 = rotr(e,6) ^ rotr(e,11) ^ rotr(e,25);
+        const ch = (e & f) ^ ((~e) & g);
+        const t1 = (h + S1 + ch + K256[t] + w[t]) >>> 0;
+        const S0 = rotr(a,2) ^ rotr(a,13) ^ rotr(a,22);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + maj) >>> 0;
+        h=g; g=f; f=e; e=(d+t1)>>>0; d=c; c=b; b=a; a=(t1+t2)>>>0;
+      }
+      h0=(h0+a)>>>0; h1=(h1+b)>>>0; h2=(h2+c)>>>0; h3=(h3+d)>>>0;
+      h4=(h4+e)>>>0; h5=(h5+f)>>>0; h6=(h6+g)>>>0; h7=(h7+h)>>>0;
+    }
+    return [h0,h1,h2,h3,h4,h5,h6,h7].map((x) => x.toString(16).padStart(8,'0')).join('');
+  }
+
+  // ── Pure JS ISO/IEC 18004 QR Code SVG generator (Versions 1..10, ECC-L, Byte mode) ──
+  const QR_VERSIONS = [
+    null,
+    { ver: 1, size: 21, total: 26, data: 19, ec: 7, blocks: [[1, 19]], align: [] },
+    { ver: 2, size: 25, total: 44, data: 34, ec: 10, blocks: [[1, 34]], align: [6, 18] },
+    { ver: 3, size: 29, total: 70, data: 55, ec: 15, blocks: [[1, 55]], align: [6, 22] },
+    { ver: 4, size: 33, total: 100, data: 80, ec: 20, blocks: [[1, 80]], align: [6, 26] },
+    { ver: 5, size: 37, total: 134, data: 108, ec: 26, blocks: [[1, 108]], align: [6, 30] },
+    { ver: 6, size: 41, total: 172, data: 136, ec: 18, blocks: [[2, 68]], align: [6, 34] },
+    { ver: 7, size: 45, total: 196, data: 156, ec: 20, blocks: [[2, 78]], align: [6, 22, 38] },
+    { ver: 8, size: 49, total: 242, data: 194, ec: 24, blocks: [[2, 97]], align: [6, 24, 42] },
+    { ver: 9, size: 53, total: 292, data: 232, ec: 30, blocks: [[2, 116]], align: [6, 26, 46] },
+  ];
+  const GF_EXP = new Uint8Array(512), GF_LOG = new Uint8Array(256);
+  for (let i = 0, x = 1; i < 255; i++) {
+    GF_EXP[i] = x; GF_EXP[i + 255] = x; GF_LOG[x] = i;
+    x <<= 1; if (x & 0x100) x ^= 0x11d;
+  }
+  const gfMul = (a, b) => (a && b ? GF_EXP[GF_LOG[a] + GF_LOG[b]] : 0);
+  function rsPoly(ecLen) {
+    let p = [1];
+    for (let i = 0; i < ecLen; i++) {
+      const next = new Array(p.length + 1).fill(0);
+      const r = GF_EXP[i];
+      for (let j = 0; j < p.length; j++) { next[j] ^= p[j]; next[j + 1] ^= gfMul(p[j], r); }
+      p = next;
+    }
+    return p;
+  }
+  function rsEc(data, ecLen) {
+    const gen = rsPoly(ecLen);
+    const res = new Uint8Array(data.length + ecLen);
+    res.set(data);
+    for (let i = 0; i < data.length; i++) {
+      const coef = res[i];
+      if (coef) for (let j = 0; j < gen.length; j++) res[i + j] ^= gfMul(gen[j], coef);
+    }
+    return res.slice(data.length);
+  }
+  function makeQrSvg(text) {
+    const raw = new TextEncoder().encode(text);
+    const spec = QR_VERSIONS.find((v) => v && v.data - 2 >= raw.length);
+    if (!spec) return '<span class="muted">QR too long</span>';
+    const bits = [];
+    const pushBits = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+    pushBits(0b0100, 4);
+    pushBits(raw.length, 8);
+    for (const b of raw) pushBits(b, 8);
+    const capBits = spec.data * 8;
+    for (let i = 0; i < 4 && bits.length < capBits; i++) bits.push(0);
+    while (bits.length % 8) bits.push(0);
+    const cw = [];
+    for (let i = 0; i < bits.length; i += 8) {
+      let byte = 0;
+      for (let j = 0; j < 8; j++) byte = (byte << 1) | bits[i + j];
+      cw.push(byte);
+    }
+    let padIdx = 0;
+    while (cw.length < spec.data) { cw.push(padIdx % 2 === 0 ? 0xec : 0x11); padIdx++; }
+
+    const dataBlocks = [], ecBlocks = [];
+    let off = 0;
+    for (const [cnt, dLen] of spec.blocks) {
+      for (let c = 0; c < cnt; c++) {
+        const blk = Uint8Array.from(cw.slice(off, off + dLen));
+        off += dLen;
+        dataBlocks.push(blk);
+        ecBlocks.push(rsEc(blk, spec.ec));
+      }
+    }
+    const stream = [];
+    const maxD = Math.max(...dataBlocks.map((b) => b.length));
+    for (let i = 0; i < maxD; i++) for (const b of dataBlocks) if (i < b.length) stream.push(b[i]);
+    for (let i = 0; i < spec.ec; i++) for (const b of ecBlocks) if (i < b.length) stream.push(b[i]);
+
+    const N = spec.size;
+    const mat = Array.from({ length: N }, () => new Int8Array(N).fill(-1));
+    const resv = Array.from({ length: N }, () => new Uint8Array(N));
+    const putFinder = (r0, c0) => {
+      for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
+        const rr = r0 + r, cc = c0 + c;
+        if (rr < 0 || cc < 0 || rr >= N || cc >= N) continue;
+        resv[rr][cc] = 1;
+        if (r === -1 || r === 7 || c === -1 || c === 7) mat[rr][cc] = 0;
+        else if (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4)) mat[rr][cc] = 1;
+        else mat[rr][cc] = 0;
+      }
+    };
+    putFinder(0, 0); putFinder(0, N - 7); putFinder(N - 7, 0);
+    for (let i = 8; i < N - 8; i++) {
+      resv[6][i] = resv[i][6] = 1;
+      mat[6][i] = mat[i][6] = i % 2 === 0 ? 1 : 0;
+    }
+    if (spec.align.length) {
+      for (const r of spec.align) for (const c of spec.align) {
+        if (resv[r][c]) continue;
+        for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+          resv[r + dr][c + dc] = 1;
+          mat[r + dr][c + dc] = (Math.abs(dr) === 2 || Math.abs(dc) === 2 || (dr === 0 && dc === 0)) ? 1 : 0;
+        }
+      }
+    }
+    resv[4 * spec.ver + 9][8] = 1; mat[4 * spec.ver + 9][8] = 1;
+    for (let i = 0; i < 9; i++) {
+      if (i !== 6) resv[8][i] = resv[i][8] = 1;
+      if (i < 8) { resv[8][N - 1 - i] = 1; resv[N - 1 - i][8] = 1; }
+    }
+    if (spec.ver >= 7) {
+      let vInfo = (spec.ver << 12);
+      let rem = vInfo;
+      for (let i = 17; i >= 12; i--) if ((rem >> i) & 1) rem ^= (0x1f25 << (i - 12));
+      const vBits = vInfo | rem;
+      for (let i = 0; i < 18; i++) {
+        const bit = (vBits >> i) & 1;
+        const a = Math.floor(i / 3), b = i % 3;
+        resv[a][N - 11 + b] = resv[N - 11 + b][a] = 1;
+        mat[a][N - 11 + b] = mat[N - 11 + b][a] = bit;
+      }
+    }
+
+    // Place stream + mask 0 ((r+c)%2 === 0) with format info ECC-L mask 0 (precomputed 15-bit BCH: 0x77c4)
+    let bitPtr = 0;
+    const totalBits = stream.length * 8;
+    for (let right = N - 1; right > 0; right -= 2) {
+      if (right === 6) right--;
+      const upward = ((N - 1 - right) >> 1) % 2 === 0;
+      for (let step = 0; step < N; step++) {
+        const r = upward ? N - 1 - step : step;
+        for (const c of [right, right - 1]) {
+          if (resv[r][c]) continue;
+          const b = bitPtr < totalBits ? (stream[bitPtr >> 3] >> (7 - (bitPtr & 7))) & 1 : 0;
+          bitPtr++;
+          mat[r][c] = b ^ (((r + c) % 2 === 0) ? 1 : 0);
+        }
+      }
+    }
+    // Format string for ECC L (01) + Mask 0 (000) masked with 101010000010010 = 111011111000100 (0x77c4)
+    const fmt = 0x77c4;
+    for (let i = 0; i <= 5; i++) { mat[8][i] = (fmt >> (14 - i)) & 1; mat[N - 1 - i][8] = (fmt >> (14 - i)) & 1; }
+    mat[8][7] = (fmt >> 8) & 1; mat[8][8] = (fmt >> 7) & 1; mat[7][8] = (fmt >> 6) & 1;
+    mat[N - 7][8] = (fmt >> 7) & 1;
+    for (let i = 0; i < 8; i++) {
+      mat[8][N - 8 + i] = (fmt >> (7 - i)) & 1;
+      if (i < 6) mat[5 - i][8] = (fmt >> (5 - i)) & 1;
+    }
+
+    let rects = '';
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      if (mat[r][c] === 1) rects += `<rect x="${c}" y="${r}" width="1" height="1"/>`;
+    }
+    return `<svg viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges"><rect width="${N}" height="${N}" fill="#fff"/><g fill="#000">${rects}</g></svg>`;
+  }
+
+  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+  const $ = (id) => document.getElementById(id);
+
+  let lang = 'pt-BR';
+  let batch = null;
+  let decisions = {}; // withdrawalId -> { decision: 'APPROVE'|'REJECT', txHash?, reason?, note?, decidedAt }
+  let selectedId = null;
+  let activeSubTab = 'cashin';
+
+  const TXT = {
+    'pt-BR': {
+      dropTitle: 'Auditoria Offline de Saques (Cold Wallet XNO)',
+      dropDesc: 'Arraste aqui o arquivo cashouts-AAAA-MM-DD.json exportado pelo painel administrativo ou clique abaixo para selecionar. Funciona 100% sem internet no seu notebook.',
+      pickFile: 'Selecionar arquivo .json',
+      dropHint: 'Verifica SHA-256 · Conferência contábil Cash-In vs Jogadas · QR Code Nano nativo · Gera settlement.json',
+      exportBtn: 'Exportar Settlement (.json)',
+      pending: 'PENDENTE', approved: 'APROVADO', rejected: 'RECUSADO', confirmed: 'JÁ CONFIRMADO',
+      shaOk: 'SHA-256 ÍNTEGRO', shaBad: 'ALERTA: SHA-256 DIVERGENTE',
+      approve: '✓ Aprovar e Marcar Pago', reject: '✕ Recusar e Estornar', reset: 'Limpar decisão',
+      txPh: 'Cole o TX Hash (64 hex) após enviar na Cold Wallet…',
+      reasonPh: 'Motivo da recusa (ex: divergência contábil)…',
+      subtabs: { cashin: 'Cash-In & Saques', games: 'Desempenho por Jogo', rounds: 'Todas as Jogadas', ledger: 'Livro-Razão' },
+    },
+    en: {
+      dropTitle: 'Offline Cashout Audit (Cold Wallet XNO)',
+      dropDesc: 'Drop your daily cashouts-YYYY-MM-DD.json file exported from the admin console or click below to pick a file. Works 100% offline on your laptop.',
+      pickFile: 'Choose .json file',
+      dropHint: 'Verifies SHA-256 · Audits Cash-In vs Every Bet · Native Nano QR · Generates settlement.json',
+      exportBtn: 'Export Settlement (.json)',
+      pending: 'PENDING', approved: 'APPROVED', rejected: 'REJECTED', confirmed: 'CONFIRMED',
+      shaOk: 'SHA-256 VERIFIED', shaBad: 'ALERT: SHA-256 MISMATCH',
+      approve: '✓ Approve & Mark Paid', reject: '✕ Reject & Refund', reset: 'Clear decision',
+      txPh: 'Paste TX Hash (64 hex) after sending from Cold Wallet…',
+      reasonPh: 'Rejection reason (credits refunded to user)…',
+      subtabs: { cashin: 'Cash-In & Prior Cashouts', games: 'By Game & Big Wins', rounds: 'Every Bet History', ledger: 'REAL Ledger' },
+    },
+  };
+
+  function T(k) { return TXT[lang][k] || k; }
+  function applyLang() {
+    $('btn-lang').textContent = lang === 'pt-BR' ? 'EN' : 'PT';
+    $('btn-export').textContent = T('exportBtn');
+    document.querySelectorAll('[data-i]').forEach((el) => { el.textContent = T(el.dataset.i); });
+    if (batch) renderAll();
+  }
+  $('btn-lang').addEventListener('click', () => { lang = lang === 'pt-BR' ? 'en' : 'pt-BR'; applyLang(); });
+  $('btn-theme').addEventListener('click', () => {
+    const nxt = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = nxt;
+    $('btn-theme').textContent = nxt === 'light' ? '☾ Escuro' : '☀ Claro';
+  });
+
+  function loadJsonText(txt) {
+    let data;
+    try { data = JSON.parse(txt); } catch { alert('Arquivo JSON inválido.'); return; }
+    if (!data || data.schemaVersion !== 'matrix-cold-cashout-v1' || !Array.isArray(data.items)) {
+      alert('Schema inválido. Esperado matrix-cold-cashout-v1.');
+      return;
+    }
+    const calcSha = sha256Hex(JSON.stringify(data.items));
+    const okSha = calcSha.toLowerCase() === String(data.integritySha256 || '').toLowerCase();
+    batch = data;
+    decisions = {};
+    for (const it of data.items) {
+      if (it.withdrawal.status === 'CONFIRMED' && it.withdrawal.txHash) {
+        decisions[it.withdrawal.id] = { decision: 'APPROVE', txHash: it.withdrawal.txHash, locked: true };
+      } else if (it.withdrawal.status === 'REJECTED') {
+        decisions[it.withdrawal.id] = { decision: 'REJECT', reason: it.withdrawal.rejectedReason || '', locked: true };
+      }
+    }
+    selectedId = data.items[0]?.withdrawal?.id || null;
+    $('dropzone').style.display = 'none';
+    $('workspace').style.display = 'grid';
+    $('btn-export').disabled = false;
+    $('batch-pill').className = 'pill p-info';
+    $('batch-pill').textContent = `${data.batchId} · ${data.dateFilter}`;
+    const sp = $('sha-pill');
+    sp.style.display = 'inline-flex';
+    sp.className = 'pill ' + (okSha ? 'p-ok' : 'p-bad');
+    sp.textContent = okSha ? T('shaOk') : T('shaBad');
+    renderAll();
+  }
+
+  function handleFile(file) {
+    if (!file) return;
+    const r = new FileReader();
+    r.onload = () => loadJsonText(String(r.result || ''));
+    r.readAsText(file);
+  }
+  $('file-inp').addEventListener('change', (e) => handleFile(e.target.files[0]));
+  $('file-inp-2').addEventListener('change', (e) => handleFile(e.target.files[0]));
+  const dc = $('dropcard');
+  dc.addEventListener('dragover', (e) => { e.preventDefault(); dc.classList.add('drag'); });
+  dc.addEventListener('dragleave', () => dc.classList.remove('drag'));
+  dc.addEventListener('drop', (e) => { e.preventDefault(); dc.classList.remove('drag'); handleFile(e.dataTransfer.files[0]); });
+
+  function itemState(it) {
+    const d = decisions[it.withdrawal.id];
+    if (d?.decision === 'APPROVE') return 'approved';
+    if (d?.decision === 'REJECT') return 'rejected';
+    if (it.withdrawal.status === 'CONFIRMED') return 'approved';
+    if (it.withdrawal.status === 'REJECTED') return 'rejected';
+    return 'pending';
+  }
+
+  function renderAll() {
+    if (!batch) return;
+    const q = ($('q-search').value || '').trim().toLowerCase();
+    const flt = $('q-filter').value;
+    const items = batch.items || [];
+    let appC = 0, rejC = 0, pendC = 0;
+    items.forEach((it) => { const s = itemState(it); if (s === 'approved') appC++; else if (s === 'rejected') rejC++; else pendC++; });
+    $('sum-counts').textContent = `${items.length} · ✓${appC} ✕${rejC} ⏳${pendC}`;
+    $('sum-xno').textContent = `${batch.summary?.totalAmountXno || '0'} XNO`;
+
+    const shown = items.filter((it) => {
+      const st = itemState(it);
+      if (flt === 'flagged' && !it.riskFlags.length) return false;
+      else if (['pending', 'approved', 'rejected'].includes(flt) && st !== flt) return false;
+      if (q && !`${it.user.username} ${it.withdrawal.destination} ${it.user.email || ''}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    $('rail-list').innerHTML = shown.map((it) => {
+      const st = itemState(it);
+      const pill = st === 'approved' ? `<span class="pill p-ok">${T('approved')}</span>` : st === 'rejected' ? `<span class="pill p-bad">${T('rejected')}</span>` : `<span class="pill p-warn">${T('pending')}</span>`;
+      return `<div class="item${it.withdrawal.id === selectedId ? ' sel' : ''}" data-sel="${esc(it.withdrawal.id)}">
+        <div class="row between"><strong>${esc(it.user.username)}</strong>${pill}</div>
+        <div class="row between mono" style="font-size:11px;">
+          <strong class="c-ok">${esc(it.withdrawal.amountXno)} XNO</strong>
+          <span class="muted">In: ${esc(it.cashIn.totals.totalDepositedXno)} XNO</span>
+        </div>
+        <div class="row between muted" style="font-size:10px;">
+          <span>${esc(it.withdrawal.requestedAt.slice(0, 16).replace('T', ' '))}</span>
+          ${it.riskFlags.length ? `<span class="pill p-bad" style="font-size:9px;">${it.riskFlags.length} flag(s)</span>` : '<span class="c-ok">OK</span>'}
+        </div>
+      </div>`;
+    }).join('') || '<div class="muted" style="padding:14px;text-align:center;">Nenhum item neste filtro.</div>';
+
+    const cur = items.find((it) => it.withdrawal.id === selectedId) || shown[0];
+    if (cur) renderDetail(cur);
+    else $('detail').innerHTML = '<div class="muted" style="padding:20px;">Selecione um saque na lista à esquerda.</div>';
+  }
+
+  $('q-search').addEventListener('input', renderAll);
+  $('q-filter').addEventListener('change', renderAll);
+  $('rail-list').addEventListener('click', (e) => {
+    const el = e.target.closest('.item[data-sel]');
+    if (el) { selectedId = el.dataset.sel; renderAll(); }
+  });
+
+  function renderDetail(it) {
+    const w = it.withdrawal, u = it.user, rec = it.howEarned.reconciliation, dec = decisions[w.id];
+    const deltaOk = Math.abs(Number(rec.mathCheckDeltaMxc || 0)) <= 0.05;
+    const qrSvg = makeQrSvg(w.nanoPaymentUri);
+
+    const flagsHtml = it.riskFlags.length
+      ? it.riskFlags.map((f) => `<span class="pill p-bad">${esc(f)}</span>`).join(' ')
+      : '<span class="pill p-ok">SEM ALERTAS DE RISCO</span>';
+
+    $('detail').innerHTML = `
+      <div class="action-box">
+        <div class="qr-box" title="${esc(w.nanoPaymentUri)}">${qrSvg}</div>
+        <div style="display:grid;gap:4px;min-width:0;">
+          <div class="row between">
+            <div><strong style="font-size:14px;">${esc(u.username)}</strong> <span class="muted mono">${esc(u.email || 'sem e-mail')}</span> ${u.emailVerified ? '<span class="pill p-ok">Email OK</span>' : '<span class="pill p-bad">Email Não Verif.</span>'}</div>
+            <div class="row">${flagsHtml}</div>
+          </div>
+          <div class="row" style="gap:10px;">
+            <span>Valor Cashout: <strong class="mono c-ok" style="font-size:15px;">${esc(w.amountXno)} XNO</strong> <span class="muted mono">(${esc(w.amountMxc)} MXC)</span></span>
+            <span>Reconciliação: <strong class="mono ${deltaOk ? 'c-ok' : 'c-bad'}">Δ ${Number(rec.mathCheckDeltaMxc).toFixed(2)} MXC ${deltaOk ? '(EXATA)' : '(DIVERGÊNCIA!)'}</strong></span>
+          </div>
+          <div class="row nowrap" style="gap:5px;">
+            <span class="muted">Destino:</span>
+            <code class="mono" style="font-size:11px;overflow-wrap:anywhere;">${esc(w.destination)}</code>
+            <button class="btn-xs" id="btn-cp-dest" data-cp="${esc(w.destination)}">Copiar Endereço</button>
+            <button class="btn-xs" id="btn-cp-amt" data-cp="${esc(w.amountXno)}">Copiar XNO</button>
+          </div>
+        </div>
+
+        <div style="display:grid;gap:5px;border-left:1px solid var(--border);padding-left:10px;">
+          ${dec?.locked ? `<div class="pill p-info">Já processado no servidor (${esc(dec.decision)} ${esc(dec.txHash || dec.reason || '')})</div>` : `
+            <input id="inp-tx" type="text" placeholder="${esc(T('txPh'))}" value="${esc(dec?.txHash || '')}" />
+            <div class="row">
+              <button class="btn-xs btn-pri" id="btn-app" style="flex:1;height:25px;">${esc(T('approve'))}</button>
+              <button class="btn-xs" id="btn-clr" title="${esc(T('reset'))}">Limpar</button>
+            </div>
+            <div class="row">
+              <input id="inp-rsn" type="text" placeholder="${esc(T('reasonPh'))}" value="${esc(dec?.reason || '')}" style="flex:1;" />
+              <button class="btn-xs btn-bad" id="btn-rej" style="height:25px;">${esc(T('reject'))}</button>
+            </div>
+          `}
+        </div>
+      </div>
+
+      <div class="kgrid">
+        <div class="kc"><div class="kc-l">Cash-In Crypto (${it.cashIn.totals.depositsCount}x)</div><div class="kc-v c-info">${esc(it.cashIn.totals.totalDepositedXno)} XNO</div><div class="kc-s">${esc(it.cashIn.totals.totalDepositedMxc)} MXC</div></div>
+        <div class="kc"><div class="kc-l">Créditos Manuais / Estornos</div><div class="kc-v">${esc(it.cashIn.totals.totalManualCreditsMxc)} MXC</div><div class="kc-s">${it.cashIn.manualAdjustments.length} lançamento(s)</div></div>
+        <div class="kc"><div class="kc-l">Total Apostado REAL</div><div class="kc-v">${Number(rec.totalWageredRealMxc).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} MXC</div><div class="kc-s">${it.howEarned.totalRealRoundsCount} rodadas</div></div>
+        <div class="kc"><div class="kc-l">Lucro Líquido em Jogos</div><div class="kc-v ${rec.netGamingProfitMxc >= 0 ? 'c-ok' : 'c-bad'}">${Number(rec.netGamingProfitMxc) >= 0 ? '+' : ''}${Number(rec.netGamingProfitMxc).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} MXC</div><div class="kc-s">RTP Jogador: ${rec.playerRtpPercent}%</div></div>
+        <div class="kc"><div class="kc-l">Saques Anteriores Conf.</div><div class="kc-v">${esc(it.cashIn.totals.previousConfirmedCashoutsXno)} XNO</div><div class="kc-s">${esc(it.cashIn.totals.previousConfirmedCashoutsMxc)} MXC</div></div>
+        <div class="kc"><div class="kc-l">Saldo Atual na Conta</div><div class="kc-v c-ok">${esc(u.currentRealBalanceMxc)} MXC</div><div class="kc-s">${esc(u.currentRealBalanceXno)} XNO · ${u.accountAgeHours}h conta</div></div>
+      </div>
+
+      <div class="pane">
+        <div class="subtabs" id="stabs">
+          ${['cashin', 'games', 'rounds', 'ledger'].map((k) => `<button class="st-btn${activeSubTab === k ? ' on' : ''}" data-st="${k}">${esc(TXT[lang].subtabs[k])}${k === 'rounds' ? ` (${it.howEarned.rounds.length}${it.howEarned.roundsTruncated ? '+' : ''})` : ''}</button>`).join('')}
+        </div>
+        <div id="st-body" class="tbl-wrap"></div>
+      </div>
+    `;
+
+    $('btn-cp-dest')?.addEventListener('click', (e) => navigator.clipboard.writeText(e.target.dataset.cp));
+    $('btn-cp-amt')?.addEventListener('click', (e) => navigator.clipboard.writeText(e.target.dataset.cp));
+    $('btn-app')?.addEventListener('click', () => {
+      const txHash = $('inp-tx').value.trim().toUpperCase();
+      if (!/^[0-9A-F]{64}$/.test(txHash)) return alert('TX Hash inválido: informe os 64 caracteres hexadecimais da transação enviada pela sua Cold Wallet.');
+      decisions[w.id] = { withdrawalId: w.id, decision: 'APPROVE', txHash, decidedAt: new Date().toISOString() };
+      renderAll();
+    });
+    $('btn-rej')?.addEventListener('click', () => {
+      const reason = $('inp-rsn').value.trim();
+      if (!reason) return alert('Informe o motivo da recusa.');
+      decisions[w.id] = { withdrawalId: w.id, decision: 'REJECT', reason, decidedAt: new Date().toISOString() };
+      renderAll();
+    });
+    $('btn-clr')?.addEventListener('click', () => { delete decisions[w.id]; renderAll(); });
+    $('stabs').addEventListener('click', (e) => {
+      const b = e.target.closest('.st-btn[data-st]');
+      if (b) { activeSubTab = b.dataset.st; renderDetail(it); }
+    });
+
+    renderSubTab(it);
+  }
+
+  function renderSubTab(it) {
+    const box = $('st-body');
+    if (activeSubTab === 'cashin') {
+      box.innerHTML = `
+        <div style="padding:8px;display:grid;gap:10px;">
+          <h3 style="font-size:11px;text-transform:uppercase;color:var(--text-2);">Depósitos On-Chain Nano (${it.cashIn.deposits.length})</h3>
+          <table><thead><tr><th>Data</th><th class="num">XNO</th><th class="num">Creditado MXC</th><th>Bloco (Hash)</th></tr></thead>
+          <tbody>${it.cashIn.deposits.length ? it.cashIn.deposits.map((d) => `<tr><td class="mono muted">${esc(d.createdAt.slice(0, 19).replace('T', ' '))}</td><td class="num c-ok">${esc(d.amountXno)}</td><td class="num">${esc(d.creditedMxc)}</td><td class="mono">${esc(d.block)}</td></tr>`).join('') : '<tr><td colspan="4" class="muted" style="text-align:center;padding:10px;">Nenhum depósito on-chain encontrado!</td></tr>'}</tbody></table>
+
+          <h3 style="font-size:11px;text-transform:uppercase;color:var(--text-2);margin-top:6px;">Ajustes Manuais / Estornos (${it.cashIn.manualAdjustments.length})</h3>
+          <table><thead><tr><th>Data</th><th>Evento</th><th class="num">Delta MXC</th><th class="num">Saldo Após</th></tr></thead>
+          <tbody>${it.cashIn.manualAdjustments.length ? it.cashIn.manualAdjustments.map((m) => `<tr><td class="mono muted">${esc(m.createdAt.slice(0, 19).replace('T', ' '))}</td><td>${esc(m.eventType)}</td><td class="num">${esc(m.deltaMxc)}</td><td class="num">${esc(m.balanceAfterMxc)}</td></tr>`).join('') : '<tr><td colspan="4" class="muted" style="text-align:center;padding:10px;">Nenhum crédito manual.</td></tr>'}</tbody></table>
+        </div>`;
+    } else if (activeSubTab === 'games') {
+      box.innerHTML = `
+        <div style="padding:8px;display:grid;gap:10px;">
+          <h3 style="font-size:11px;text-transform:uppercase;color:var(--text-2);">Resumo por Jogo em Saldo REAL</h3>
+          <table><thead><tr><th>Jogo</th><th class="num">Rodadas</th><th class="num">Apostado MXC</th><th class="num">Ganho MXC</th><th class="num">Líquido Jogador</th><th class="num">RTP %</th><th class="num">Maior Prêmio</th><th class="num">Maior Mult.</th></tr></thead>
+          <tbody>${it.howEarned.byGame.length ? it.howEarned.byGame.map((g) => `<tr><td><strong>${esc(g.gameType)}</strong></td><td class="num">${g.rounds}</td><td class="num">${esc(g.stakedMxc)}</td><td class="num">${esc(g.wonMxc)}</td><td class="num ${Number(g.netMxc) >= 0 ? 'c-ok' : 'c-bad'}">${esc(g.netMxc)}</td><td class="num">${g.rtpPercent}%</td><td class="num c-info">${esc(g.maxWinMxc)}</td><td class="num">${g.maxMultiplier}×</td></tr>`).join('') : '<tr><td colspan="8" class="muted" style="text-align:center;padding:10px;">Sem rodadas em modo REAL.</td></tr>'}</tbody></table>
+
+          <h3 style="font-size:11px;text-transform:uppercase;color:var(--text-2);margin-top:6px;">Top Maiores Vitórias REAL (Como ganhou o saldo)</h3>
+          <table><thead><tr><th>Data</th><th>Jogo</th><th class="num">Aposta</th><th class="num">Prêmio</th><th class="num">Mult.</th><th>Detalhe da Jogada</th><th>Server Seed</th></tr></thead>
+          <tbody>${it.howEarned.biggestWins.length ? it.howEarned.biggestWins.map((r) => `<tr><td class="mono muted">${esc(r.createdAt.slice(0, 19).replace('T', ' '))}</td><td>${esc(r.gameType)} <span class="muted">${esc(r.variant)}</span></td><td class="num">${esc(r.betMxc)}</td><td class="num c-ok">${esc(r.winMxc)}</td><td class="num">${r.multiplier}×</td><td class="mono">${esc(r.outcomeSummary)}</td><td class="mono muted clip">${esc(r.serverSeed)}</td></tr>`).join('') : '<tr><td colspan="7" class="muted" style="text-align:center;padding:10px;">Nenhuma vitória registrada.</td></tr>'}</tbody></table>
+        </div>`;
+    } else if (activeSubTab === 'rounds') {
+      box.innerHTML = `
+        <table>
+          <thead><tr><th>Data UTC</th><th>Jogo / Mesa</th><th class="num">Aposta MXC</th><th class="num">Retorno MXC</th><th class="num">Líquido</th><th class="num">Mult.</th><th>Como Conseguiu (Resultado)</th><th>Server Seed · Client Seed</th></tr></thead>
+          <tbody>${it.howEarned.rounds.length ? it.howEarned.rounds.map((r) => `<tr>
+            <td class="mono muted">${esc(r.createdAt.slice(0, 19).replace('T', ' '))}</td>
+            <td><strong>${esc(r.gameType)}</strong> <span class="muted">${esc(r.variant)}</span></td>
+            <td class="num">${esc(r.betMxc)}</td>
+            <td class="num ${Number(r.winMxc) > 0 ? 'c-ok' : 'muted'}">${esc(r.winMxc)}</td>
+            <td class="num ${Number(r.netMxc) > 0 ? 'c-ok' : Number(r.netMxc) < 0 ? 'c-bad' : 'muted'}">${esc(r.netMxc)}</td>
+            <td class="num">${r.multiplier}×</td>
+            <td class="mono">${esc(r.outcomeSummary)}</td>
+            <td class="mono muted clip" title="${esc(r.serverSeed + ' / ' + (r.clientSeed || ''))}">${esc(r.serverSeed.slice(0, 14))}… / ${esc((r.clientSeed || '–').slice(0, 10))}</td>
+          </tr>`).join('') : '<tr><td colspan="8" class="muted" style="text-align:center;padding:12px;">Sem rodadas REAL registradas.</td></tr>'}</tbody>
+        </table>`;
+    } else {
+      box.innerHTML = `
+        <table>
+          <thead><tr><th>Data UTC</th><th>Evento</th><th class="num">Delta MXC</th><th class="num">Saldo Antes</th><th class="num">Saldo Depois</th></tr></thead>
+          <tbody>${it.howEarned.ledger.length ? it.howEarned.ledger.map((l) => `<tr>
+            <td class="mono muted">${esc(l.createdAt.slice(0, 19).replace('T', ' '))}</td>
+            <td><strong>${esc(l.eventType)}</strong></td>
+            <td class="num ${Number(l.deltaMxc) >= 0 ? 'c-ok' : 'c-bad'}">${esc(l.deltaMxc)}</td>
+            <td class="num muted">${esc(l.balanceBeforeMxc)}</td>
+            <td class="num">${esc(l.balanceAfterMxc)}</td>
+          </tr>`).join('') : '<tr><td colspan="5" class="muted" style="text-align:center;padding:12px;">Sem lançamentos REAL.</td></tr>'}</tbody>
+        </table>`;
+    }
+  }
+
+  $('btn-export').addEventListener('click', () => {
+    if (!batch) return;
+    const outDecisions = Object.values(decisions).filter((d) => !d.locked && (d.decision === 'APPROVE' || d.decision === 'REJECT'));
+    if (!outDecisions.length) { alert('Nenhuma decisão nova (Aprovar ou Recusar) marcada ainda.'); return; }
+    const payload = {
+      schemaVersion: 'matrix-cold-settlement-v1',
+      batchId: batch.batchId,
+      exportedAt: new Date().toISOString(),
+      decisions: outDecisions.map(({ withdrawalId, decision, txHash, reason, decidedAt }) => ({
+        withdrawalId, decision, ...(txHash ? { txHash } : {}), ...(reason ? { reason } : {}), decidedAt,
+      })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `settlement-${batch.dateFilter || new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  });
+})();
+</script>
+</body>
+</html>

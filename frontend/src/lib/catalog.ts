@@ -1,15 +1,14 @@
+import { DEFAULT_LOCALE, type Locale } from './i18n/types';
+
 export type GameGroup = 'mesa' | 'instantaneo' | 'slots';
 export type GameId = 'mines' | 'blackjack' | 'roulette' | 'slots' | 'crash' | 'plinko';
 
 export interface CatalogTable {
-  /** Identificador na URL: /games/<jogo>/<id> */
   id: string;
   game: GameId;
   name: string;
   href: string;
-  /** Capa sem extensão: `${art}.webp` (1200×900) e `${art}-sm.webp` (600×450). */
   art: string;
-  /** O que distingue esta mesa das outras do mesmo jogo. */
   blurb: string;
 }
 
@@ -17,34 +16,91 @@ export interface CatalogGame {
   id: GameId;
   name: string;
   group: GameGroup;
-  /** Cor de destaque do jogo, a mesma usada na tela da mesa. */
   accent: string;
   description: string;
   detail: string;
   variants: CatalogTable[];
 }
 
-export const groups: { id: GameGroup; label: string }[] = [
-  { id: 'instantaneo', label: 'Instantâneos' },
-  { id: 'mesa', label: 'Mesa' },
-  { id: 'slots', label: 'Caça-níqueis' },
-];
+export function getGroups(locale: Locale = DEFAULT_LOCALE): { id: GameGroup; label: string }[] {
+  return locale === 'pt-BR'
+    ? [
+        { id: 'instantaneo', label: 'Instantâneos' },
+        { id: 'mesa', label: 'Mesa' },
+        { id: 'slots', label: 'Caça-níqueis' },
+      ]
+    : [
+        { id: 'instantaneo', label: 'Instant' },
+        { id: 'mesa', label: 'Table' },
+        { id: 'slots', label: 'Slots' },
+      ];
+}
 
 function game(
-  id: GameId, name: string, group: GameGroup, accent: string, description: string, detail: string,
-  tables: [id: string, name: string, blurb: string][],
+  id: GameId,
+  name: string,
+  group: GameGroup,
+  accent: string,
+  description: string,
+  detail: string,
+  tablesList: [id: string, name: string, blurb: string][]
 ): CatalogGame {
   return {
-    id, name, group, accent, description, detail,
-    variants: tables.map(([table, tableName, blurb]) => ({
-      id: table, game: id, name: tableName, blurb,
+    id,
+    name,
+    group,
+    accent,
+    description,
+    detail,
+    variants: tablesList.map(([table, tableName, blurb]) => ({
+      id: table,
+      game: id,
+      name: tableName,
+      blurb,
       href: `/games/${id}/${table}`,
       art: `/matrix/tables/${id}-${table}`,
     })),
   };
 }
 
-export const catalog: CatalogGame[] = [
+const CATALOG_EN: CatalogGame[] = [
+  game('mines', 'Mines', 'instantaneo', '#67ff93',
+    'Open safe tiles and cash out before uncovering a mine.', '5×5 grid, 1 to 24 mines', [
+      ['sentinel', 'Matrix Mines', 'Starts with 3 mines'],
+      ['highrisk', 'Sentinel High-Risk', 'Starts with 10 mines'],
+    ]),
+  game('blackjack', 'Blackjack', 'mesa', '#84ffa9',
+    'Get closer to 21 than the dealer without going over.', '6-deck shoe', [
+      ['classic', 'Classic Cyber-21', 'Single hand vs dealer'],
+      ['multihand', 'Multi-Hand Matrix', 'Up to 3 hands per round'],
+      ['surrender', "Neo's Surrender", 'Surrender and recover half'],
+    ]),
+  game('roulette', 'Roulette', 'mesa', '#ffc871',
+    'Pick numbers or outside groups and follow the ball on the wheel.', 'European, American & Speed', [
+      ['european', 'Zion European', 'Single zero'],
+      ['american', 'Agent American', 'Zero and double zero'],
+      ['speed', 'Trinity Speed', 'Single zero, fast spin'],
+    ]),
+  game('slots', 'Slots', 'slots', '#dbb0ff',
+    'Spin the reels and match symbols across paylines.', 'Progressive jackpot on every machine', [
+      ['red_pill', 'Red Pill / Blue Pill', '3 reels, 5 paylines'],
+      ['matrix_code', 'Matrix Code Stream', '5 reels, 20 paylines'],
+      ['oracle', 'The Oracle', 'Expanding wild & free spins'],
+      ['morpheus', 'Morpheus MegaWays', 'Cascades from 1× to 8×'],
+      ['cyber_fruits', 'Cyber Fruits', '5 reels, 20 paylines'],
+      ['neon_vault', 'Neon Vault', 'Master Key: highest line prize'],
+    ]),
+  game('crash', 'Crash', 'instantaneo', '#56e8fa',
+    'Cash out while the live multiplier climbs.', 'Manual or auto cashout', [
+      ['bullet_time', 'Bullet Time Crash', 'Cash out before crash'],
+    ]),
+  game('plinko', 'Plinko', 'instantaneo', '#ffd074',
+    'Set risk and drop the chip down toward multiplier slots.', 'Adjustable rows & risk', [
+      ['12_medium', 'Katakana Plinko', '8, 12 or 16 rows'],
+    ]),
+];
+
+const CATALOG_PT: CatalogGame[] = [
   game('mines', 'Mines', 'instantaneo', '#67ff93',
     'Abra casas seguras e retire o saldo da rodada antes de encontrar uma mina.', 'Grade 5×5, de 1 a 24 minas', [
       ['sentinel', 'Matrix Mines', 'Começa com 3 minas'],
@@ -81,41 +137,61 @@ export const catalog: CatalogGame[] = [
     ]),
 ];
 
-export const tables: CatalogTable[] = catalog.flatMap((item) => item.variants);
-const byHref = new Map(tables.map((table) => [table.href, table]));
-const byGame = new Map(catalog.map((item) => [item.id as string, item]));
+export function getCatalog(locale: Locale = DEFAULT_LOCALE): CatalogGame[] {
+  return locale === 'pt-BR' ? CATALOG_PT : CATALOG_EN;
+}
 
-export function tableByHref(href: string) {
-  return byHref.get(href);
+export function getTables(locale: Locale = DEFAULT_LOCALE): CatalogTable[] {
+  return getCatalog(locale).flatMap((item) => item.variants);
 }
-export function gameById(id: string) {
-  return byGame.get(id);
+
+export const groups = getGroups(DEFAULT_LOCALE);
+export const catalog = CATALOG_EN;
+export const tables: CatalogTable[] = CATALOG_EN.flatMap((item) => item.variants);
+
+export function tableByHref(href: string, locale: Locale = DEFAULT_LOCALE) {
+  return getTables(locale).find((table) => table.href === href);
 }
-/** Mesa de uma URL de jogo. Variantes livres do Plinko (ex.: 16_high) caem na mesa única do jogo. */
-export function tableFor(gameId: string, variant: string) {
-  const found = byGame.get(gameId);
+
+export function gameById(id: string, locale: Locale = DEFAULT_LOCALE) {
+  return getCatalog(locale).find((item) => item.id === id);
+}
+
+export function tableFor(gameId: string, variant: string, locale: Locale = DEFAULT_LOCALE) {
+  const found = gameById(gameId, locale);
   return found?.variants.find((table) => table.id === variant) ?? (found?.variants.length === 1 ? found.variants[0] : undefined);
 }
 
-const number = (value: number) => value.toLocaleString('pt-BR');
-
-/** Regra de pagamento ativa no servidor, em uma frase curta. Vazio enquanto o servidor não respondeu. */
-export function payoutFact(id: string, odds: Record<string, number>): string {
+export function payoutFact(id: string, odds: Record<string, number>, locale: Locale = DEFAULT_LOCALE): string {
   const value = odds[id];
   if (value === undefined) return '';
-  if (id === 'mines') return `Retorno teórico de ${number(value)}%`;
-  if (id === 'roulette') return `Número pleno devolve ${number(value)}×`;
-  if (id === 'blackjack') return `Blackjack natural devolve ${number(value)}×`;
-  if (id === 'crash') return `Multiplicador de até ${number(value)}×`;
-  return value === 100 ? 'Tabela de prêmios integral' : `Tabela de prêmios a ${number(value)}%`;
+  const fmt = (n: number) => n.toLocaleString(locale === 'pt-BR' ? 'pt-BR' : 'en-US');
+  if (locale === 'pt-BR') {
+    if (id === 'mines') return `Retorno teórico de ${fmt(value)}%`;
+    if (id === 'roulette') return `Número pleno devolve ${fmt(value)}×`;
+    if (id === 'blackjack') return `Blackjack natural devolve ${fmt(value)}×`;
+    if (id === 'crash') return `Multiplicador de até ${fmt(value)}×`;
+    return value === 100 ? 'Tabela de prêmios integral' : `Tabela de prêmios a ${fmt(value)}%`;
+  }
+  if (id === 'mines') return `Theoretical return ${fmt(value)}%`;
+  if (id === 'roulette') return `Straight-up pays ${fmt(value)}×`;
+  if (id === 'blackjack') return `Natural Blackjack pays ${fmt(value)}×`;
+  if (id === 'crash') return `Max multiplier ${fmt(value)}×`;
+  return value === 100 ? 'Full 100% paytable' : `Paytable scaled to ${fmt(value)}%`;
 }
 
-const labels: Record<string, string> = {
+const LABELS_EN: Record<string, string> = {
+  MINES: 'Mines', BLACKJACK: 'Blackjack', ROULETTE: 'Roulette', SLOTS: 'Slots', CRASH: 'Crash', PLINKO: 'Plinko',
+};
+const LABELS_PT: Record<string, string> = {
   MINES: 'Mines', BLACKJACK: 'Blackjack', ROULETTE: 'Roleta', SLOTS: 'Caça-níqueis', CRASH: 'Crash', PLINKO: 'Plinko',
 };
-export function gameLabel(gameType: string) {
-  return labels[gameType.toUpperCase()] ?? gameType;
+
+export function gameLabel(gameType: string, locale: Locale = DEFAULT_LOCALE) {
+  const map = locale === 'pt-BR' ? LABELS_PT : LABELS_EN;
+  return map[gameType.toUpperCase()] ?? gameType;
 }
+
 export function gameHref(gameType: string) {
-  return byGame.get(gameType.toLowerCase())?.variants[0].href ?? '/lobby';
+  return CATALOG_EN.find((item) => item.id === gameType.toLowerCase())?.variants[0].href ?? '/lobby';
 }

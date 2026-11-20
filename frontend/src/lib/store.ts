@@ -2,6 +2,8 @@ import haptics from './haptics';
 import { create } from 'zustand';
 import apiRequest, { ApiError, onSessionEnd } from './api';
 import sounds from './sound';
+import { getClientLocale } from './i18n/client-locale';
+import { dictionaries } from './i18n/dictionaries';
 
 export interface UserPreferences {
   theme: string;
@@ -453,9 +455,10 @@ onSessionEnd((reason, token) => {
   if (state.token !== token) return;
   if (typeof window !== 'undefined') localStorage.removeItem('matrix_auth_token');
   useCasinoStore.setState({ token: null, user: null, realBalance: 0, demoBalance: 1000000 });
+  const d = dictionaries[getClientLocale()].storeToasts;
   state.addToast({
     type: 'error',
-    title: reason === 'blocked' ? 'Conta bloqueada' : 'Sessão encerrada',
-    message: reason === 'blocked' ? 'Fale com o suporte para saber o motivo.' : 'Entre de novo para continuar.',
+    title: reason === 'blocked' ? d.blockedTitle : d.revokedTitle,
+    message: reason === 'blocked' ? d.blockedMsg : d.revokedMsg,
   });
 });

@@ -1,6 +1,21 @@
 # Histórico de versões
 
-As versões seguem a numeração usada nas entregas do projeto. Cada versão publicada tem uma tag no git (`v3.0`, `v5.0`, `v6.0`, `v7.0`, `v8.0`, `v8.1`). O que ainda falta fazer está no [roteiro](docs/roteiro.md).
+As versões seguem a numeração usada nas entregas do projeto. Cada versão publicada tem uma tag no git (`v3.0`, `v5.0`, `v6.0`, `v7.0`, `v8.0`, `v8.1`, `v8.2`). O que ainda falta fazer está no [roteiro](docs/roteiro.md).
+
+## 8.2 (20/11/2026)
+
+### Admin v2 Minimalista (`/admin2.html`)
+- **Painel compacto (`admin2.html`):** tabelas densas com aproveitamento máximo de tela, seletor de tema **Claro/Escuro**, filtro rápido **LIVE**, aba dedicada **Caixa Nano / Cold Wallet** e links integrados no portal admin.
+
+### Custódia Cold Wallet e Auditoria Forense de Saques (até 24h)
+- **`PENDING_AUDIT` e schema (`backend/prisma/schema.prisma`, `backend/src/modules/nano/cashier.ts`):** saques em XNO entram por padrão em `PENDING_AUDIT` (`payoutMode: COLD_WALLET`) sem disparo automático de carteira quente, respeitando janela de auditoria de até 24 horas.
+- **Exportação diária `.json` e Settlement (`backend/src/modules/nano/cashout-audit.service.ts`, `temp-admin.router.ts`):** geração de lote `matrix-cold-cashout-v1` com `integritySha256`, aportes Cash-In on-chain, ajustes manuais, reconciliação matemática (`mathCheckDeltaMxc`), todas as jogadas reais/sementes, livro-razão, `riskFlags` e `nanoPaymentUri`. Importação de `settlement.json` com aprovação ou recusa e estorno atômico em MXC (`WITHDRAW_REFUND`) + avisos por e-mail.
+- **Ferramenta Offline (`tools/cold-wallet-reviewer.html`):** aplicativo HTML único 100% offline para notebook (também disponível em `/cold-wallet-reviewer.html`) com validação `SHA-256` em JS puro, QR Code Nano SVG nativo, inspeção por abas, tema Claro/Escuro, EN/PT e exportação de `settlement.json`.
+
+### Diretrizes 24h, LGPD/GDPR, Suporte e Bilinguismo EN/PT-BR
+- **Transparência e Conformidade:** `/disclaimer` atualizado com regras de custódia Cold Wallet e prazo de até 24h; `/lgpd` atualizado com DPO, bases legais LGPD/GDPR e inventário de cookies; `/suporte` com SLAs, tópicos pré-preenchidos e alerta anti-phishing.
+- **Site 100% Bilíngue (`backend/src/modules/geo/geo.router.ts`, `frontend/src/lib/i18n/`):** inglês (`en`) como padrão global; português (`pt-BR`) carregado somente por geolocalização IP offline (`geoip-lite`) em países lusófonos ou seleção manual salva no cookie `xcm_lang` (sem usar `Accept-Language`). Tradução completa do lobby, carteira, histórico, ranking, conta, modal Provably Fair e todos os 6 jogos.
+- **Padronização de versão:** atualização para **v8.2 / 8.2.0** no backend, frontend, painéis admin, ferramenta offline e documentação.
 
 ## 8.1 (20/11/2026)
 

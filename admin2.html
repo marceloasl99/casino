@@ -1,0 +1,3233 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark" data-density="compact">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>xCyber MatriX v8.2 · Admin v2 Minimalista</title>
+  <script>
+    (function () {
+      try {
+        var savedTheme = localStorage.getItem('matrix_admin2_theme');
+        var theme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'dark';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+        var savedDensity = localStorage.getItem('matrix_admin2_density');
+        if (savedDensity === 'ultra' || savedDensity === 'compact') {
+          document.documentElement.dataset.density = savedDensity;
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --th-pad: 4px 6px;
+      --td-pad: 3px 6px;
+      --tbl-fs: 11.5px;
+      --ctrl-h: 24px;
+      --radius: 4px;
+    }
+    html[data-density="ultra"] {
+      --th-pad: 3px 5px;
+      --td-pad: 2px 5px;
+      --tbl-fs: 11px;
+      --ctrl-h: 22px;
+    }
+
+    /* ── DARK THEME (NEUTRAL TECHNICAL OBSIDIAN) ── */
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0b0d10;
+      --surface: #111419;
+      --surface-2: #161a21;
+      --surface-3: #1c222b;
+      --surface-hover: #1e2530;
+      --zebra: rgba(255, 255, 255, 0.02);
+      --border: #232a35;
+      --border-strong: #343f4f;
+      --text: #e6ebf2;
+      --text-2: #9ba6b5;
+      --muted: #6c7788;
+      --input-bg: #090b0e;
+      --accent: #22c55e;
+      --accent-ink: #4ade80;
+      --accent-bg: rgba(34, 197, 94, 0.13);
+      --info: #38bdf8;
+      --info-bg: rgba(56, 189, 248, 0.13);
+      --warn: #eab308;
+      --warn-bg: rgba(234, 179, 8, 0.13);
+      --danger: #f43f5e;
+      --danger-bg: rgba(244, 63, 94, 0.13);
+      --sim: #f97316;
+      --sim-bg: rgba(249, 115, 22, 0.13);
+      --selected-bg: rgba(34, 197, 94, 0.09);
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    /* ── LIGHT THEME (CRISP EDITORIAL SLATE/PAPER) ── */
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #edf1f5;
+      --surface: #ffffff;
+      --surface-2: #f6f8fb;
+      --surface-3: #e9eff6;
+      --surface-hover: #e7eef7;
+      --zebra: rgba(15, 23, 42, 0.026);
+      --border: #d5dde7;
+      --border-strong: #aebbc9;
+      --text: #0f172a;
+      --text-2: #334155;
+      --muted: #64748b;
+      --input-bg: #ffffff;
+      --accent: #15803d;
+      --accent-ink: #166534;
+      --accent-bg: rgba(21, 128, 61, 0.10);
+      --info: #0369a1;
+      --info-bg: rgba(3, 105, 161, 0.10);
+      --warn: #a16207;
+      --warn-bg: rgba(161, 98, 7, 0.11);
+      --danger: #be123c;
+      --danger-bg: rgba(190, 18, 60, 0.10);
+      --sim: #c2410c;
+      --sim-bg: rgba(194, 65, 12, 0.10);
+      --selected-bg: rgba(21, 128, 61, 0.08);
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      line-height: 1.32;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    /* ── THIN ENV / ACCESS BANNER ── */
+    .env-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 3px 10px;
+      font-size: 11px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-2);
+      flex-shrink: 0;
+    }
+    .env-banner.show { display: flex; }
+    .env-banner.warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+    .env-banner.dev { background: var(--danger-bg); color: var(--danger); border-color: var(--danger); }
+    .env-banner.sim { background: var(--sim-bg); color: var(--sim); border-color: var(--sim); }
+
+    /* ── SLIM TOP TELEMETRY BAR (36px) ── */
+    .topbar {
+      height: 36px;
+      padding: 0 10px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .tb-brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .tb-brand strong { font-size: 12.5px; letter-spacing: .02em; font-weight: 800; }
+    .tb-brand .vtag {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+    }
+
+    .tb-ticker {
+      display: flex;
+      align-items: center;
+      flex: 1;
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      margin: 0 4px;
+    }
+    .tb-ticker::-webkit-scrollbar { display: none; }
+    .tk {
+      display: flex;
+      flex-direction: column;
+      padding: 2px 9px;
+      border-right: 1px solid var(--border);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .tk:last-child { border-right: none; }
+    .tk-l { font-size: 9px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); line-height: 1.05; }
+    .tk-v { font-family: var(--mono); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); line-height: 1.2; }
+    .tk.hi .tk-v { color: var(--accent-ink); }
+
+    .tb-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+
+    /* ── WORKSPACE SPLIT (LEFT LIVE RAIL + RIGHT TABS) ── */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 276px minmax(0, 1fr);
+    }
+    .workspace.side-exp { grid-template-columns: 440px minmax(0, 1fr); }
+    .workspace.side-col { grid-template-columns: 32px minmax(0, 1fr); }
+
+    /* ── LEFT RAIL (LIVE CLIENTS) ── */
+    .rail {
+      background: var(--surface);
+      border-right: 1px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .workspace.side-col .rail-body { display: none; }
+    .workspace.side-col .rail-head {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      height: 100%;
+      padding: 8px 4px;
+      justify-content: flex-end;
+      border-bottom: none;
+    }
+    .rail-head {
+      height: 30px;
+      padding: 0 7px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .rail-title {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--text-2);
+    }
+    .rail-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .rail-kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+      flex-shrink: 0;
+    }
+    .rk { padding: 4px 6px; border-right: 1px solid var(--border); }
+    .rk:last-child { border-right: none; }
+    .rk-l { font-size: 9px; text-transform: uppercase; color: var(--muted); }
+    .rk-v { font-family: var(--mono); font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    .rail-controls {
+      padding: 5px 6px;
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .rail-chips { display: flex; flex-wrap: wrap; gap: 3px; }
+    .chip {
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip:hover { color: var(--text); border-color: var(--border-strong); }
+    .chip[aria-pressed="true"] {
+      background: var(--accent-bg);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+    .rail-list { flex: 1; min-height: 0; overflow-y: auto; }
+    .cli {
+      padding: 5px 7px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      display: grid;
+      gap: 2px;
+      transition: background .08s;
+    }
+    .cli:nth-child(even) { background: var(--zebra); }
+    .cli:hover { background: var(--surface-hover); }
+    .cli.selected {
+      background: var(--selected-bg);
+      box-shadow: inset 2.5px 0 0 var(--accent);
+    }
+    .cli-r1 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 11.5px;
+    }
+    .cli-name { font-weight: 700; display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cli-meta { font-family: var(--mono); font-size: 10.5px; font-variant-numeric: tabular-nums; color: var(--text-2); white-space: nowrap; }
+    .cli-r2 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 10.5px;
+      color: var(--text-2);
+    }
+    .cli-act { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+    .cli-exp {
+      display: none;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+      margin-top: 3px;
+      padding-top: 3px;
+      border-top: 1px dashed var(--border);
+      font-family: var(--mono);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+    .workspace.side-exp .cli-exp { display: grid; }
+    .cli-exp span { display: block; font-size: 8.5px; text-transform: uppercase; color: var(--muted); }
+
+    .rail-foot {
+      height: 22px;
+      padding: 0 7px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 10px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    /* ── MAIN WORKSPACE + TABS ── */
+    .main-col {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .tabs-bar {
+      height: 30px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border-strong);
+      padding: 0 8px;
+      display: flex;
+      align-items: stretch;
+      gap: 2px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      flex-shrink: 0;
+    }
+    .tabs-bar::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0 9px;
+      border: none;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      height: 100%;
+      min-height: 0;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn:hover { color: var(--text); background: var(--surface-2); }
+    .tab-btn.active {
+      color: var(--text);
+      border-bottom-color: var(--accent);
+      background: var(--surface-2);
+      font-weight: 700;
+    }
+    .tab-k { font-family: var(--mono); font-size: 9.5px; color: var(--muted); opacity: .7; }
+    .tab-c {
+      font-family: var(--mono);
+      font-size: 9.5px;
+      padding: 0 4px;
+      border-radius: 2px;
+      background: var(--surface-3);
+      color: var(--text-2);
+    }
+
+    .tab-panels {
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+    }
+    .tab-panel {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      flex-direction: column;
+      gap: 6px;
+      overflow: hidden;
+    }
+    .tab-panel.active { display: flex; }
+
+    /* ── PANELS, KPI MATRIX & GRIDS ── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .kcell {
+      padding: 5px 8px;
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      min-width: 0;
+    }
+    .kcell:nth-child(6n) { border-right: none; }
+    .kcell:nth-child(n+7) { border-bottom: none; }
+    .kcell.hi { background: var(--selected-bg); }
+    .kcell-l { font-size: 9.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kcell-v { font-family: var(--mono); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 1px; white-space: nowrap; }
+    .kcell-s { font-family: var(--mono); font-size: 10px; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .pane {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .pane-head {
+      padding: 4px 8px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+      min-height: 27px;
+    }
+    .pane-head h2, .pane-head h3 {
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pane-body {
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 0;
+      overflow: auto;
+    }
+    .pane-toolbar {
+      padding: 4px 8px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; min-height: 0; }
+    .g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; min-height: 0; }
+    .g-split-live { display: grid; grid-template-columns: minmax(0, 1.78fr) minmax(0, 1fr); gap: 6px; min-height: 0; }
+    .g-banca { display: grid; grid-template-columns: 340px minmax(0, 0.96fr) minmax(0, 1.04fr); gap: 6px; flex: 1; min-height: 0; }
+    .grow-1 { flex: 1; min-height: 0; }
+
+    /* ── ULTRA-DENSE TABLES ── */
+    .tbl-wrap {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      background: var(--surface);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--tbl-fs);
+      line-height: 1.24;
+      font-variant-numeric: tabular-nums;
+    }
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      text-align: left;
+      padding: var(--th-pad);
+      border-bottom: 1px solid var(--border-strong);
+      white-space: nowrap;
+      user-select: none;
+    }
+    thead th.num, tbody td.num, tfoot td.num { text-align: right; font-family: var(--mono); white-space: nowrap; }
+    thead th.sortable { cursor: pointer; }
+    thead th.sortable:hover { color: var(--text); }
+    thead th.sort-asc::after { content: " ▲"; font-size: 8px; color: var(--accent-ink); }
+    thead th.sort-desc::after { content: " ▼"; font-size: 8px; color: var(--accent-ink); }
+    tbody tr { border-bottom: 1px solid var(--border); }
+    tbody tr:nth-child(even) { background: var(--zebra); }
+    tbody tr:hover { background: var(--surface-hover); }
+    tbody tr.row-sel { background: var(--selected-bg); }
+    tbody td { padding: var(--td-pad); vertical-align: middle; }
+    tfoot td {
+      position: sticky;
+      bottom: 0;
+      z-index: 2;
+      background: var(--surface-2);
+      border-top: 1px solid var(--border-strong);
+      padding: var(--th-pad);
+      font-weight: 700;
+      font-size: var(--tbl-fs);
+    }
+    .clip { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .empty-td { text-align: center; color: var(--muted); padding: 14px 8px !important; }
+    .mini-tbl { font-size: 10.5px; }
+    .mini-tbl thead th { padding: 3px 4px; font-size: 9px; }
+    .mini-tbl tbody td { padding: 2px 4px; }
+
+    /* ── FORM CONTROLS & BUTTONS ── */
+    input, select {
+      background: var(--input-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 0 6px;
+      height: var(--ctrl-h);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    input[type="checkbox"] { width: auto; height: auto; accent-color: var(--accent); cursor: pointer; }
+    input:focus, select:focus, button:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+
+    button, .btn-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: var(--ctrl-h);
+      padding: 0 7px;
+      border-radius: 3px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+    button:hover, .btn-link:hover { background: var(--surface-3); border-color: var(--muted); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    button.btn-xs { height: 20px; padding: 0 5px; font-size: 10px; }
+    button.btn-pri { background: var(--accent-bg); border-color: var(--accent); color: var(--accent-ink); }
+    button.btn-pri:hover { filter: brightness(1.12); }
+    button.btn-info { background: var(--info-bg); border-color: var(--info); color: var(--info); }
+    button.btn-warn { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+    button.btn-danger { background: var(--danger-bg); border-color: var(--danger); color: var(--danger); }
+    button.btn-sim { background: var(--sim-bg); border-color: var(--sim); color: var(--sim); }
+
+    /* ── BADGES & DOTS ── */
+    .dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; background: currentColor; flex-shrink: 0; }
+    .dot.pulse { animation: pulse 1.6s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .28; } }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .p-ok { background: var(--accent-bg); color: var(--accent-ink); border-color: rgba(34, 197, 94, 0.35); }
+    .p-info { background: var(--info-bg); color: var(--info); border-color: rgba(56, 189, 248, 0.35); }
+    .p-warn { background: var(--warn-bg); color: var(--warn); border-color: rgba(234, 179, 8, 0.35); }
+    .p-bad { background: var(--danger-bg); color: var(--danger); border-color: rgba(244, 63, 94, 0.35); }
+    .p-sim { background: var(--sim-bg); color: var(--sim); border-color: rgba(249, 115, 22, 0.35); }
+    .p-mute { background: var(--surface-3); color: var(--muted); border-color: var(--border); }
+
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted); }
+    .c-ok { color: var(--accent-ink); }
+    .c-info { color: var(--info); }
+    .c-warn { color: var(--warn); }
+    .c-bad { color: var(--danger); }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    .nowrap { flex-wrap: nowrap; }
+    .between { justify-content: space-between; }
+    .sub { display: block; font-size: 10px; color: var(--muted); font-family: var(--mono); }
+    .lbl-inline { display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: var(--muted); }
+    .hr { border: none; border-top: 1px solid var(--border); margin: 2px 0; }
+
+    .fgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 5px; }
+    .kv-table td { padding: 3px 6px; }
+    .kv-table td:first-child { color: var(--muted); font-size: 10.5px; width: 42%; }
+    .kv-table td:last-child { font-family: var(--mono); text-align: right; font-weight: 600; }
+
+    .prog { height: 4px; background: var(--surface-3); border-radius: 2px; overflow: hidden; }
+    .prog > i { display: block; height: 100%; background: var(--accent); transition: width .25s; }
+
+    .rate-box { display: inline-flex; align-items: center; gap: 2px; }
+    .rate-inp { width: 52px; height: 21px !important; text-align: right; font-weight: 700; padding: 0 4px !important; }
+
+    dialog.sheet {
+      margin: auto;
+      width: min(100% - 20px, 840px);
+      max-height: 90vh;
+      overflow: auto;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 12px;
+      box-shadow: var(--shadow);
+    }
+    dialog.sheet::backdrop { background: rgba(0, 0, 0, 0.65); }
+    .facts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 6px 10px;
+      padding: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      margin: 8px 0;
+    }
+    .facts dt { font-size: 9.5px; text-transform: uppercase; color: var(--muted); }
+    .facts dd { font-family: var(--mono); font-size: 11px; overflow-wrap: anywhere; }
+    .sheet-sec { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); display: grid; gap: 6px; }
+    .sheet-sec h4 { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
+    .mail-pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+      max-height: 360px;
+      overflow: auto;
+      margin-top: 6px;
+    }
+
+    #toasts {
+      position: fixed;
+      bottom: 10px;
+      right: 10px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      pointer-events: none;
+    }
+    .toast {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-left: 3px solid var(--accent);
+      border-radius: 4px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      box-shadow: var(--shadow);
+      max-width: 340px;
+      overflow-wrap: anywhere;
+      pointer-events: auto;
+    }
+    .toast.err { border-left-color: var(--danger); color: var(--danger); }
+    .toast.wrn { border-left-color: var(--warn); color: var(--warn); }
+    .toast.inf { border-left-color: var(--info); color: var(--info); }
+
+    .spin { display: inline-block; width: 10px; height: 10px; border: 1.5px solid var(--border-strong); border-top-color: var(--accent); border-radius: 50%; animation: sp .6s linear infinite; }
+    @keyframes sp { to { transform: rotate(360deg); } }
+    #btn-refresh .spin { display: none; }
+    #btn-refresh.loading .spin { display: inline-block; }
+
+    @media (max-width: 1180px) {
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .kcell:nth-child(6n) { border-right: 1px solid var(--border); }
+      .kcell:nth-child(3n) { border-right: none; }
+      .kcell:nth-child(n+7) { border-bottom: 1px solid var(--border); }
+      .kcell:nth-child(n+10) { border-bottom: none; }
+      .g-banca, .g3, .g2, .g-split-live { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 980px) {
+      html, body { height: auto; overflow: auto; }
+      .app-shell { height: auto; overflow: visible; }
+      .workspace, .workspace.side-exp, .workspace.side-col { grid-template-columns: 1fr; }
+      .rail { max-height: 320px; border-right: none; border-bottom: 1px solid var(--border-strong); }
+      .tab-panels, .tab-panel, .pane, .tbl-wrap { overflow: visible; }
+      .topbar { height: auto; flex-wrap: wrap; padding: 5px 8px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- Thin Conditional Status / Access Strip -->
+  <div id="env-banner" class="env-banner">
+    <div id="env-banner-msg" class="row"></div>
+    <div id="env-banner-act" class="row"></div>
+  </div>
+
+  <!-- Slim Full-Width Topbar (36px) -->
+  <header class="topbar">
+    <div class="tb-brand">
+      <strong>xCyber MatriX</strong>
+      <span class="vtag">ADMIN v2 · v8.2</span>
+      <span id="hdr-mode" class="pill p-mute"><span class="dot"></span> …</span>
+      <span id="hdr-real" class="pill p-mute">REAL …</span>
+      <span id="hdr-ver" class="vtag" title="Versão da engine">…</span>
+    </div>
+
+    <div class="tb-ticker" title="Telemetria em tempo real">
+      <div class="tk"><span class="tk-l">Caixa Total</span><span class="tk-v" id="tk-collected">–</span></div>
+      <div class="tk"><span class="tk-l">Prêmios</span><span class="tk-v" id="tk-pool">–</span></div>
+      <div class="tk hi"><span class="tk-l">Livre p/ Apostas</span><span class="tk-v" id="tk-free">–</span></div>
+      <div class="tk"><span class="tk-l">Reservado</span><span class="tk-v" id="tk-reserved">–</span></div>
+      <div class="tk"><span class="tk-l">Teto / Rod.</span><span class="tk-v" id="tk-limit">–</span></div>
+      <div class="tk"><span class="tk-l">Retido</span><span class="tk-v" id="tk-retained">–</span></div>
+      <div class="tk"><span class="tk-l">Jackpot</span><span class="tk-v" id="tk-jackpot">–</span></div>
+      <div class="tk"><span class="tk-l">Saldos Jog.</span><span class="tk-v" id="tk-players">–</span></div>
+      <div class="tk"><span class="tk-l">RTP Real</span><span class="tk-v" id="tk-rtp">–</span></div>
+    </div>
+
+    <div class="tb-actions">
+      <button id="btn-live-poll" class="btn-xs btn-pri" title="Alternar atualização automática a cada 5s"><span class="dot pulse"></span> 5s</button>
+      <button id="btn-refresh" class="btn-xs" title="Atualizar tudo agora (Atalho: R)"><span class="spin"></span>↻</button>
+      <button id="btn-density" class="btn-xs" title="Alternar densidade das tabelas (Compacto / Ultra)">Ultra</button>
+      <button id="btn-theme" class="btn-xs" title="Alternar tema Claro / Escuro (Atalho: T)">☀ Claro</button>
+      <button id="btn-api-pop" class="btn-xs" title="Configurar URL da API">API</button>
+      <a href="/admin.html" class="btn-link" style="height:22px;padding:0 6px;font-size:10.5px;" title="Abrir painel clássico (/admin.html)">Clássico ↗</a>
+    </div>
+  </header>
+
+  <div id="api-bar" class="env-banner">
+    <div class="row">
+      <span class="muted">Endpoint API:</span>
+      <input id="api-base" type="text" style="width:240px;height:20px;" placeholder="http://127.0.0.1" />
+      <button class="btn-xs btn-pri" id="btn-api-apply">Aplicar &amp; Recarregar</button>
+    </div>
+    <button class="btn-xs" id="btn-api-close">✕</button>
+  </div>
+
+  <!-- Main 2-Column FullHD Shell -->
+  <div class="workspace" id="workspace">
+
+    <!-- LEFT RAIL: LIVE CLIENTS -->
+    <aside class="rail" aria-label="Clientes em tempo real">
+      <div class="rail-head">
+        <span class="rail-title"><span class="dot c-ok pulse"></span> LIVE <span class="tab-c" id="side-online-badge">0/0</span></span>
+        <div class="row nowrap" style="gap:3px;">
+          <button class="btn-xs" id="btn-side-exp" title="Expandir detalhes do menu lateral">⤢</button>
+          <button class="btn-xs" id="btn-side-col" title="Recolher menu lateral">◀</button>
+        </div>
+      </div>
+
+      <div class="rail-body">
+        <div class="rail-kpis">
+          <div class="rk"><div class="rk-l">Online</div><div class="rk-v c-ok" id="rk-online">0</div></div>
+          <div class="rk"><div class="rk-l">Jogando</div><div class="rk-v c-info" id="rk-playing">0</div></div>
+          <div class="rk"><div class="rk-l">Abertas</div><div class="rk-v c-warn" id="rk-open">0</div></div>
+          <div class="rk"><div class="rk-l">Casa Hoje</div><div class="rk-v" id="rk-profit">0</div></div>
+        </div>
+
+        <div class="rail-controls">
+          <div class="row nowrap" style="gap:4px;">
+            <input id="side-search" type="search" placeholder="Buscar usuário, mesa… (/)" style="flex:1;min-width:0;" />
+            <select id="side-sort" style="width:94px;flex-shrink:0;" title="Ordenação">
+              <option value="recent">Recente</option>
+              <option value="spent">Gastou</option>
+              <option value="won">Ganhou</option>
+              <option value="profit">Lucro Casa</option>
+              <option value="balance">Saldo REAL</option>
+              <option value="uptime">Tempo On</option>
+            </select>
+          </div>
+          <div class="rail-chips" id="side-filters">
+            <button class="chip" data-sf="all" aria-pressed="true">Todos</button>
+            <button class="chip" data-sf="online" aria-pressed="false">On</button>
+            <button class="chip" data-sf="playing" aria-pressed="false">Jogando</button>
+            <button class="chip" data-sf="roulette" aria-pressed="false">Roleta</button>
+            <button class="chip" data-sf="blackjack" aria-pressed="false">BJ</button>
+            <button class="chip" data-sf="mines" aria-pressed="false">Mines</button>
+            <button class="chip" data-sf="crash" aria-pressed="false">Crash</button>
+            <button class="chip" data-sf="plinko" aria-pressed="false">Plinko</button>
+            <button class="chip" data-sf="slots" aria-pressed="false">Slots</button>
+          </div>
+        </div>
+
+        <div class="rail-list" id="side-list">
+          <div class="empty-td">Carregando clientes…</div>
+        </div>
+
+        <div class="rail-foot">
+          <span id="side-count">0 exibidos</span>
+          <span id="side-sync" class="mono">–</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT WORKSPACE -->
+    <main class="main-col">
+      <nav class="tabs-bar" id="tabs-bar" role="tablist">
+        <button class="tab-btn active" data-tab="overview" role="tab"><span class="tab-k">1</span> Geral &amp; Banca</button>
+        <button class="tab-btn" data-tab="live" role="tab"><span class="tab-k">2</span> Jogadores LIVE <span class="tab-c" id="tc-live">0</span></button>
+        <button class="tab-btn" data-tab="users" role="tab"><span class="tab-k">3</span> Contas <span class="tab-c" id="tc-users">0</span></button>
+        <button class="tab-btn" data-tab="odds" role="tab"><span class="tab-k">4</span> Odds &amp; Edge <span class="tab-c" id="tc-odds">23</span></button>
+        <button class="tab-btn" data-tab="nano" role="tab"><span class="tab-k">5</span> Caixa Nano <span class="tab-c" id="tc-nano">–</span></button>
+        <button class="tab-btn" data-tab="emails" role="tab"><span class="tab-k">6</span> E-mails &amp; Códigos <span class="tab-c" id="tc-emails">0</span></button>
+        <button class="tab-btn" data-tab="audit" role="tab"><span class="tab-k">7</span> Auditoria &amp; Mensal</button>
+      </nav>
+
+      <div class="tab-panels">
+
+        <!-- ════════════════════════════════════════════════════════════════
+             TAB 1: GERAL & BANCA
+             ════════════════════════════════════════════════════════════════ -->
+        <section class="tab-panel active" id="tab-overview">
+          <div class="kpi-grid">
+            <div class="kcell"><div class="kcell-l">Banca Total (Caixa)</div><div class="kcell-v" id="k-collected">–</div><div class="kcell-s" id="k-collected-xno">–</div></div>
+            <div class="kcell"><div class="kcell-l">Saldo de Prêmios</div><div class="kcell-v" id="k-pool">–</div><div class="kcell-s" id="k-pool-xno">–</div></div>
+            <div class="kcell hi"><div class="kcell-l">Livre p/ Apostas</div><div class="kcell-v c-ok" id="k-free">–</div><div class="kcell-s" id="k-free-xno">–</div></div>
+            <div class="kcell"><div class="kcell-l">Reservado Rodadas</div><div class="kcell-v c-warn" id="k-reserved">–</div><div class="kcell-s" id="k-reserved-sub">–</div></div>
+            <div class="kcell"><div class="kcell-l">Teto por Rodada</div><div class="kcell-v" id="k-limit">–</div><div class="kcell-s" id="k-limit-sub">–</div></div>
+            <div class="kcell"><div class="kcell-l">Lucro Retido</div><div class="kcell-v" id="k-retained">–</div><div class="kcell-s" id="k-retained-sub">–</div></div>
+            <div class="kcell"><div class="kcell-l">Jackpot Real</div><div class="kcell-v c-info" id="k-jackpot">–</div><div class="kcell-s" id="k-jackpot-xno">–</div></div>
+            <div class="kcell"><div class="kcell-l">Saldos Jogadores</div><div class="kcell-v" id="k-pbal">–</div><div class="kcell-s" id="k-pbal-sub">–</div></div>
+            <div class="kcell"><div class="kcell-l">Volume Apost. / Pago</div><div class="kcell-v" id="k-vol">–</div><div class="kcell-s" id="k-vol-sub">–</div></div>
+            <div class="kcell"><div class="kcell-l">Lucro Casa / RTP Real</div><div class="kcell-v c-ok" id="k-profit">–</div><div class="kcell-s" id="k-profit-sub">–</div></div>
+            <div class="kcell"><div class="kcell-l">Casa (Dia / Sem / Mês)</div><div class="kcell-v" id="k-gross">–</div><div class="kcell-s" id="k-gross-sub">–</div></div>
+            <div class="kcell"><div class="kcell-l">Operação Geral</div><div class="kcell-v" id="k-ops">–</div><div class="kcell-s" id="k-ops-sub">–</div></div>
+          </div>
+
+          <div class="g-banca">
+            <!-- Col 1: Bank Controls & Table Limits -->
+            <div class="pane">
+              <div class="pane-head">
+                <h2><span class="c-ok">◆</span> Controle da Banca</h2>
+                <span class="muted mono" id="bank-started" style="font-size:10px;">–</span>
+              </div>
+              <div class="pane-body">
+                <div class="row" style="gap:4px;">
+                  <span class="muted" style="font-size:10px;">Base XNO:</span>
+                  <button class="btn-xs btn-pri" data-bank-base="100">100 XNO</button>
+                  <button class="btn-xs" data-bank-base="50">50</button>
+                  <button class="btn-xs" data-bank-base="250">250</button>
+                  <button class="btn-xs" data-bank-base="500">500</button>
+                  <span class="muted" style="font-size:10px;margin-left:auto;">Aporte:</span>
+                  <button class="btn-xs" data-bank-alloc="50">+50</button>
+                  <button class="btn-xs" data-bank-alloc="100">+100</button>
+                  <button class="btn-xs" data-bank-alloc="500">+500</button>
+                </div>
+
+                <div class="fgrid">
+                  <label class="lbl-inline">Valor XNO
+                    <input id="bank-xno" type="number" step="0.0001" min="0" placeholder="100" />
+                  </label>
+                  <label class="lbl-inline">Equiv. MXC
+                    <input id="bank-mxc" type="number" step="0.01" min="0" placeholder="100000" />
+                  </label>
+                </div>
+                <label class="lbl-inline">Observação do lançamento
+                  <input id="bank-note" type="text" maxlength="160" placeholder="Motivo / nota contábil" />
+                </label>
+                <div class="row" style="gap:4px;">
+                  <button class="btn-xs btn-pri" data-bank-move="set-base-xno">Definir Base</button>
+                  <button class="btn-xs btn-info" data-bank-move="allocate">+ Aportar</button>
+                  <button class="btn-xs btn-warn" data-bank-move="withdraw">− Retirar</button>
+                  <button class="btn-xs" data-bank-move="retained-to-pool">Retido → Prêmios</button>
+                  <button class="btn-xs btn-danger" data-bank-move="withdraw-retained">Sacar Retido</button>
+                </div>
+
+                <hr class="hr" />
+                <div class="row" style="gap:6px;align-items:flex-end;">
+                  <label class="lbl-inline" style="width:82px;">Retenção %
+                    <input id="bank-retain" type="number" min="0" max="90" step="1" />
+                  </label>
+                  <label class="lbl-inline" style="width:82px;">Teto Rod. %
+                    <input id="bank-round" type="number" min="1" max="100" step="1" />
+                  </label>
+                  <button class="btn-xs btn-pri" id="bank-save-cfg">Salvar Regras</button>
+                  <span class="muted" id="bank-cfg-hint" style="font-size:10px;margin-left:auto;"></span>
+                </div>
+
+                <hr class="hr" />
+                <div class="row between"><strong style="font-size:10.5px;text-transform:uppercase;color:var(--text-2);">Aposta Máxima por Mesa (Teto Atual)</strong></div>
+                <div class="tbl-wrap" style="border:1px solid var(--border);border-radius:3px;">
+                  <table>
+                    <thead><tr><th>Mesa / Pagamento</th><th class="num">Exp.</th><th class="num">Máx MXC</th><th class="num">Máx XNO</th></tr></thead>
+                    <tbody id="tbl-limits"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- Col 2: Real Game Breakdown + System Health -->
+            <div class="pane">
+              <div class="pane-head">
+                <h2><span class="c-info">◈</span> Performance REAL por Jogo</h2>
+                <span class="muted mono" id="bd-summary" style="font-size:10px;">–</span>
+              </div>
+              <div class="tbl-wrap" style="flex:1.15;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th class="sortable" data-bdsort="gameType">Jogo</th>
+                      <th class="num sortable" data-bdsort="rounds">Rod.</th>
+                      <th class="num sortable" data-bdsort="staked">Apostado</th>
+                      <th class="num sortable" data-bdsort="won">Prêmios</th>
+                      <th class="num sortable" data-bdsort="profit">Lucro Casa</th>
+                      <th class="num sortable" data-bdsort="rtp">RTP %</th>
+                      <th class="num sortable" data-bdsort="share">% Vol</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbl-breakdown"><tr><td colspan="7" class="empty-td">Carregando…</td></tr></tbody>
+                  <tfoot id="tbl-breakdown-foot"></tfoot>
+                </table>
+              </div>
+              <div class="pane-head" style="border-top:1px solid var(--border);">
+                <h3><span class="muted">≡</span> Telemetria Técnica &amp; Nó RPC</h3>
+                <span id="sys-rpc-badge" class="pill p-mute">–</span>
+              </div>
+              <div class="tbl-wrap" style="flex:0 0 auto;max-height:190px;">
+                <table class="kv-table"><tbody id="tbl-sys"></tbody></table>
+              </div>
+            </div>
+
+            <!-- Col 3: Bank Ledger -->
+            <div class="pane">
+              <div class="pane-head">
+                <h2><span class="c-warn">▪</span> Extrato da Banca (Últimos 30)</h2>
+                <button class="btn-xs" id="btn-csv-bank">CSV</button>
+              </div>
+              <div class="tbl-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Data</th><th>Movimento</th><th class="num">Valor MXC</th><th class="num">Prêmios</th><th class="num">Retido</th><th>Ator</th><th>Obs</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbl-bank-entries"><tr><td colspan="7" class="empty-td">Carregando…</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ════════════════════════════════════════════════════════════════
+             TAB 2: JOGADORES LIVE & INSPECTOR
+             ════════════════════════════════════════════════════════════════ -->
+        <section class="tab-panel" id="tab-live">
+          <div class="pane" style="flex:1.1;">
+            <div class="pane-toolbar">
+              <button class="chip" data-pf="all" aria-pressed="true">Todos</button>
+              <button class="chip" data-pf="online" aria-pressed="false">Online Agora</button>
+              <button class="chip" data-pf="playing" aria-pressed="false">Jogando</button>
+              <button class="chip" data-pf="hasreal" aria-pressed="false">Com Saldo REAL</button>
+              <input id="live-search" type="search" placeholder="Filtrar jogador, atividade…" style="width:190px;" />
+              <span class="muted mono" id="live-count" style="font-size:10.5px;">0 clientes</span>
+              <span class="muted mono" id="live-at" style="margin-left:auto;font-size:10.5px;">–</span>
+              <button class="btn-xs" id="btn-csv-players">CSV</button>
+            </div>
+            <div class="tbl-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>St</th>
+                    <th class="sortable" data-psort="username">Usuário</th>
+                    <th>Atividade Atual</th>
+                    <th class="num sortable" data-psort="onlineSeconds">Tempo</th>
+                    <th class="num sortable" data-psort="realBal">Saldo REAL (XNO)</th>
+                    <th class="num sortable" data-psort="demoBal">DEMO</th>
+                    <th class="num sortable" data-psort="sessStaked">Sessão Ap/Gn</th>
+                    <th class="num sortable" data-psort="totalStaked">Total Apost. (Rd)</th>
+                    <th class="num sortable" data-psort="totalWon">Total Ganho</th>
+                    <th class="num sortable" data-psort="houseProfit">Lucro Casa</th>
+                    <th class="num">Casa D / S / M</th>
+                    <th class="num">XNO In/Out (Pend)</th>
+                    <th>Última Rodada</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="tbl-players"><tr><td colspan="14" class="empty-td">Carregando…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="g-split-live" style="flex:1.0;">
+            <!-- Left: Live Player Inspector -->
+            <div class="pane" id="inspector-pane">
+              <div class="pane-head">
+                <h2 id="insp-title">Live Inspector — Selecione um jogador</h2>
+                <div class="row" id="insp-actions"></div>
+              </div>
+              <div id="insp-body" class="pane-body" style="padding:6px;">
+                <div class="muted" style="padding:18px;text-align:center;">Clique em qualquer cliente no menu lateral ou na tabela acima para ver desempenho por jogo, últimas 25 rodadas e livro-razão em tempo real.</div>
+              </div>
+            </div>
+
+            <!-- Right: Global Live Rounds Feed -->
+            <div class="pane">
+              <div class="pane-head">
+                <h2><span class="dot c-ok pulse"></span> Feed Global em Tempo Real</h2>
+                <span class="muted mono" id="feed-count" style="font-size:10px;">0</span>
+              </div>
+              <div class="tbl-wrap">
+                <table class="mini-tbl">
+                  <thead>
+                    <tr><th>Hora</th><th>Usuário</th><th>Jogo</th><th>Md</th><th class="num">Aposta</th><th class="num">Prêmio</th><th class="num">×</th><th class="num">Casa</th></tr>
+                  </thead>
+                  <tbody id="tbl-feed"><tr><td colspan="8" class="empty-td">Sem jogadas recentes.</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ════════════════════════════════════════════════════════════════
+             TAB 3: CONTAS & USUÁRIOS
+             ════════════════════════════════════════════════════════════════ -->
+        <section class="tab-panel" id="tab-users">
+          <div class="pane grow-1">
+            <div class="pane-toolbar">
+              <div class="row" id="user-filters" style="gap:3px;"></div>
+              <input id="user-search" type="search" placeholder="Buscar usuário ou e-mail…" style="width:200px;" />
+              <select id="user-pagesize" title="Itens por página" style="width:74px;">
+                <option value="25" selected>25 / pág</option>
+                <option value="50">50 / pág</option>
+                <option value="100">100 / pág</option>
+              </select>
+              <div class="row" style="margin-left:auto;gap:4px;">
+                <button class="btn-xs" id="btn-create-user">+ Usuário Teste</button>
+                <button class="btn-xs btn-pri" id="btn-create-admin">+ ADMIN e Entrar</button>
+              </div>
+            </div>
+
+            <div id="cred-banner" class="env-banner warn" style="border-bottom:1px solid var(--border);"></div>
+
+            <div class="tbl-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Usuário</th><th>E-mail</th><th>Verif.</th><th>Status</th><th>Papel</th>
+                    <th class="num">Saldo REAL</th><th class="num">Saldo DEMO</th>
+                    <th>Endereço Nano</th><th>Cadastro / Últ. Acesso</th><th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="tbl-users"><tr><td colspan="10" class="empty-td">Carregando contas…</td></tr></tbody>
+              </table>
+            </div>
+
+            <div class="pane-toolbar" style="border-top:1px solid var(--border);border-bottom:none;justify-content:space-between;">
+              <span class="muted mono" id="users-total">–</span>
+              <div class="row" style="gap:4px;">
+                <button class="btn-xs" id="users-prev">◀ Anterior</button>
+                <span class="mono" id="users-page" style="font-size:11px;">1 / 1</span>
+                <button class="btn-xs" id="users-next">Próxima ▶</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="pane" style="flex-shrink:0;">
+            <div class="pane-toolbar" style="border-bottom:none;gap:6px;">
+              <strong style="font-size:10.5px;text-transform:uppercase;color:var(--text-2);">Ajuste Rápido:</strong>
+              <select id="adj-user" style="width:160px;"><option value="">Conta…</option></select>
+              <select id="adj-mode" style="width:78px;"><option value="REAL">REAL</option><option value="DEMO">DEMO</option></select>
+              <input id="adj-delta" type="number" step="0.01" placeholder="Delta MXC (+/-)" style="width:120px;" />
+              <input id="adj-reason" type="text" maxlength="180" placeholder="Motivo" style="width:170px;" />
+              <button class="btn-xs btn-pri" id="btn-adj-apply">Aplicar Saldo</button>
+              <span style="border-left:1px solid var(--border);height:18px;margin:0 4px;"></span>
+              <strong style="font-size:10.5px;text-transform:uppercase;color:var(--text-2);">Nano:</strong>
+              <select id="sync-user" style="width:150px;"><option value="">Conta…</option></select>
+              <button class="btn-xs" id="btn-open-nano">Abrir Endereço</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ════════════════════════════════════════════════════════════════
+             TAB 4: ODDS & EDGE
+             ════════════════════════════════════════════════════════════════ -->
+        <section class="tab-panel" id="tab-odds">
+          <div class="pane" style="flex:1.45;">
+            <div class="pane-toolbar">
+              <div class="row" id="wr-game-filters" style="gap:3px;">
+                <button class="chip" data-wrg="all" aria-pressed="true">Todos (23)</button>
+                <button class="chip" data-wrg="Roleta" aria-pressed="false">Roleta</button>
+                <button class="chip" data-wrg="Blackjack" aria-pressed="false">Blackjack</button>
+                <button class="chip" data-wrg="Mines" aria-pressed="false">Mines</button>
+                <button class="chip" data-wrg="Crash" aria-pressed="false">Crash</button>
+                <button class="chip" data-wrg="Plinko" aria-pressed="false">Plinko</button>
+                <button class="chip" data-wrg="Caça-níqueis" aria-pressed="false">Slots</button>
+              </div>
+              <input id="wr-search" type="search" placeholder="Filtrar aposta…" style="width:150px;" />
+              <span class="mono muted" id="wr-avg" style="font-size:10.5px;">Média: –</span>
+              <div class="row" style="margin-left:auto;gap:4px;">
+                <button class="btn-xs btn-pri" data-wr-preset="60">60% Acerto (40% Casa)</button>
+                <button class="btn-xs" data-wr-preset="50">50% / 50%</button>
+                <button class="btn-xs" data-wr-preset="70">70% / 30%</button>
+                <button class="btn-xs btn-warn" data-wr-preset="100">100% Natural</button>
+                <button class="btn-xs btn-pri" id="btn-wr-save">Salvar Alterações</button>
+              </div>
+            </div>
+            <div class="tbl-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Jogo</th><th>Tipo de Aposta</th><th>Regra / Nota Natural</th><th class="num">Payout</th>
+                    <th class="num">Natural %</th><th>Fator Acerto (0–100%)</th><th class="num">Real Cliente %</th>
+                    <th class="num">RTP Efetivo</th><th class="num">Lucro Casa %</th>
+                  </tr>
+                </thead>
+                <tbody id="tbl-winrates"><tr><td colspan="9" class="empty-td">Carregando especificações…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="pane" style="flex:0.75;">
+            <div class="pane-head">
+              <h2>Parâmetros Estruturais da Engine</h2>
+              <div class="row" style="gap:5px;">
+                <span id="godds-status" class="muted" style="font-size:10.5px;">–</span>
+                <button class="btn-xs btn-pri" id="btn-godds-save" style="display:none;">Agendar p/ Próximo Reinício</button>
+              </div>
+            </div>
+            <div class="tbl-wrap">
+              <table>
+                <thead>
+                  <tr><th>Jogo</th><th>Parâmetro</th><th>Fórmula</th><th class="num">Ativo Agora</th><th class="num">Salvo Disco</th><th>Novo Valor</th></tr>
+                </thead>
+                <tbody id="tbl-gameodds"><tr><td colspan="6" class="empty-td">Carregando…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ════════════════════════════════════════════════════════════════
+             TAB 5: CAIXA NANO (XNO)
+             ════════════════════════════════════════════════════════════════ -->
+        <section class="tab-panel" id="tab-nano">
+          <div class="g2" style="flex-shrink:0;">
+            <div class="pane">
+              <div class="pane-head">
+                <h2>Modo Operacional &amp; Políticas Crypto</h2>
+                <label class="row muted" style="font-size:10.5px;cursor:pointer;">
+                  <input type="checkbox" id="tog-real-betting" />
+                  <span id="lbl-real-betting">Apostas REAL</span>
+                </label>
+              </div>
+              <div class="pane-body" style="gap:5px;">
+                <div class="row" style="gap:4px;">
+                  <button class="btn-xs" data-set-mode="live" id="mbtn-live"><span class="dot c-ok"></span> LIVE</button>
+                  <button class="btn-xs" data-set-mode="sim" id="mbtn-sim"><span class="dot" style="color:var(--sim);"></span> SIMULADOR</button>
+                  <button class="btn-xs" data-set-mode="dev" id="mbtn-dev"><span class="dot c-bad"></span> DEV Testnet</button>
+                  <button class="btn-xs" data-set-mode="off" id="mbtn-off"><span class="dot muted"></span> OFF</button>
+                  <button class="btn-xs btn-warn" id="btn-reset-dev" style="margin-left:auto;">Limpar Contas DEV</button>
+                </div>
+                <div class="fgrid">
+                  <label class="lbl-inline">RPC URL LIVE
+                    <input id="live-rpc" type="text" placeholder="http://127.0.0.1:7076" />
+                  </label>
+                  <label class="lbl-inline">Wallet ID LIVE
+                    <input id="live-wallet" type="text" placeholder="Wallet ID no nó" />
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="pane">
+              <div class="pane-head">
+                <h2>Nó Nano &amp; Carteira do Nó</h2>
+                <span id="nano-rpc-pill" class="pill p-mute">–</span>
+              </div>
+              <div class="pane-body" style="gap:5px;">
+                <div class="row between mono" style="font-size:10.5px;">
+                  <span id="nano-rpc-blocks">Blocos: –</span>
+                  <span id="nano-rpc-bal">Saldo Nó: –</span>
+                </div>
+                <div class="prog"><i id="nano-sync-bar" style="width:0%"></i></div>
+                <div class="row between" style="font-size:10.5px;">
+                  <span class="mono clip" style="max-width:340px;">Wallet: <strong id="wallet-id-val">–</strong></span>
+                  <div class="row" style="gap:4px;">
+                    <button class="btn-xs" id="btn-copy-wallet">Cp</button>
+                    <button class="btn-xs btn-warn" id="btn-reveal-seed">Ver Seed</button>
+                    <button class="btn-xs" id="btn-new-wallet">+ Nova Carteira</button>
+                  </div>
+                </div>
+                <div class="mono muted" id="seed-val" style="font-size:10px;">Seed: *** oculta ***</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pane" style="flex-shrink:0;">
+            <div class="pane-toolbar" style="gap:5px;">
+              <strong style="font-size:10.5px;color:var(--ok-ink);">Cold Wallet &amp; Auditoria 24h:</strong>
+              <select id="cw-mode" style="width:126px;" title="Modo de liberação de saque">
+                <option value="cold_wallet">Cold Wallet (24h)</option>
+                <option value="hot_wallet">Hot Wallet (Nó)</option>
+              </select>
+              <input id="cw-addr" type="text" placeholder="Endereço Cold Wallet (nano_...)" style="width:200px;" />
+              <button class="btn-xs btn-pri" id="btn-cw-save">Salvar Custódia</button>
+              <span style="border-left:1px solid var(--border);height:18px;margin:0 2px;"></span>
+              <input id="cw-date" type="date" style="width:120px;" title="Data UTC para exportação diária" />
+              <button class="btn-xs btn-pri" id="btn-cw-exp-day">Exportar Dia (.json)</button>
+              <button class="btn-xs btn-info" id="btn-cw-exp-pend">Exportar Pendentes (.json)</button>
+              <a href="/cold-wallet-reviewer.html" download="cold-wallet-reviewer.html" class="btn-link" style="height:20px;padding:0 6px;font-size:10px;">Notebook Offline (.html)</a>
+              <label class="btn-link" style="height:20px;padding:0 6px;font-size:10px;cursor:pointer;border-color:var(--warn);color:var(--warn);">
+                Importar Settlement (.json)
+                <input id="cw-settle-file" type="file" accept=".json,application/json" style="display:none;" />
+              </label>
+            </div>
+            <div class="pane-toolbar" style="border-bottom:none;gap:5px;">
+              <strong style="font-size:10.5px;color:var(--sim);">Simular Depósito (SIM):</strong>
+              <select id="sim-user" style="width:140px;"><option value="">Usuário…</option></select>
+              <input id="sim-amt" type="number" value="10" min="0.001" step="0.001" style="width:72px;" />
+              <button class="btn-xs btn-sim" id="btn-sim-dep">Simular XNO</button>
+              <span style="border-left:1px solid var(--border);height:18px;margin:0 4px;"></span>
+              <strong style="font-size:10.5px;color:var(--warn);">Saque Teste (Gestão):</strong>
+              <select id="wd-user" style="width:140px;"><option value="">Usuário…</option></select>
+              <input id="wd-dest" type="text" placeholder="nano_3..." style="width:190px;" />
+              <input id="wd-amt" type="number" min="0.0001" step="0.001" placeholder="XNO" style="width:72px;" />
+              <button class="btn-xs btn-warn" id="btn-test-wd">Enviar Saque</button>
+            </div>
+          </div>
+
+          <div class="g3 grow-1" style="grid-template-columns:minmax(0,0.85fr) minmax(0,1.4fr) minmax(0,0.85fr);">
+            <div class="pane">
+              <div class="pane-head"><h3>Depósitos Recentes</h3><span class="tab-c" id="cnt-dep">0</span></div>
+              <div class="tbl-wrap">
+                <table>
+                  <thead><tr><th>Usuário</th><th class="num">XNO</th><th class="num">MXC</th><th>Rede</th><th>Data</th></tr></thead>
+                  <tbody id="tbl-deposits"><tr><td colspan="5" class="empty-td">Nenhum depósito.</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="pane">
+              <div class="pane-head">
+                <h3>Saques &amp; Fila Auditoria Cold Wallet</h3>
+                <div class="row" style="gap:4px;">
+                  <select id="wd-status-filter" style="height:20px;font-size:10px;width:110px;">
+                    <option value="ALL">Todos</option>
+                    <option value="PENDING_AUDIT">Pendentes Auditoria</option>
+                    <option value="CONFIRMED">Confirmados</option>
+                    <option value="REJECTED">Recusados</option>
+                  </select>
+                  <span class="tab-c" id="cnt-wd">0</span>
+                </div>
+              </div>
+              <div class="tbl-wrap">
+                <table>
+                  <thead><tr><th>Usuário</th><th class="num">XNO</th><th class="num">Cash-In</th><th class="num">Lucro Jogos</th><th>Flags</th><th>Status</th><th>Data</th><th>Ações</th></tr></thead>
+                  <tbody id="tbl-withdrawals"><tr><td colspan="8" class="empty-td">Nenhum saque.</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="pane">
+              <div class="pane-head"><h3>Contas &amp; Endereços Nano</h3><span class="tab-c" id="cnt-nacc">0</span></div>
+              <div class="tbl-wrap">
+                <table>
+                  <thead><tr><th>Usuário</th><th>Endereço</th><th class="num">REAL</th><th>Ação</th></tr></thead>
+                  <tbody id="tbl-nano-users"><tr><td colspan="4" class="empty-td">–</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ════════════════════════════════════════════════════════════════
+             TAB 6: E-MAILS & CÓDIGOS
+             ════════════════════════════════════════════════════════════════ -->
+        <section class="tab-panel" id="tab-emails">
+          <div class="g2" style="flex:0.85;">
+            <div class="pane">
+              <div class="pane-head"><h2>Simulador &amp; Códigos 6 Dígitos</h2></div>
+              <div class="pane-toolbar">
+                <select id="cs-user" style="width:140px;"><option value="">Conta…</option></select>
+                <select id="cs-purpose" style="width:145px;">
+                  <option value="VERIFY_EMAIL">Confirmar e-mail</option>
+                  <option value="RESET_PASSWORD">Redefinir senha</option>
+                  <option value="CHANGE_EMAIL">Trocar e-mail</option>
+                  <option value="WITHDRAW">Saque (Withdraw)</option>
+                </select>
+                <input id="cs-email" type="email" placeholder="e-mail (opcional)" style="flex:1;min-width:120px;" />
+                <button class="btn-xs btn-pri" id="btn-sim-code">Gerar Código</button>
+              </div>
+              <div id="cs-latest" class="env-banner warn" style="border-bottom:1px solid var(--border);"></div>
+              <div class="tbl-wrap">
+                <table>
+                  <thead><tr><th>Código</th><th>Tipo</th><th>Usuário</th><th>Para</th><th>Data</th><th>Ações</th></tr></thead>
+                  <tbody id="tbl-codes"><tr><td colspan="6" class="empty-td">Nenhum código recente.</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="pane">
+              <div class="pane-head">
+                <h2>Configuração SMTP &amp; Teste</h2>
+                <span class="mono muted clip" id="smtp-status" style="max-width:260px;font-size:10px;">–</span>
+              </div>
+              <div class="pane-body" style="gap:5px;">
+                <div class="fgrid" style="grid-template-columns:repeat(4, minmax(0, 1fr));">
+                  <label class="lbl-inline">Preset
+                    <select id="mail-preset"><option value="">Personalizado…</option><option value="gmail">Gmail (App Pass)</option></select>
+                  </label>
+                  <label class="lbl-inline">Host SMTP
+                    <input id="mail-host" type="text" placeholder="smtp.provedor.com" />
+                  </label>
+                  <label class="lbl-inline">Porta
+                    <input id="mail-port" type="number" min="1" max="65535" placeholder="587" />
+                  </label>
+                  <label class="lbl-inline">Usuário
+                    <input id="mail-user" type="text" />
+                  </label>
+                  <label class="lbl-inline">Senha
+                    <input id="mail-pass" type="password" autocomplete="new-password" placeholder="manter / nova" />
+                  </label>
+                  <label class="lbl-inline">Remetente (From)
+                    <input id="mail-from" type="text" placeholder="Cassino <no-reply@...>" />
+                  </label>
+                  <label class="lbl-inline" style="grid-column:span 2;">Site URL
+                    <input id="mail-site" type="url" placeholder="https://dominio.com" />
+                  </label>
+                </div>
+                <div class="row between">
+                  <div class="row" style="gap:10px;">
+                    <label class="row muted" style="font-size:10.5px;cursor:pointer;"><input type="checkbox" id="mail-secure" /> SSL/TLS (465)</label>
+                    <label class="row muted" style="font-size:10.5px;cursor:pointer;"><input type="checkbox" id="mail-keep" /> Guardar corpo</label>
+                  </div>
+                  <div class="row" style="gap:4px;">
+                    <button class="btn-xs btn-pri" id="btn-mail-save">Testar e Salvar</button>
+                    <button class="btn-xs btn-warn" id="btn-mail-off">Desligar SMTP</button>
+                  </div>
+                </div>
+                <hr class="hr" />
+                <div class="row" style="gap:5px;">
+                  <input id="mail-test-to" type="email" placeholder="Destinatário de teste…" style="flex:1;" />
+                  <button class="btn-xs btn-info" id="btn-mail-test">Enviar Teste</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pane" style="flex:1.15;">
+            <div class="pane-toolbar">
+              <strong style="font-size:10.5px;text-transform:uppercase;">Caixa de Saída (Últimos 100)</strong>
+              <input id="mail-search" type="search" placeholder="Filtrar destinatário, usuário, tipo…" style="width:220px;" />
+              <button class="btn-xs" id="btn-mail-reload" style="margin-left:auto;">↻ Recarregar</button>
+            </div>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>Data</th><th>Para</th><th>Usuário</th><th>Finalidade</th><th>Status</th><th>Código</th><th>Assunto</th><th>Corpo</th></tr></thead>
+                <tbody id="tbl-emails"><tr><td colspan="8" class="empty-td">Carregando e-mails…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ════════════════════════════════════════════════════════════════
+             TAB 7: AUDITORIA & MENSAL
+             ════════════════════════════════════════════════════════════════ -->
+        <section class="tab-panel" id="tab-audit">
+          <div class="g2" style="flex:0.85;">
+            <div class="pane">
+              <div class="pane-head">
+                <h2>Fechamento Mensal REAL por Jogo</h2>
+                <div class="row" style="gap:4px;">
+                  <input id="month-pick" type="month" style="width:128px;" />
+                  <button class="btn-xs btn-pri" id="btn-month-load">Carregar</button>
+                  <button class="btn-xs" id="btn-csv-monthly">CSV</button>
+                </div>
+              </div>
+              <div id="admin-jwt-gate" class="env-banner warn" style="border-bottom:1px solid var(--border);"></div>
+              <div class="tbl-wrap">
+                <table>
+                  <thead><tr><th>Jogo</th><th class="num">Rodadas</th><th class="num">Apostas MXC</th><th class="num">Prêmios MXC</th><th class="num">Lucro Casa MXC</th><th class="num">RTP %</th></tr></thead>
+                  <tbody id="tbl-monthly"><tr><td colspan="6" class="empty-td">–</td></tr></tbody>
+                  <tfoot id="tbl-monthly-foot"></tfoot>
+                </table>
+              </div>
+            </div>
+
+            <div class="pane">
+              <div class="pane-head">
+                <h2>Registro de Ações da Gestão (100)</h2>
+                <input id="act-search" type="search" placeholder="Filtrar operador, ação…" style="width:170px;" />
+              </div>
+              <div class="tbl-wrap">
+                <table>
+                  <thead><tr><th>Data</th><th>Operador</th><th>Ação</th><th>Conta Alvo</th><th>Detalhes</th></tr></thead>
+                  <tbody id="tbl-actions"><tr><td colspan="5" class="empty-td">Carregando ações…</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="pane" style="flex:1.15;">
+            <div class="pane-toolbar">
+              <strong style="font-size:10.5px;text-transform:uppercase;">Auditoria de Rodadas (100 últimas)</strong>
+              <select id="rnd-mode" style="width:92px;"><option value="ALL">Todos Modos</option><option value="REAL">REAL</option><option value="DEMO">DEMO</option></select>
+              <input id="rnd-search" type="search" placeholder="Filtrar usuário, jogo, seed…" style="width:220px;" />
+              <span class="muted mono" id="rnd-count" style="font-size:10.5px;">–</span>
+              <button class="btn-xs" id="btn-csv-rounds" style="margin-left:auto;">CSV</button>
+            </div>
+            <div class="tbl-wrap">
+              <table>
+                <thead>
+                  <tr><th>Data</th><th>Usuário</th><th>Jogo / Variante</th><th>Modo</th><th class="num">Aposta MXC</th><th class="num">Prêmio MXC</th><th class="num">Lucro Casa</th><th>Server Seed</th><th>Client Seed</th></tr>
+                </thead>
+                <tbody id="tbl-rounds"><tr><td colspan="9" class="empty-td">Aguardando…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- MODAL: USER DETAILS -->
+<dialog id="dlg-user" class="sheet" aria-labelledby="dlg-user-title">
+  <div class="row between">
+    <strong id="dlg-user-title" style="font-size:13px;">Ficha da Conta</strong>
+    <button class="btn-xs" id="dlg-user-close">Fechar ✕</button>
+  </div>
+  <div id="dlg-user-body"></div>
+</dialog>
+
+<!-- MODAL: EMAIL VIEWER -->
+<dialog id="dlg-mail" class="sheet" aria-labelledby="dlg-mail-title">
+  <div class="row between">
+    <strong id="dlg-mail-title" style="font-size:13px;">Mensagem</strong>
+    <button class="btn-xs" id="dlg-mail-close">Fechar ✕</button>
+  </div>
+  <div id="dlg-mail-meta" class="muted mono" style="margin-top:4px;font-size:10.5px;"></div>
+  <pre id="dlg-mail-body" class="mail-pre"></pre>
+</dialog>
+
+<div id="toasts"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ESC_MAP[c]);
+  const $ = (id) => document.getElementById(id);
+  const setTxt = (id, t) => { const el = $(id); if (el) el.textContent = t; };
+  const post = (body) => ({ method: 'POST', body: JSON.stringify(body || {}) });
+
+  let apiBaseOverride = '';
+  try { apiBaseOverride = localStorage.getItem('matrix_admin2_api_base') || ''; } catch {}
+  $('api-base').value = apiBaseOverride || window.location.origin;
+
+  function getBase() {
+    const raw = (apiBaseOverride || $('api-base').value || window.location.origin).trim().replace(/\/$/, '');
+    return raw || window.location.origin;
+  }
+  function token() {
+    try { return localStorage.getItem('matrix_auth_token') || ''; } catch { return ''; }
+  }
+  function hasAdminJwt() {
+    if (!token()) return false;
+    const op = S.state?.access?.operator;
+    return !op || op.role === 'ADMIN';
+  }
+
+  async function reqJson(fullPath, opts = {}) {
+    const res = await fetch(`${getBase()}${fullPath}`, {
+      headers: { 'Content-Type': 'application/json', ...(token() ? { Authorization: `Bearer ${token()}` } : {}) },
+      ...opts,
+    });
+    const data = await res.json().catch(() => ({}));
+    if ((res.status === 401 || res.status === 403) && !data.code) {
+      const err = new Error(data.error || 'Sessão ADMIN necessária.');
+      err.locked = true;
+      err.status = res.status;
+      throw err;
+    }
+    if (!res.ok) {
+      const err = new Error(data.error || `HTTP ${res.status}`);
+      err.locked = res.status === 401 || data.code === 'ACCOUNT_BLOCKED';
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+  const api = (sub, opts) => reqJson(`/api/crypto-admin${sub}`, opts);
+
+  function toast(msg, kind = 'ok', ms = 3800) {
+    const el = document.createElement('div');
+    el.className = `toast ${kind === 'err' ? 'err' : kind === 'wrn' ? 'wrn' : kind === 'inf' ? 'inf' : ''}`;
+    el.textContent = msg;
+    $('toasts').appendChild(el);
+    setTimeout(() => el.remove(), ms);
+  }
+  function copyText(txt) {
+    if (!txt || txt === '–') return;
+    navigator.clipboard.writeText(String(txt).trim()).then(() => toast('Copiado para a área de transferência', 'inf', 1800));
+  }
+
+  function fmtNum(v, dec = 2) {
+    const n = Number(v);
+    return Number.isFinite(n) ? n.toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec }) : '–';
+  }
+  function fmtMxc(v) {
+    const n = Number(v);
+    return (v != null && v !== '' && Number.isFinite(n)) ? fmtNum(n, 2) + ' MXC' : '–';
+  }
+  const centsMxc = (c) => fmtMxc(Number(c || 0) / 100);
+  const centsNum = (c) => fmtNum(Number(c || 0) / 100, 2);
+  function fmtXno(v) {
+    const n = Number(v);
+    return Number.isFinite(n) ? n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) + ' XNO' : '–';
+  }
+  function fmtSignedMxc(n) {
+    const v = Number(n || 0);
+    return (v > 0 ? '+' : '') + fmtNum(v, 2);
+  }
+  function fmtDate(d) {
+    if (!d) return '–';
+    return new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  }
+  function fmtTime(d) {
+    if (!d) return '–';
+    return new Date(d).toLocaleTimeString('pt-BR');
+  }
+  function fmtDur(sec) {
+    const s = Math.max(0, Number(sec) || 0);
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    if (h > 0) return `${h}h${String(m).padStart(2, '0')}m`;
+    if (m > 0) return `${m}m${String(r).padStart(2, '0')}s`;
+    return `${r}s`;
+  }
+  function extractCode(body) {
+    const m = typeof body === 'string' ? body.match(/\b(\d{6})\b/) : null;
+    return m ? m[1] : '';
+  }
+  function downloadCsv(filename, rows) {
+    const csv = rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  }
+
+  // ── THEME & DENSITY ──
+  function syncThemeBtn() {
+    const t = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    $('btn-theme').textContent = t === 'light' ? '☾ Escuro' : '☀ Claro';
+  }
+  function toggleTheme() {
+    const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = next;
+    document.documentElement.style.colorScheme = next;
+    try { localStorage.setItem('matrix_admin2_theme', next); } catch {}
+    syncThemeBtn();
+  }
+  function syncDensityBtn() {
+    const d = document.documentElement.dataset.density === 'ultra' ? 'ultra' : 'compact';
+    $('btn-density').textContent = d === 'ultra' ? 'Compacto' : 'Ultra';
+    $('btn-density').className = d === 'ultra' ? 'btn-xs btn-pri' : 'btn-xs';
+  }
+  function toggleDensity() {
+    const next = document.documentElement.dataset.density === 'ultra' ? 'compact' : 'ultra';
+    document.documentElement.dataset.density = next;
+    try { localStorage.setItem('matrix_admin2_density', next); } catch {}
+    syncDensityBtn();
+  }
+  syncThemeBtn();
+  syncDensityBtn();
+  $('btn-theme').addEventListener('click', toggleTheme);
+  $('btn-density').addEventListener('click', toggleDensity);
+
+  $('btn-api-pop').addEventListener('click', () => $('api-bar').classList.toggle('show'));
+  $('btn-api-close').addEventListener('click', () => $('api-bar').classList.remove('show'));
+  $('btn-api-apply').addEventListener('click', () => {
+    apiBaseOverride = $('api-base').value.trim().replace(/\/$/, '');
+    try { localStorage.setItem('matrix_admin2_api_base', apiBaseOverride); } catch {}
+    $('api-bar').classList.remove('show');
+    loadAll();
+  });
+
+  $('btn-side-exp').addEventListener('click', () => {
+    const ws = $('workspace');
+    ws.classList.remove('side-col');
+    const exp = ws.classList.toggle('side-exp');
+    $('btn-side-exp').textContent = exp ? '⤡' : '⤢';
+  });
+  $('btn-side-col').addEventListener('click', () => {
+    const ws = $('workspace');
+    ws.classList.remove('side-exp');
+    const col = ws.classList.toggle('side-col');
+    $('btn-side-col').textContent = col ? '▶' : '◀';
+    $('btn-side-exp').textContent = '⤢';
+  });
+
+  // ── TABS & SHORTCUTS ──
+  const TAB_ORDER = ['overview', 'live', 'users', 'odds', 'nano', 'emails', 'audit'];
+  function switchTab(name) {
+    if (!TAB_ORDER.includes(name)) return;
+    document.querySelectorAll('#tabs-bar .tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${name}`));
+    if (name === 'audit') void loadAdminAuditSections();
+    if (name === 'odds') void loadGameOdds();
+  }
+  $('tabs-bar').addEventListener('click', (e) => {
+    const b = e.target.closest('.tab-btn[data-tab]');
+    if (b) switchTab(b.dataset.tab);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k >= '1' && k <= '7') { switchTab(TAB_ORDER[Number(k) - 1]); return; }
+    if (k === 't') { toggleTheme(); return; }
+    if (k === 'r') { loadAll(); return; }
+    if (k === '/') { e.preventDefault(); $('side-search').focus(); }
+  });
+
+  const S = {
+    health: null, state: null, bank: null, online: null, usersPage: null,
+    winRates: null, gameOdds: null, emails: null, actions: null, monthly: null, rounds: null,
+  };
+
+  function renderTopBanner() {
+    const b = $('env-banner'), msg = $('env-banner-msg'), act = $('env-banner-act');
+    const cfg = S.state?.config || {};
+    const access = S.state?.access;
+    const mode = (cfg.mode || '').toLowerCase();
+    if (!S.state) { b.className = 'env-banner'; return; }
+
+    b.className = 'env-banner show';
+    const parts = [];
+    if (mode === 'dev' || mode === 'sim') {
+      b.classList.add(mode);
+      parts.push(`<strong>AMBIENTE ${mode.toUpperCase()}</strong> — Créditos de teste sem valor real.`);
+    } else if (mode === 'off') {
+      parts.push('<strong>MODO OFF</strong> — Depósitos e saques XNO desabilitados.');
+    }
+    if (access) {
+      const who = access.operator;
+      if (access.noAuth) {
+        if (!mode || mode === 'live') b.classList.add('warn');
+        if (who && who.role === 'ADMIN') {
+          parts.push(`<span>Painel aberto (<code>NO_AUTH=true</code>) · Sessão ADMIN: <strong>${esc(who.username)}</strong></span>`);
+          act.innerHTML = `<button class="btn-xs btn-pri" data-topact="require-login">Exigir Login ADMIN</button>`;
+        } else {
+          parts.push(`<span>Painel aberto (<code>NO_AUTH=true</code>) · Sem JWT ADMIN ativo</span>`);
+          act.innerHTML = `<button class="btn-xs btn-pri" data-topact="quick-admin">+ ADMIN e Entrar</button>` +
+            (who ? `<button class="btn-xs" data-topact="promote-self" data-uid="${esc(who.id)}">Tornar ${esc(who.username)} ADMIN</button>` : '') +
+            `<a href="/login?next=/admin2.html" class="btn-link" style="height:20px;font-size:10px;padding:0 5px;">/login</a>`;
+        }
+      } else {
+        parts.push(`<span>Protegido · Operando como <strong>${esc(who?.username || 'ADMIN')}</strong></span>`);
+        act.innerHTML = '';
+      }
+    }
+    if (!parts.length) { b.className = 'env-banner'; return; }
+    msg.innerHTML = parts.join(' &nbsp;|&nbsp; ');
+  }
+
+  $('env-banner').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-topact]');
+    if (!btn) return;
+    const a = btn.dataset.topact;
+    if (a === 'quick-admin') return createAdminAndLogin();
+    if (a === 'promote-self') {
+      await api(`/users/${encodeURIComponent(btn.dataset.uid)}/role`, post({ role: 'ADMIN' }));
+      toast('Conta promovida a ADMIN', 'ok');
+      return loadAll();
+    }
+    if (a === 'require-login') {
+      if (!confirm('Exigir autenticação de administrador neste painel?')) return;
+      await api('/require-login', post());
+      toast('Login de administrador exigido', 'ok');
+      return loadAll();
+    }
+  });
+
+  // ── TAB 1: GERAL & BANCA ──
+  const BANK_KINDS = {
+    INIT: 'Abertura', ALLOCATE: 'Aporte / Base', WITHDRAW_POOL: 'Retirada Prêmios',
+    RETAINED_TO_POOL: 'Retido → Prêmios', WITHDRAW_RETAINED: 'Saque Retido',
+    CONFIG: 'Regras Config', SHORTFALL: 'Déficit Reserva',
+  };
+  const TABLE_LIMIT_SPECS = [
+    ['Roleta · Cor / Par / 1-18 (2×)', 1],
+    ['Blackjack Clássico (2,5×)', 1.5],
+    ['Roleta · Dúzia / Coluna (3×)', 2],
+    ['Plinko 8 Baixo (5,6×)', 4.6],
+    ['Roleta · Número Pleno (36×)', 35],
+    ['Slot · Red Pill (100×)', 99],
+    ['Plinko 12 Alto (170×)', 169],
+    ['Slots · Oracle/Neon/Fruits (413×)', 412],
+    ['Slot · Morpheus MegaWays (500×)', 499],
+    ['Plinko 16 Alto (1.000×)', 999],
+  ];
+  let bankDirty = false;
+  let bdSort = { col: 'staked', dir: 'desc' };
+
+  function renderBankAndOverview() {
+    const b = S.bank, st = S.state?.stats, g = S.online?.gross;
+    if (b) {
+      setTxt('tk-collected', `${centsNum(b.collectedCents)} (${Number(b.collectedXno || 0).toFixed(2)} XNO)`);
+      setTxt('tk-pool', `${centsNum(b.prizePoolCents)} MXC`);
+      setTxt('tk-free', `${centsNum(b.freeCents)} (${Number(b.freeXno || 0).toFixed(2)} XNO)`);
+      setTxt('tk-reserved', centsNum(b.reservedCents));
+      setTxt('tk-limit', centsNum(b.roundLimitCents));
+      setTxt('tk-retained', centsNum(b.retainedCents));
+      setTxt('tk-jackpot', centsNum(b.jackpotPotCents));
+      setTxt('tk-players', `${centsNum(b.playersRealBalanceCents)} (${Number(b.playersRealBalanceXno || 0).toFixed(2)} XNO)`);
+
+      setTxt('k-collected', centsMxc(b.collectedCents));
+      setTxt('k-collected-xno', fmtXno(b.collectedXno));
+      setTxt('k-pool', centsMxc(b.prizePoolCents));
+      setTxt('k-pool-xno', fmtXno(b.prizePoolXno));
+      setTxt('k-free', centsMxc(b.freeCents));
+      setTxt('k-free-xno', fmtXno(b.freeXno));
+      setTxt('k-reserved', centsMxc(b.reservedCents));
+      setTxt('k-reserved-sub', `${b.openRounds || 0} aberta(s) · ${fmtXno(b.reservedXno)}`);
+      setTxt('k-limit', centsMxc(b.roundLimitCents));
+      setTxt('k-limit-sub', `${b.maxRoundPercent}% do livre · ${fmtXno(b.roundLimitXno)}`);
+      setTxt('k-retained', centsMxc(b.retainedCents));
+      setTxt('k-retained-sub', `Retenção ${b.retainPercent}% · ${fmtXno(b.retainedXno)}`);
+      setTxt('k-jackpot', centsMxc(b.jackpotPotCents));
+      setTxt('k-jackpot-xno', fmtXno(b.jackpotPotXno));
+      setTxt('k-pbal', centsMxc(b.playersRealBalanceCents));
+      setTxt('k-pbal-sub', `${fmtXno(b.playersRealBalanceXno)} · DEMO: ${centsNum(b.playersDemoBalanceCents)}`);
+      setTxt('k-vol', centsMxc(b.totalStakedCents));
+      setTxt('k-vol-sub', `Pago: ${centsMxc(b.totalPaidCents)}`);
+      setTxt('bank-started', b.startedAt ? 'Aberta ' + fmtDate(b.startedAt) : '–');
+      setTxt('bank-cfg-hint', `Retenção ${b.retainPercent}% · Teto ${b.maxRoundPercent}%`);
+
+      if (!bankDirty) {
+        $('bank-retain').value = b.retainPercent ?? '';
+        $('bank-round').value = b.maxRoundPercent ?? '';
+      }
+
+      const limCents = Number(b.roundLimitCents || 0);
+      $('tbl-limits').innerHTML = TABLE_LIMIT_SPECS.map(([lbl, exp]) => {
+        const mc = Math.floor(limCents / exp);
+        return `<tr><td>${esc(lbl)}</td><td class="num muted">${exp}×</td><td class="num c-ok">${centsNum(mc)}</td><td class="num c-info">${(mc / 100000).toFixed(4)}</td></tr>`;
+      }).join('');
+
+      const entries = b.entries || [];
+      $('tbl-bank-entries').innerHTML = entries.length ? entries.map((en) => `<tr>
+        <td class="mono muted">${fmtDate(en.createdAt)}</td>
+        <td>${esc(BANK_KINDS[en.kind] || en.kind)}</td>
+        <td class="num ${en.amountCents >= 0 ? 'c-ok' : 'c-bad'}">${en.kind === 'CONFIG' ? '–' : centsNum(en.amountCents)}</td>
+        <td class="num">${centsNum(en.poolAfterCents)}</td>
+        <td class="num">${centsNum(en.retainedAfterCents)}</td>
+        <td class="clip" style="max-width:100px;">${esc(en.actor)}</td>
+        <td title="${esc(en.note || '')}">${esc(en.note || '–')}</td>
+      </tr>`).join('') : '<tr><td colspan="7" class="empty-td">Nenhum movimento registrado.</td></tr>';
+    }
+
+    if (st) {
+      setTxt('tk-rtp', `${fmtNum(st.actualRtpPercent)}%`);
+      const hp = Number(st.houseProfitMxc || 0);
+      $('k-profit').textContent = fmtMxc(hp);
+      $('k-profit').className = 'kcell-v ' + (hp >= 0 ? 'c-ok' : 'c-bad');
+      setTxt('k-profit-sub', `RTP Real ${fmtNum(st.actualRtpPercent)}% · Res. Banca: ${centsNum(b?.gameResultCents)} (Pico: ${centsNum(b?.peakResultCents)})`);
+      setTxt('k-ops', `${st.totalUsers} contas`);
+      setTxt('k-ops-sub', `${st.totalRounds} rodadas · ${st.totalSessions} sessões · ${st.pendingNanoWithdrawalsCount} saques pend.`);
+      setTxt('tc-users', st.totalUsers ?? 0);
+      renderBreakdown();
+    }
+
+    if (g) {
+      setTxt('k-gross', centsMxc(g.day));
+      setTxt('k-gross-sub', `Sem: ${centsNum(g.week)} · Mês: ${centsNum(g.month)}`);
+    }
+    renderSystemTech();
+  }
+
+  function renderBreakdown() {
+    const raw = S.state?.stats?.gameBreakdown || [];
+    const totalStaked = raw.reduce((a, r) => a + Number(r.stakedMxc || 0), 0);
+    const totalWon = raw.reduce((a, r) => a + Number(r.wonMxc || 0), 0);
+    const totalRounds = raw.reduce((a, r) => a + Number(r.rounds || 0), 0);
+    const rows = raw.map((r) => {
+      const staked = Number(r.stakedMxc || 0), won = Number(r.wonMxc || 0);
+      return {
+        gameType: r.gameType, rounds: Number(r.rounds || 0), staked, won,
+        profit: staked - won, rtp: Number(r.rtpPercent || 0),
+        share: totalStaked > 0 ? (staked / totalStaked) * 100 : 0,
+      };
+    }).sort((a, b) => {
+      const m = bdSort.dir === 'asc' ? 1 : -1;
+      return bdSort.col === 'gameType' ? a.gameType.localeCompare(b.gameType) * m : (a[bdSort.col] - b[bdSort.col]) * m;
+    });
+
+    setTxt('bd-summary', `${totalRounds} rodadas REAL`);
+    $('tbl-breakdown').innerHTML = rows.length ? rows.map((r) => {
+      const pCls = r.profit > 0 ? 'c-ok' : r.profit < 0 ? 'c-bad' : 'muted';
+      const rCls = r.rtp <= 70 ? 'c-ok' : r.rtp <= 95 ? 'c-warn' : 'c-bad';
+      return `<tr>
+        <td><strong>${esc(r.gameType)}</strong></td>
+        <td class="num">${r.rounds}</td>
+        <td class="num">${fmtNum(r.staked)}</td>
+        <td class="num">${fmtNum(r.won)}</td>
+        <td class="num ${pCls}">${fmtSignedMxc(r.profit)}</td>
+        <td class="num ${rCls}">${fmtNum(r.rtp)}%</td>
+        <td class="num muted">${fmtNum(r.share, 1)}%</td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="7" class="empty-td">Sem dados.</td></tr>';
+
+    const totProfit = totalStaked - totalWon;
+    const totRtp = totalStaked > 0 ? (totalWon / totalStaked) * 100 : 0;
+    $('tbl-breakdown-foot').innerHTML = `<tr>
+      <td>TOTAL</td><td class="num">${totalRounds}</td><td class="num">${fmtNum(totalStaked)}</td>
+      <td class="num">${fmtNum(totalWon)}</td><td class="num ${totProfit >= 0 ? 'c-ok' : 'c-bad'}">${fmtSignedMxc(totProfit)}</td>
+      <td class="num">${fmtNum(totRtp)}%</td><td class="num">100,0%</td>
+    </tr>`;
+  }
+
+  function renderSystemTech() {
+    const h = S.health || {}, cfg = S.state?.config || {}, rpc = S.state?.rpcHealth;
+    const pill = $('sys-rpc-badge');
+    if (rpc?.ok) { pill.className = 'pill p-ok'; pill.textContent = `RPC OK · ${rpc.network || cfg.network || '?'}`; }
+    else { pill.className = 'pill p-warn'; pill.textContent = rpc ? 'RPC OFFLINE' : '–'; }
+
+    const bc = rpc?.blockCount || {}, wi = rpc?.walletInfo;
+    const rows = [
+      ['Engine / Revisão', `${h.version || '–'} (${h.revision || '–'})`],
+      ['Rede Crypto / Modo', `${cfg.network || h.cryptoNetwork || '–'} · ${cfg.mode || '–'}`],
+      ['Conversão XNO', `1 XNO = ${h.mxcPerXno || 1000} MXC (${cfg.centsPerXno || 100000} cent)`],
+      ['Depósitos / Saques Totais', `${fmtMxc(S.state?.stats?.totalDepositedMxc)} / ${fmtMxc(S.state?.stats?.totalWithdrawnMxc)}`],
+      ['Blocos (Total / Cemented)', `${Number(bc.count || 0).toLocaleString('pt-BR')} / ${Number(bc.cemented || 0).toLocaleString('pt-BR')}`],
+      ['Blocos Unchecked', Number(bc.unchecked || 0).toLocaleString('pt-BR')],
+      ['Saldo Carteira do Nó', wi ? `${wi.balanceXno} XNO (${wi.accountsCount} contas)` : '–'],
+      ['Endpoint RPC', cfg.rpcUrl || '–'],
+    ];
+    $('tbl-sys').innerHTML = rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
+  }
+
+  document.querySelectorAll('th[data-bdsort]').forEach((th) => {
+    th.addEventListener('click', () => {
+      const c = th.dataset.bdsort;
+      bdSort.dir = bdSort.col === c && bdSort.dir === 'desc' ? 'asc' : 'desc';
+      bdSort.col = c;
+      document.querySelectorAll('th[data-bdsort]').forEach((el) => el.classList.remove('sort-asc', 'sort-desc'));
+      th.classList.add(bdSort.dir === 'asc' ? 'sort-asc' : 'sort-desc');
+      renderBreakdown();
+    });
+  });
+
+  $('bank-xno').addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    $('bank-mxc').value = Number.isFinite(v) && v > 0 ? String(Math.round(v * 100000) / 100) : '';
+  });
+  $('bank-mxc').addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    $('bank-xno').value = Number.isFinite(v) && v > 0 ? String(Math.round((v / 1000) * 10000) / 10000) : '';
+  });
+  $('bank-retain').addEventListener('input', () => { bankDirty = true; });
+  $('bank-round').addEventListener('input', () => { bankDirty = true; });
+  $('bank-save-cfg').addEventListener('click', async () => {
+    const retainPercent = Number($('bank-retain').value), maxRoundPercent = Number($('bank-round').value);
+    if (!confirm(`Salvar retenção em ${retainPercent}% e teto de rodada em ${maxRoundPercent}%?`)) return;
+    try {
+      S.bank = await api('/bank/config', { method: 'PUT', body: JSON.stringify({ retainPercent, maxRoundPercent }) });
+      bankDirty = false; renderBankAndOverview(); toast('Regras da banca salvas', 'ok'); loadActions();
+    } catch (e) { toast(e.message, 'err'); }
+  });
+
+  $('tab-overview').addEventListener('click', async (e) => {
+    const baseBtn = e.target.closest('button[data-bank-base]');
+    if (baseBtn) {
+      const amountXno = Number(baseBtn.dataset.bankBase);
+      if (!confirm(`Definir saldo de prêmios em ${amountXno} XNO (${amountXno * 1000} MXC)?`)) return;
+      try {
+        S.bank = await api('/bank/set-base-xno', post({ amountXno, note: `Base definida em ${amountXno} XNO` }));
+        renderBankAndOverview(); toast(`Base definida em ${amountXno} XNO`, 'ok'); loadActions();
+      } catch (err) { toast(err.message, 'err'); }
+      return;
+    }
+    const allocBtn = e.target.closest('button[data-bank-alloc]');
+    if (allocBtn) {
+      const amountXno = Number(allocBtn.dataset.bankAlloc);
+      if (!confirm(`Aportar +${amountXno} XNO na banca?`)) return;
+      try {
+        S.bank = await api('/bank/allocate', post({ amountMxc: amountXno * 1000, note: `Aporte rápido +${amountXno} XNO` }));
+        renderBankAndOverview(); toast(`+${amountXno} XNO aportado`, 'ok'); loadActions();
+      } catch (err) { toast(err.message, 'err'); }
+      return;
+    }
+    const moveBtn = e.target.closest('button[data-bank-move]');
+    if (moveBtn) {
+      const move = moveBtn.dataset.bankMove;
+      const xno = Number($('bank-xno').value), mxc = Number($('bank-mxc').value), note = $('bank-note').value.trim();
+      if (move === 'set-base-xno') {
+        const resXno = xno > 0 ? xno : (mxc > 0 ? mxc / 1000 : 0);
+        if (!resXno) return toast('Informe o valor em XNO ou MXC.', 'wrn');
+        if (!confirm(`Definir base da banca em ${resXno} XNO?`)) return;
+        try {
+          S.bank = await api('/bank/set-base-xno', post({ amountXno: resXno, note }));
+          $('bank-xno').value = ''; $('bank-mxc').value = ''; $('bank-note').value = '';
+          renderBankAndOverview(); toast('Base da banca atualizada', 'ok'); loadActions();
+        } catch (err) { toast(err.message, 'err'); }
+      } else {
+        if (!Number.isFinite(mxc) || mxc <= 0) return toast('Informe um valor > 0 em MXC ou XNO.', 'wrn');
+        if (!confirm(`Executar "${move}" com ${mxc} MXC?`)) return;
+        try {
+          S.bank = await api(`/bank/${move}`, post({ amountMxc: mxc, note }));
+          $('bank-xno').value = ''; $('bank-mxc').value = ''; $('bank-note').value = '';
+          renderBankAndOverview(); toast('Movimento concluído', 'ok'); loadActions();
+        } catch (err) { toast(err.message, 'err'); }
+      }
+    }
+  });
+
+  $('btn-csv-bank').addEventListener('click', () => {
+    const entries = S.bank?.entries || [];
+    downloadCsv('extrato-banca.csv', [
+      ['Data', 'Tipo', 'Valor_MXC', 'Premios_Apos_MXC', 'Retido_Apos_MXC', 'Ator', 'Nota'],
+      ...entries.map((en) => [en.createdAt, en.kind, Number(en.amountCents) / 100, Number(en.poolAfterCents) / 100, Number(en.retainedAfterCents) / 100, en.actor, en.note || '']),
+    ]);
+  });
+
+  // ── LEFT RAIL & TAB 2: JOGADORES LIVE + INSPECTOR ──
+  let sideFilter = 'all', sideSearch = '', sideSort = 'recent';
+  let liveFilter = 'all', liveSearch = '', liveSort = { col: 'lastSeen', dir: 'desc' };
+  let selectedPlayerId = null;
+
+  function renderOnlinePlayers() {
+    const d = S.online;
+    if (!d) return;
+    const sum = d.summary || {}, gross = d.gross || {}, players = d.players || [];
+
+    setTxt('side-online-badge', `${sum.onlineNow ?? 0}/${players.length}`);
+    setTxt('tc-live', sum.onlineNow ?? 0);
+    setTxt('rk-online', sum.onlineNow ?? 0);
+    setTxt('rk-playing', sum.playingNow ?? 0);
+    setTxt('rk-open', sum.activeSessionsCount ?? 0);
+    setTxt('rk-profit', fmtNum(Number(gross.day || 0) / 100, 0));
+    setTxt('side-sync', fmtTime(d.at || Date.now()));
+    setTxt('live-at', 'Atualizado: ' + fmtTime(d.at || Date.now()));
+
+    renderRailList();
+    renderPlayersTable();
+    renderFeed();
+    renderBankAndOverview();
+    if (selectedPlayerId) void loadInspector(selectedPlayerId, false);
+  }
+
+  function renderRailList() {
+    const all = S.online?.players || [];
+    const list = all.filter((p) => {
+      if (sideFilter === 'online' && !p.isOnline) return false;
+      if (sideFilter === 'playing' && !(p.currentGame || p.openSession)) return false;
+      if (!['all', 'online', 'playing'].includes(sideFilter)) {
+        const g = (p.currentGame || p.openSession?.gameType || '').toLowerCase();
+        if (g !== sideFilter) return false;
+      }
+      if (sideSearch) {
+        const hay = `${p.username} ${p.currentActivity || ''} ${p.lastGame || ''}`.toLowerCase();
+        if (!hay.includes(sideSearch)) return false;
+      }
+      return true;
+    }).sort((a, b) => {
+      if (sideSort === 'spent') return Number(b.totalStakedRealMxc || 0) - Number(a.totalStakedRealMxc || 0);
+      if (sideSort === 'won') return Number(b.totalWonRealMxc || 0) - Number(a.totalWonRealMxc || 0);
+      if (sideSort === 'profit') return Number(b.houseProfitRealMxc || 0) - Number(a.houseProfitRealMxc || 0);
+      if (sideSort === 'balance') return Number(b.realBalanceMxc || 0) - Number(a.realBalanceMxc || 0);
+      if (sideSort === 'uptime') return (b.onlineSeconds || 0) - (a.onlineSeconds || 0);
+      if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
+      return new Date(b.lastSeenAt).getTime() - new Date(a.lastSeenAt).getTime();
+    });
+
+    setTxt('side-count', `${list.length} de ${all.length}`);
+    $('side-list').innerHTML = list.length ? list.map((p) => {
+      const sel = p.id === selectedPlayerId ? ' selected' : '';
+      const dot = p.isOnline ? '<span class="dot c-ok pulse"></span>' : '<span class="dot c-warn"></span>';
+      const hp = Number(p.houseProfitRealMxc || 0);
+      const hpCls = hp > 0 ? 'c-ok' : hp < 0 ? 'c-bad' : 'muted';
+      return `<div class="cli${sel}" data-pid="${esc(p.id)}">
+        <div class="cli-r1">
+          <span class="cli-name">${dot} ${esc(p.username)}${p.role === 'ADMIN' ? ' <span class="pill p-info" style="font-size:8.5px;padding:0 3px;">ADM</span>' : ''}</span>
+          <span class="cli-meta">${esc(fmtDur(p.onlineSeconds))} · <strong class="c-ok">${fmtNum(p.realBalanceMxc)}</strong></span>
+        </div>
+        <div class="cli-r2">
+          <span class="cli-act" title="${esc(p.currentActivity || '')}">${esc(p.currentActivity || 'Conectado')}</span>
+          <span class="mono ${hpCls}" title="Lucro da casa em REAL">C:${fmtSignedMxc(hp)}</span>
+        </div>
+        <div class="cli-exp">
+          <div><span>Apostou</span>${fmtNum(p.totalStakedRealMxc)}</div>
+          <div><span>Ganhou</span>${fmtNum(p.totalWonRealMxc)}</div>
+          <div><span>DEMO</span>${fmtNum(p.demoBalanceMxc)}</div>
+          <div><span>XNO In/Out</span>${esc(p.cashinXno || '0')}/${esc(p.cashoutXno || '0')}</div>
+        </div>
+      </div>`;
+    }).join('') : '<div class="empty-td">Nenhum cliente neste filtro.</div>';
+  }
+
+  $('side-filters').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-sf]');
+    if (!b) return;
+    sideFilter = b.dataset.sf;
+    document.querySelectorAll('#side-filters .chip').forEach((el) => el.setAttribute('aria-pressed', el === b ? 'true' : 'false'));
+    renderRailList();
+  });
+  $('side-search').addEventListener('input', (e) => { sideSearch = e.target.value.trim().toLowerCase(); renderRailList(); });
+  $('side-sort').addEventListener('change', (e) => { sideSort = e.target.value; renderRailList(); });
+  $('side-list').addEventListener('click', (e) => {
+    const row = e.target.closest('.cli[data-pid]');
+    if (!row) return;
+    switchTab('live');
+    void loadInspector(row.dataset.pid, true);
+  });
+
+  function playerSortVal(p, col) {
+    if (col === 'username') return p.username || '';
+    if (col === 'onlineSeconds') return Number(p.onlineSeconds || 0);
+    if (col === 'realBal') return Number(p.realBalanceMxc || 0);
+    if (col === 'demoBal') return Number(p.demoBalanceMxc || 0);
+    if (col === 'sessStaked') return Number(p.sessionStakedRealMxc || 0);
+    if (col === 'totalStaked') return Number(p.totalStakedRealMxc || 0);
+    if (col === 'totalWon') return Number(p.totalWonRealMxc || 0);
+    if (col === 'houseProfit') return Number(p.houseProfitRealMxc || 0);
+    return (p.isOnline ? 1e14 : 0) + new Date(p.lastSeenAt || 0).getTime();
+  }
+
+  function renderPlayersTable() {
+    const all = S.online?.players || [];
+    const list = all.filter((p) => {
+      if (liveFilter === 'online' && !p.isOnline) return false;
+      if (liveFilter === 'playing' && !(p.currentGame || p.openSession)) return false;
+      if (liveFilter === 'hasreal' && Number(p.realBalanceMxc || 0) <= 0) return false;
+      if (liveSearch) {
+        const hay = `${p.username} ${p.currentActivity || ''} ${p.lastGame || ''}`.toLowerCase();
+        if (!hay.includes(liveSearch)) return false;
+      }
+      return true;
+    }).sort((a, b) => {
+      const m = liveSort.dir === 'asc' ? 1 : -1;
+      const va = playerSortVal(a, liveSort.col), vb = playerSortVal(b, liveSort.col);
+      return typeof va === 'string' ? va.localeCompare(vb) * m : (va - vb) * m;
+    });
+
+    setTxt('live-count', `${list.length} de ${all.length} registros`);
+    $('tbl-players').innerHTML = list.length ? list.map((p) => {
+      const hp = Number(p.houseProfitRealMxc || 0);
+      const hpCls = hp > 0 ? 'c-ok' : hp < 0 ? 'c-bad' : 'muted';
+      const hd = -Number(p.today || 0) / 100, hw = -Number(p.thisWeek || 0) / 100, hm = -Number(p.thisMonth || 0) / 100;
+      const fmtIntSigned = (v) => { const r = Math.round(v) || 0; return (r > 0 ? '+' : '') + r.toLocaleString('pt-BR'); };
+      const dsmTip = `Hoje: ${fmtSignedMxc(hd)} · Semana: ${fmtSignedMxc(hw)} · Mês: ${fmtSignedMxc(hm)} MXC`;
+      const last = p.lastGame ? `${p.lastGame} (${p.lastMode === 'REAL' ? 'R' : 'D'}) ${fmtNum(p.lastStakeMxc, 0)}→${fmtNum(p.lastWinMxc, 0)}` : '–';
+      return `<tr class="${p.id === selectedPlayerId ? 'row-sel' : ''}">
+        <td>${p.isOnline ? '<span class="dot c-ok pulse" title="Online"></span>' : '<span class="dot c-warn" title="Recente"></span>'}</td>
+        <td><strong>${esc(p.username)}</strong>${p.role === 'ADMIN' ? ' <span class="pill p-info">ADM</span>' : ''}</td>
+        <td class="clip" style="max-width:140px;" title="${esc(p.currentActivity || '')}">${esc(p.currentActivity || 'Conectado')}</td>
+        <td class="num" title="Desde ${fmtDate(p.since)}">${esc(fmtDur(p.onlineSeconds))}</td>
+        <td class="num"><strong class="c-ok">${fmtNum(p.realBalanceMxc)}</strong><span class="sub">${Number(p.realBalanceXno || 0).toFixed(3)} XNO</span></td>
+        <td class="num">${fmtNum(p.demoBalanceMxc)}</td>
+        <td class="num">${fmtNum(p.sessionStakedRealMxc)} / ${fmtNum(p.sessionWonRealMxc)}<span class="sub">${p.sessionRoundsReal || 0} rd</span></td>
+        <td class="num">${fmtNum(p.totalStakedRealMxc)}<span class="sub">${p.roundsReal || 0}R · ${p.roundsDemo || 0}D</span></td>
+        <td class="num">${fmtNum(p.totalWonRealMxc)}</td>
+        <td class="num ${hpCls}"><strong>${fmtSignedMxc(hp)}</strong></td>
+        <td class="num" title="${esc(dsmTip)}">${fmtIntSigned(hd)}/${fmtIntSigned(hw)}/${fmtIntSigned(hm)}</td>
+        <td class="num">${esc(p.cashinXno || '0')}/${esc(p.cashoutXno || '0')}${Number(p.pending || 0) > 0 ? ` <span class="c-warn">(${p.pending})</span>` : ''}</td>
+        <td class="clip mono muted" style="max-width:118px;" title="${esc(last)}">${esc(last)}</td>
+        <td>
+          <div class="row nowrap" style="gap:3px;">
+            <button class="btn-xs btn-pri" data-pact="inspect" data-pid="${esc(p.id)}" title="Inspecionar ao vivo">Live</button>
+            <button class="btn-xs" data-pact="user" data-pid="${esc(p.id)}" title="Abrir Ficha da Conta">Ficha</button>
+            <button class="btn-xs" data-pact="login" data-pid="${esc(p.id)}" title="Entrar como esta conta">Entrar</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="14" class="empty-td">Nenhum jogador neste filtro.</td></tr>';
+  }
+
+  function renderFeed() {
+    const rounds = S.online?.recentRounds || [];
+    setTxt('feed-count', `${rounds.length}`);
+    $('tbl-feed').innerHTML = rounds.length ? rounds.slice(0, 30).map((r) => {
+      const house = (Number(r.betCents || 0) - Number(r.winCents || 0)) / 100;
+      return `<tr>
+        <td class="mono muted">${fmtTime(r.createdAt)}</td>
+        <td class="clip" style="max-width:74px;"><strong>${esc(r.username)}</strong></td>
+        <td class="clip" style="max-width:96px;" title="${esc(r.gameType + ' ' + r.variant)}">${esc(r.gameType)} <span class="muted">${esc(r.variant)}</span></td>
+        <td><span class="pill ${r.mode === 'REAL' ? 'p-ok' : 'p-mute'}">${esc(r.mode)}</span></td>
+        <td class="num">${centsNum(r.betCents)}</td>
+        <td class="num ${r.winCents > 0 ? 'c-ok' : 'muted'}">${centsNum(r.winCents)}</td>
+        <td class="num">${Number(r.multiplier || 0).toFixed(2)}×</td>
+        <td class="num ${house > 0 ? 'c-ok' : house < 0 ? 'c-bad' : 'muted'}">${r.mode === 'REAL' ? fmtSignedMxc(house) : '–'}</td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="8" class="empty-td">Nenhuma jogada recente.</td></tr>';
+  }
+
+  document.querySelectorAll('#tab-live [data-pf]').forEach((b) => {
+    b.addEventListener('click', () => {
+      liveFilter = b.dataset.pf;
+      document.querySelectorAll('#tab-live [data-pf]').forEach((el) => el.setAttribute('aria-pressed', el === b ? 'true' : 'false'));
+      renderPlayersTable();
+    });
+  });
+  $('live-search').addEventListener('input', (e) => { liveSearch = e.target.value.trim().toLowerCase(); renderPlayersTable(); });
+  document.querySelectorAll('th[data-psort]').forEach((th) => {
+    th.addEventListener('click', () => {
+      const c = th.dataset.psort;
+      liveSort.dir = liveSort.col === c && liveSort.dir === 'desc' ? 'asc' : 'desc';
+      liveSort.col = c;
+      document.querySelectorAll('th[data-psort]').forEach((el) => el.classList.remove('sort-asc', 'sort-desc'));
+      th.classList.add(liveSort.dir === 'asc' ? 'sort-asc' : 'sort-desc');
+      renderPlayersTable();
+    });
+  });
+  $('tbl-players').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-pact]');
+    if (!btn) return;
+    const { pact, pid } = btn.dataset;
+    if (pact === 'inspect') void loadInspector(pid, true);
+    else if (pact === 'user') void openUserDialog(pid);
+    else if (pact === 'login') void quickLoginAs(pid, btn);
+  });
+  $('btn-csv-players').addEventListener('click', () => {
+    const ps = S.online?.players || [];
+    downloadCsv('jogadores-live.csv', [
+      ['Usuario', 'Online', 'Atividade', 'Tempo_s', 'Saldo_REAL_MXC', 'Saldo_DEMO_MXC', 'Apostado_REAL', 'Ganho_REAL', 'Lucro_Casa_REAL', 'XNO_In', 'XNO_Out'],
+      ...ps.map((p) => [p.username, p.isOnline, p.currentActivity, p.onlineSeconds, p.realBalanceMxc, p.demoBalanceMxc, p.totalStakedRealMxc, p.totalWonRealMxc, p.houseProfitRealMxc, p.cashinXno, p.cashoutXno]),
+    ]);
+  });
+
+  async function loadInspector(userId, renderSelectHighlight = true) {
+    selectedPlayerId = userId;
+    if (renderSelectHighlight) { renderRailList(); renderPlayersTable(); }
+    try {
+      const d = await api('/online-players/' + encodeURIComponent(userId));
+      const u = d.user, p = d.presence, b = d.balances, t = d.totals;
+      $('insp-title').innerHTML = `Inspector · ${esc(u.username)} ${p.isOnline ? '<span class="pill p-ok">ONLINE</span>' : '<span class="pill p-warn">RECENTE</span>'} ${p.isSocketConnected ? '<span class="pill p-info">WS</span>' : ''}`;
+      $('insp-actions').innerHTML = `
+        <button class="btn-xs" data-iact="user" data-uid="${esc(u.id)}">Ficha</button>
+        <button class="btn-xs btn-pri" data-iact="login" data-uid="${esc(u.id)}">Entrar</button>
+        <button class="btn-xs btn-danger" data-iact="close">✕</button>`;
+
+      const hp = Number(t.real.houseProfitMxc || 0);
+      $('insp-body').innerHTML = `
+        <div class="kpi-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));flex-shrink:0;">
+          <div class="kcell"><div class="kcell-l">Atividade (${esc(fmtDur(p.onlineSeconds))})</div><div class="kcell-v" style="font-size:11px;">${esc(p.currentActivity)}</div><div class="kcell-s">Sinal ${fmtTime(p.lastSeenAt)}</div></div>
+          <div class="kcell hi"><div class="kcell-l">Saldo REAL / DEMO</div><div class="kcell-v c-ok" style="font-size:12px;">${fmtMxc(b.realBalanceMxc)}</div><div class="kcell-s">${fmtXno(b.realBalanceXno)} · DEMO: ${fmtNum(b.demoBalanceMxc)}</div></div>
+          <div class="kcell"><div class="kcell-l">Apostado / Ganho (REAL)</div><div class="kcell-v" style="font-size:12px;">${fmtNum(t.real.stakedMxc)} / ${fmtNum(t.real.wonMxc)}</div><div class="kcell-s">${t.real.rounds}R · Casa: <strong class="${hp >= 0 ? 'c-ok' : 'c-bad'}">${fmtSignedMxc(hp)}</strong></div></div>
+          <div class="kcell"><div class="kcell-l">Nano In / Out / Pend.</div><div class="kcell-v" style="font-size:12px;">${esc(t.crypto.cashinXno)} / ${esc(t.crypto.cashoutXno)} XNO</div><div class="kcell-s">${esc(u.nanoAddress ? u.nanoAddress.slice(0, 14) + '…' : 'sem endereço')} (${t.crypto.pendingWithdrawals}p)</div></div>
+        </div>
+        ${d.openSessions.length ? `<div class="env-banner warn show" style="border:1px solid var(--warn);border-radius:3px;">Rodadas abertas: ${d.openSessions.map((s) => `${esc(s.gameType)} (${esc(s.variant)}, ${esc(s.mode)}, res. ${fmtMxc(s.reservedMxc)})`).join(' · ')}</div>` : ''}
+        <div class="grow-1" style="display:grid;grid-template-columns:1.25fr 0.92fr 1.02fr;gap:6px;min-height:0;">
+          <div class="pane">
+            <div class="pane-head"><h3>Por Jogo</h3></div>
+            <div class="tbl-wrap"><table class="mini-tbl">
+              <thead><tr><th>Jogo</th><th>Md</th><th class="num">Rd</th><th class="num">Apost.</th><th class="num">Ganho</th><th class="num">Casa</th><th class="num">RTP</th></tr></thead>
+              <tbody>${d.byGame.length ? d.byGame.map((g) => `<tr>
+                <td class="clip" style="max-width:62px;" title="${esc(g.gameName)}">${esc(g.gameName)}</td><td>${g.mode === 'REAL' ? 'R' : 'D'}</td><td class="num">${g.rounds}</td>
+                <td class="num">${fmtNum(g.stakedMxc, 0)}</td><td class="num">${fmtNum(g.wonMxc, 0)}</td>
+                <td class="num ${Number(g.houseProfitMxc) >= 0 ? 'c-ok' : 'c-bad'}">${fmtNum(g.houseProfitMxc, 0)}</td>
+                <td class="num">${Math.round(Number(g.clientRtpPercent || 0))}%</td>
+              </tr>`).join('') : '<tr><td colspan="7" class="empty-td">Sem jogos.</td></tr>'}</tbody>
+            </table></div>
+          </div>
+          <div class="pane">
+            <div class="pane-head"><h3>Últimas 25 Rodadas</h3></div>
+            <div class="tbl-wrap"><table class="mini-tbl">
+              <thead><tr><th>Hora</th><th>Jogo</th><th>M</th><th class="num">Ap</th><th class="num">Pr</th><th class="num">×</th></tr></thead>
+              <tbody>${d.recentRounds.length ? d.recentRounds.map((r) => `<tr>
+                <td class="mono muted">${fmtTime(r.createdAt).slice(0, 5)}</td><td class="clip" style="max-width:60px;" title="${esc(r.gameType + ' ' + r.variant)}">${esc(r.gameType)}</td><td>${r.mode === 'REAL' ? 'R' : 'D'}</td>
+                <td class="num">${fmtNum(r.betMxc, 0)}</td><td class="num ${Number(r.winMxc) > 0 ? 'c-ok' : 'muted'}">${fmtNum(r.winMxc, 0)}</td><td class="num">${Number(r.multiplier || 0).toFixed(1)}</td>
+              </tr>`).join('') : '<tr><td colspan="6" class="empty-td">Sem rodadas.</td></tr>'}</tbody>
+            </table></div>
+          </div>
+          <div class="pane">
+            <div class="pane-head"><h3>Livro-Razão (20)</h3></div>
+            <div class="tbl-wrap"><table class="mini-tbl">
+              <thead><tr><th>Hora</th><th>Evento</th><th>M</th><th class="num">Delta</th><th class="num">Depois</th></tr></thead>
+              <tbody>${d.recentLedger.length ? d.recentLedger.map((l) => `<tr>
+                <td class="mono muted">${fmtTime(l.createdAt).slice(0, 5)}</td><td class="clip" style="max-width:66px;" title="${esc(l.eventType)}">${esc(l.eventType.replace('GAME_', ''))}</td><td>${l.mode === 'REAL' ? 'R' : 'D'}</td>
+                <td class="num ${Number(l.deltaMxc) >= 0 ? 'c-ok' : 'c-bad'}">${fmtNum(l.deltaMxc, 0)}</td><td class="num">${fmtNum(l.balanceAfterMxc, 0)}</td>
+              </tr>`).join('') : '<tr><td colspan="5" class="empty-td">Sem lançamentos.</td></tr>'}</tbody>
+            </table></div>
+          </div>
+        </div>
+      `;
+    } catch (e) {
+      $('insp-body').innerHTML = `<div class="c-bad" style="padding:10px;">Erro: ${esc(e.message)}</div>`;
+    }
+  }
+
+  $('insp-actions').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-iact]');
+    if (!b) return;
+    if (b.dataset.iact === 'user') openUserDialog(b.dataset.uid);
+    else if (b.dataset.iact === 'login') quickLoginAs(b.dataset.uid, b);
+    else if (b.dataset.iact === 'close') {
+      selectedPlayerId = null;
+      $('insp-title').textContent = 'Live Inspector — Selecione um jogador';
+      $('insp-actions').innerHTML = '';
+      $('insp-body').innerHTML = '<div class="muted" style="padding:18px;text-align:center;">Selecione um jogador na lista lateral ou na tabela.</div>';
+      renderRailList(); renderPlayersTable();
+    }
+  });
+
+  // ── TAB 3: CONTAS & USUÁRIOS ──
+  const usersView = { search: '', filter: 'all', page: 1, pageSize: 25, total: 0, ticket: 0 };
+  const USER_FILTERS = [
+    ['all', 'Todas', 'all'],
+    ['verified', 'Confirmados', 'verified'],
+    ['unverified', 'Aguardando', 'unverified'],
+    ['noemail', 'Sem e-mail', 'noEmail'],
+    ['blocked', 'Bloqueados', 'blocked'],
+    ['admins', 'Admins', null],
+  ];
+
+  async function loadUsers() {
+    const q = new URLSearchParams({ page: usersView.page, pageSize: usersView.pageSize, filter: usersView.filter });
+    if (usersView.search) q.set('search', usersView.search);
+    const ticket = ++usersView.ticket;
+    try {
+      const d = await api('/users?' + q);
+      if (ticket !== usersView.ticket) return;
+      S.usersPage = d;
+      usersView.total = d.total;
+      const pages = Math.max(1, Math.ceil(d.total / d.pageSize));
+      if (usersView.page > pages) { usersView.page = pages; return loadUsers(); }
+
+      const adminCnt = (S.state?.users || []).filter((u) => u.role === 'ADMIN').length;
+      $('user-filters').innerHTML = USER_FILTERS.map(([id, lbl, key]) => {
+        const cnt = key ? Number(d.summary[key] ?? 0) : adminCnt;
+        return `<button class="chip" data-uf="${id}" aria-pressed="${usersView.filter === id}">${lbl} · ${cnt}</button>`;
+      }).join('');
+
+      setTxt('users-total', `${d.total} conta(s)`);
+      setTxt('users-page', `${d.page} / ${pages}`);
+      $('users-prev').disabled = d.page <= 1;
+      $('users-next').disabled = d.page >= pages;
+
+      $('tbl-users').innerHTML = d.users.length ? d.users.map((u) => {
+        const addr = u.nanoAddress || '';
+        const short = addr ? `${addr.slice(0, 11)}…${addr.slice(-6)}` : '–';
+        const verif = !u.email
+          ? '<span class="pill p-mute">sem e-mail</span>'
+          : (u.emailVerified || u.emailVerifiedAt ? '<span class="pill p-ok">OK</span>' : '<span class="pill p-warn">pendente</span>');
+        const stTag = u.status === 'BLOCKED' ? '<span class="pill p-bad">bloqueada</span>' : '<span class="pill p-ok">ativa</span>';
+        const roleTag = u.role === 'ADMIN' ? '<span class="pill p-info">ADMIN</span>' : '<span class="muted">USER</span>';
+        return `<tr>
+          <td><strong>${esc(u.username)}</strong>${u.web3 ? ' <span class="pill p-mute">web3</span>' : ''}</td>
+          <td><span class="mono clip" style="max-width:210px;" title="${esc(u.email || '')}">${esc(u.email || '–')}</span>${u.pendingEmail ? `<span class="sub">→ ${esc(u.pendingEmail)}</span>` : ''}</td>
+          <td>${verif}</td>
+          <td>${stTag}${u.blockedReason ? `<span class="sub clip" style="max-width:120px;" title="${esc(u.blockedReason)}">${esc(u.blockedReason)}</span>` : ''}</td>
+          <td>${roleTag}</td>
+          <td class="num c-ok">${fmtNum(u.realBalanceMxc)}</td>
+          <td class="num">${fmtNum(u.demoBalanceMxc)}</td>
+          <td>${addr ? `<span class="mono" title="${esc(addr)}">${esc(short)}</span> <button class="btn-xs" data-uact="copy" data-txt="${esc(addr)}" title="Copiar endereço">Cp</button>` : '<span class="muted">–</span>'}</td>
+          <td class="mono muted">${fmtDate(u.createdAt)}<span class="sub">${u.lastLoginAt ? fmtDate(u.lastLoginAt) : 'sem login'}</span></td>
+          <td>
+            <div class="row nowrap" style="gap:3px;">
+              <button class="btn-xs btn-pri" data-uact="manage" data-id="${esc(u.id)}">Ficha</button>
+              <button class="btn-xs" data-uact="inspect" data-id="${esc(u.id)}" title="Inspecionar LIVE">Live</button>
+              ${((!u.emailVerified && u.email) || u.pendingEmail) ? `<button class="btn-xs btn-pri" data-uact="verify" data-id="${esc(u.id)}" title="Confirmar e-mail">✓</button>` : ''}
+              <button class="btn-xs" data-uact="login" data-id="${esc(u.id)}" title="Entrar como esta conta">Entrar</button>
+              ${u.role !== 'ADMIN' && !u.web3 ? `<button class="btn-xs" data-uact="admin" data-id="${esc(u.id)}" title="Promover a ADMIN">Adm</button>` : ''}
+              <button class="btn-xs" data-uact="nano" data-id="${esc(u.id)}" title="Gerar/Sincronizar Nano">Nano</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="10" class="empty-td">Nenhuma conta neste filtro.</td></tr>';
+    } catch (e) { toast('Erro usuários: ' + e.message, 'err'); }
+  }
+
+  $('user-filters').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-uf]');
+    if (!b) return;
+    usersView.filter = b.dataset.uf; usersView.page = 1; loadUsers();
+  });
+  let uSearchT;
+  $('user-search').addEventListener('input', (e) => {
+    clearTimeout(uSearchT);
+    uSearchT = setTimeout(() => { usersView.search = e.target.value.trim(); usersView.page = 1; loadUsers(); }, 220);
+  });
+  $('user-pagesize').addEventListener('change', (e) => { usersView.pageSize = Number(e.target.value) || 25; usersView.page = 1; loadUsers(); });
+  $('users-prev').addEventListener('click', () => { usersView.page = Math.max(1, usersView.page - 1); loadUsers(); });
+  $('users-next').addEventListener('click', () => { usersView.page += 1; loadUsers(); });
+
+  $('tbl-users').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-uact]');
+    if (!btn) return;
+    const { uact, id, txt } = btn.dataset;
+    if (uact === 'copy') return copyText(txt);
+    if (uact === 'manage') return openUserDialog(id);
+    if (uact === 'inspect') { switchTab('live'); return loadInspector(id, true); }
+    if (uact === 'verify') return quickVerifyEmail(id, btn);
+    if (uact === 'login') return quickLoginAs(id, btn);
+    if (uact === 'admin') return quickMakeAdmin(id, btn);
+    if (uact === 'nano') return openNanoAccount(id);
+  });
+
+  function showCredBanner(html) {
+    const b = $('cred-banner');
+    b.className = 'env-banner warn show';
+    b.innerHTML = `<div class="row">${html}</div><button class="btn-xs" data-dismiss-cred="1">✕</button>`;
+  }
+  $('cred-banner').addEventListener('click', (e) => {
+    const cp = e.target.closest('button[data-cp]');
+    if (cp) copyText(cp.dataset.cp);
+    if (e.target.closest('[data-dismiss-cred]')) $('cred-banner').className = 'env-banner';
+  });
+
+  $('btn-create-user').addEventListener('click', async () => {
+    try {
+      const d = await api('/create-test-user', post({}));
+      showCredBanner(`Usuário criado: <strong class="mono">${esc(d.username)}</strong> · senha: <strong class="mono">${esc(d.password)}</strong> · <span class="mono">${esc(d.email)}</span> <button class="btn-xs" data-cp="${esc(d.username + ' / ' + d.password)}">Copiar</button>`);
+      toast('Usuário criado', 'ok');
+      loadAll();
+    } catch (e) { toast(e.message, 'err'); }
+  });
+  async function createAdminAndLogin() {
+    try {
+      const d = await api('/create-test-user', post({ role: 'ADMIN' }));
+      try { localStorage.setItem('matrix_auth_token', d.token); } catch {}
+      showCredBanner(`ADMIN criado e logado: <strong class="mono">${esc(d.username)}</strong> · senha: <strong class="mono">${esc(d.password)}</strong> <button class="btn-xs" data-cp="${esc(d.username + ' / ' + d.password)}">Copiar</button>`);
+      toast(`ADMIN "${d.username}" conectado`, 'ok');
+      loadAll();
+    } catch (e) { toast(e.message, 'err'); }
+  }
+  $('btn-create-admin').addEventListener('click', createAdminAndLogin);
+
+  async function quickVerifyEmail(uid, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      const d = await api(`/users/${encodeURIComponent(uid)}/verify-email`, post({ verified: true }));
+      toast(`E-mail confirmado${d.email ? ': ' + d.email : ''}`, 'ok');
+      await Promise.all([loadUsers(), loadEmails(), loadActions()]);
+    } catch (e) { toast(e.message, 'err'); }
+    finally { if (btn) btn.disabled = false; }
+  }
+  async function quickMakeAdmin(uid, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      await api(`/users/${encodeURIComponent(uid)}/role`, post({ role: 'ADMIN' }));
+      toast('Conta promovida a ADMIN', 'ok');
+      loadAll();
+    } catch (e) { toast(e.message, 'err'); }
+    finally { if (btn) btn.disabled = false; }
+  }
+  async function quickLoginAs(uid, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      const d = await api(`/users/${encodeURIComponent(uid)}/login-session`, post());
+      try { localStorage.setItem('matrix_auth_token', d.token); } catch {}
+      toast(`Conectado como ${d.user.username} (${d.user.role})`, 'ok');
+      loadAll();
+    } catch (e) { toast(e.message, 'err'); }
+    finally { if (btn) btn.disabled = false; }
+  }
+  async function openNanoAccount(uid) {
+    try {
+      const d = await api('/open-account', post({ userId: uid }));
+      toast(`Endereço: ${d.account?.address || 'OK'}`, 'ok');
+      loadAll();
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  $('btn-adj-apply').addEventListener('click', async () => {
+    const userId = $('adj-user').value, mode = $('adj-mode').value, deltaMxc = Number($('adj-delta').value);
+    const reason = $('adj-reason').value.trim() || 'Ajuste manual admin v2';
+    if (!userId || !Number.isFinite(deltaMxc) || deltaMxc === 0) return toast('Selecione conta e delta ≠ 0.', 'wrn');
+    if (!confirm(`Ajustar saldo ${mode} em ${deltaMxc} MXC?`)) return;
+    try {
+      const d = await api('/adjust-balance', post({ userId, mode, deltaMxc, reason }));
+      $('adj-delta').value = '';
+      toast(`Novo saldo ${mode}: ${fmtMxc(d.newBalanceMxc)}`, 'ok');
+      loadAll();
+    } catch (e) { toast(e.message, 'err'); }
+  });
+  $('btn-open-nano').addEventListener('click', () => {
+    const uid = $('sync-user').value;
+    if (!uid) return toast('Selecione uma conta.', 'wrn');
+    openNanoAccount(uid);
+  });
+
+  const dlgUser = $('dlg-user');
+  let modalUser = null;
+  $('dlg-user-close').addEventListener('click', () => dlgUser.close());
+
+  async function openUserDialog(id) {
+    try {
+      const d = await api('/users/' + encodeURIComponent(id));
+      modalUser = d.user;
+      const u = d.user, ver = Boolean(u.emailVerifiedAt), blk = u.status === 'BLOCKED';
+      setTxt('dlg-user-title', `Conta · ${u.username}`);
+      $('dlg-user-body').innerHTML = `
+        <dl class="facts">
+          <div><dt>Usuário</dt><dd><strong>${esc(u.username)}</strong> ${u.role === 'ADMIN' ? '<span class="pill p-info">ADMIN</span>' : ''}</dd></div>
+          <div><dt>Status</dt><dd>${blk ? `<span class="pill p-bad">bloqueada</span>` : `<span class="pill p-ok">ativa</span>`}${u.blockedReason ? `<span class="sub">${esc(u.blockedReason)}</span>` : ''}</dd></div>
+          <div><dt>E-mail</dt><dd>${esc(u.email || 'sem e-mail')} ${ver ? '<span class="pill p-ok">confirmado</span>' : u.email ? '<span class="pill p-warn">pendente</span>' : ''}${u.pendingEmail ? `<span class="sub">troca p/ ${esc(u.pendingEmail)}</span>` : ''}</dd></div>
+          <div><dt>Cadastro / Últ. Login</dt><dd>${fmtDate(u.createdAt)}<span class="sub">${u.lastLoginAt ? fmtDate(u.lastLoginAt) : 'sem acesso'}</span></dd></div>
+          <div><dt>Rodadas</dt><dd>${Number(u.rounds || 0).toLocaleString('pt-BR')}</dd></div>
+          <div><dt>ID</dt><dd style="font-size:10px;">${esc(u.id)}</dd></div>
+        </dl>
+        <div class="sheet-sec">
+          <h4>E-mail &amp; Verificação</h4>
+          <div class="row">
+            <input id="ud-email" type="email" value="${esc(u.email || '')}" placeholder="e-mail da conta" style="flex:1;min-width:180px;" />
+            <label class="row muted" style="font-size:11px;cursor:pointer;"><input type="checkbox" id="ud-ver" /> já confirmado</label>
+            <button class="btn-xs btn-pri" data-du="set-email">Salvar E-mail</button>
+            ${(u.email && !ver) || u.pendingEmail ? '<button class="btn-xs btn-pri" data-du="verify">✓ Confirmar</button>' : ''}
+            ${u.email && !ver ? '<button class="btn-xs" data-du="resend">Reenviar Código</button>' : ''}
+            ${ver ? '<button class="btn-xs btn-warn" data-du="unverify">Desmarcar</button>' : ''}
+          </div>
+        </div>
+        <div class="sheet-sec">
+          <h4>Acesso, Papel &amp; Segurança</h4>
+          <div class="row">
+            ${u.role === 'ADMIN' ? '<button class="btn-xs btn-warn" data-du="demote">Remover ADMIN</button>' : (!u.web3 && !blk ? '<button class="btn-xs btn-pri" data-du="promote">Tornar ADMIN</button>' : '')}
+            <button class="btn-xs" data-du="revoke">Encerrar Sessões</button>
+            ${u.email && !u.web3 ? '<button class="btn-xs" data-du="reset">Código Reset Senha</button>' : ''}
+            ${blk ? '<button class="btn-xs btn-pri" data-du="unblock">Desbloquear Conta</button>' : ''}
+            ${!blk && u.role !== 'ADMIN' ? `<input id="ud-reason" type="text" maxlength="250" placeholder="Motivo bloqueio…" style="width:180px;margin-left:auto;" /><button class="btn-xs btn-danger" data-du="block">Bloquear</button>` : ''}
+          </div>
+        </div>
+        ${d.pendingCodes?.length ? `<div class="sheet-sec"><h4>Códigos Ativos Pendentes</h4><div class="tbl-wrap" style="border:1px solid var(--border);"><table><thead><tr><th>Tipo</th><th>Destino</th><th class="num">Tentativas</th><th>Expira em</th></tr></thead><tbody>${d.pendingCodes.map((c) => `<tr><td>${esc(c.purpose)}</td><td class="mono">${esc(c.email)}</td><td class="num">${c.attempts}</td><td class="mono">${fmtDate(c.expiresAt)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+        <div class="sheet-sec">
+          <h4>Últimos E-mails (10)</h4>
+          <div class="tbl-wrap" style="max-height:150px;border:1px solid var(--border);"><table><thead><tr><th>Data</th><th>Tipo</th><th>Para</th><th>Status</th><th>Código</th></tr></thead><tbody>${d.emails.length ? d.emails.map((m) => { const code = extractCode(m.body); return `<tr><td class="mono muted">${fmtDate(m.createdAt)}</td><td>${esc(m.purpose)}</td><td class="mono">${esc(m.to)}</td><td>${esc(m.status)}</td><td>${code ? `<strong class="mono c-ok">${esc(code)}</strong> <button class="btn-xs" data-du="copy" data-cp="${esc(code)}">Cp</button>` : '–'}</td></tr>`; }).join('') : '<tr><td colspan="5" class="empty-td">Sem e-mails.</td></tr>'}</tbody></table></div>
+        </div>
+      `;
+      if (!dlgUser.open) dlgUser.showModal();
+    } catch (e) { toast(e.message, 'err'); }
+  }
+
+  $('dlg-user-body').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-du]');
+    if (!b || !modalUser) return;
+    const act = b.dataset.du;
+    if (act === 'copy') return copyText(b.dataset.cp);
+    b.disabled = true;
+    try {
+      let msg = 'Concluído.';
+      if (act === 'set-email') {
+        const email = $('ud-email').value.trim();
+        if (!email) throw new Error('Informe o e-mail.');
+        await api(`/users/${modalUser.id}/email`, post({ email, verified: $('ud-ver').checked }));
+        msg = 'E-mail salvo.';
+      } else if (act === 'verify') { await api(`/users/${modalUser.id}/verify-email`, post({ verified: true })); msg = 'Confirmado.'; }
+      else if (act === 'unverify') { await api(`/users/${modalUser.id}/verify-email`, post({ verified: false })); msg = 'Desmarcado.'; }
+      else if (act === 'resend') { const r = await api(`/users/${modalUser.id}/resend-verification`, post()); msg = 'Reenviado p/ ' + r.sentTo; }
+      else if (act === 'promote') { await api(`/users/${modalUser.id}/role`, post({ role: 'ADMIN' })); msg = 'Promovido a ADMIN.'; }
+      else if (act === 'demote') { await api(`/users/${modalUser.id}/role`, post({ role: 'USER' })); msg = 'Alterado para USER.'; }
+      else if (act === 'revoke') { await api(`/users/${modalUser.id}/revoke-sessions`, post()); msg = 'Sessões revogadas.'; }
+      else if (act === 'reset') { const r = await api(`/users/${modalUser.id}/send-password-reset`, post()); msg = 'Código enviado p/ ' + r.sentTo; }
+      else if (act === 'block') {
+        const reason = $('ud-reason').value.trim();
+        if (!reason) throw new Error('Informe o motivo do bloqueio.');
+        await api(`/users/${modalUser.id}/block`, post({ reason }));
+        msg = 'Conta bloqueada.';
+      } else if (act === 'unblock') { await api(`/users/${modalUser.id}/unblock`, post()); msg = 'Conta desbloqueada.'; }
+      toast(msg, 'ok');
+      await Promise.all([openUserDialog(modalUser.id), loadUsers(), loadEmails(), loadActions()]);
+    } catch (err) { toast(err.message, 'err'); }
+    finally { b.disabled = false; }
+  });
+
+  // ── TAB 4: ODDS & EDGE ──
+  let wrFilterGame = 'all', wrSearch = '', wrDirty = false;
+  function updateWinRateAvg() {
+    const specs = S.winRates?.specs || [];
+    if (!specs.length) return;
+    let sumF = 0, sumP = 0;
+    specs.forEach((s) => {
+      const inp = document.querySelector(`input[data-wrk="${s.key}"]`);
+      const val = inp ? Number(inp.value) : Number(S.winRates?.rates?.[s.key] ?? 60);
+      sumF += val;
+      sumP += Math.max(0, 100 - (s.baseRtpPercent || 100) * (val / 100));
+    });
+    setTxt('wr-avg', `Média: Fator ${fmtNum(sumF / specs.length, 1)}% · Lucro Casa ${fmtNum(sumP / specs.length, 1)}%`);
+  }
+
+  function renderWinRates() {
+    if (!S.winRates) return;
+    const specs = S.winRates.specs || [], rates = S.winRates.rates || {};
+    setTxt('tc-odds', specs.length);
+    if (wrDirty) return;
+
+    const filtered = specs.filter((s) => {
+      if (wrFilterGame !== 'all' && s.game !== wrFilterGame) return false;
+      if (wrSearch && !`${s.game} ${s.name} ${s.naturalNote}`.toLowerCase().includes(wrSearch)) return false;
+      return true;
+    });
+
+    $('tbl-winrates').innerHTML = filtered.length ? filtered.map((s) => {
+      const val = rates[s.key] ?? 60;
+      const realClient = s.naturalPercent * (val / 100);
+      const rtp = (s.baseRtpPercent || 100) * (val / 100);
+      const profit = Math.max(0, 100 - rtp);
+      const pCls = profit >= 35 ? 'c-ok' : profit >= 10 ? 'c-warn' : 'c-bad';
+      return `<tr data-wrrow="${esc(s.key)}">
+        <td><strong>${esc(s.game)}</strong></td>
+        <td>${esc(s.name)}</td>
+        <td class="muted clip" title="${esc(s.naturalNote)}">${esc(s.naturalNote)}</td>
+        <td class="num">${esc(s.payoutLabel)}</td>
+        <td class="num">${fmtNum(s.naturalPercent)}%</td>
+        <td>
+          <div class="rate-box">
+            <button class="btn-xs" data-wrstep="-5" data-wrk="${esc(s.key)}">−5</button>
+            <input class="rate-inp" type="number" min="0" max="100" step="1" data-wrk="${esc(s.key)}" value="${esc(val)}" />
+            <button class="btn-xs" data-wrstep="5" data-wrk="${esc(s.key)}">+5</button>
+          </div>
+        </td>
+        <td class="num c-info" id="wr-c-${esc(s.key)}">${fmtNum(realClient)}%</td>
+        <td class="num" id="wr-rtp-${esc(s.key)}">${fmtNum(rtp)}%</td>
+        <td class="num ${pCls}" id="wr-p-${esc(s.key)}"><strong>${fmtNum(profit)}%</strong></td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="9" class="empty-td">Nenhuma especificação neste filtro.</td></tr>';
+    updateWinRateAvg();
+  }
+
+  function updateWrPreview(key, val) {
+    const spec = (S.winRates?.specs || []).find((s) => s.key === key);
+    if (!spec) return;
+    const rate = Math.max(0, Math.min(100, Number(val) || 0));
+    const rc = spec.naturalPercent * (rate / 100);
+    const rtp = (spec.baseRtpPercent || 100) * (rate / 100);
+    const pf = Math.max(0, 100 - rtp);
+    setTxt(`wr-c-${key}`, `${fmtNum(rc)}%`);
+    setTxt(`wr-rtp-${key}`, `${fmtNum(rtp)}%`);
+    const pEl = $(`wr-p-${key}`);
+    if (pEl) {
+      pEl.innerHTML = `<strong>${fmtNum(pf)}%</strong>`;
+      pEl.className = 'num ' + (pf >= 35 ? 'c-ok' : pf >= 10 ? 'c-warn' : 'c-bad');
+    }
+    if (S.winRates?.rates) S.winRates.rates[key] = rate;
+    updateWinRateAvg();
+  }
+
+  $('tbl-winrates').addEventListener('input', (e) => {
+    const inp = e.target.closest('input[data-wrk]');
+    if (!inp) return;
+    wrDirty = true;
+    updateWrPreview(inp.dataset.wrk, inp.value);
+  });
+  $('tbl-winrates').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-wrstep]');
+    if (!btn) return;
+    const key = btn.dataset.wrk;
+    const inp = document.querySelector(`input[data-wrk="${key}"]`);
+    if (!inp) return;
+    const next = Math.max(0, Math.min(100, (Number(inp.value) || 0) + Number(btn.dataset.wrstep)));
+    inp.value = String(next);
+    wrDirty = true;
+    updateWrPreview(key, next);
+  });
+  $('wr-game-filters').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-wrg]');
+    if (!b) return;
+    wrFilterGame = b.dataset.wrg;
+    document.querySelectorAll('#wr-game-filters .chip').forEach((el) => el.setAttribute('aria-pressed', el === b ? 'true' : 'false'));
+    wrDirty = false; renderWinRates();
+  });
+  $('wr-search').addEventListener('input', (e) => { wrSearch = e.target.value.trim().toLowerCase(); wrDirty = false; renderWinRates(); });
+
+  $('tab-odds').addEventListener('click', async (e) => {
+    const pre = e.target.closest('button[data-wr-preset]');
+    if (pre) {
+      const pct = Number(pre.dataset.wrPreset);
+      if (!confirm(`Aplicar fator ${pct}% (Lucro casa ~${100 - pct}%) em TODOS os 23 tipos?`)) return;
+      const payload = {};
+      (S.winRates?.specs || []).forEach((s) => { payload[s.key] = pct; });
+      try {
+        S.winRates = await api('/win-rates', { method: 'PUT', body: JSON.stringify(payload) });
+        wrDirty = false; renderWinRates(); toast(`Odds aplicadas em ${pct}%`, 'ok'); loadActions();
+      } catch (err) { toast(err.message, 'err'); }
+    }
+  });
+  $('btn-wr-save').addEventListener('click', async () => {
+    const payload = { ...(S.winRates?.rates || {}) };
+    document.querySelectorAll('input[data-wrk]').forEach((inp) => { payload[inp.dataset.wrk] = Number(inp.value); });
+    try {
+      S.winRates = await api('/win-rates', { method: 'PUT', body: JSON.stringify(payload) });
+      wrDirty = false; renderWinRates(); toast('Win-rates salvos e aplicados ao vivo', 'ok'); loadActions();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+
+  async function loadGameOdds() {
+    try {
+      const pub = await reqJson('/api/games/odds');
+      let adm = null;
+      if (hasAdminJwt()) {
+        try { adm = await reqJson('/api/admin/game-odds'); } catch {}
+      }
+      S.gameOdds = { pub, adm };
+      renderGameOdds();
+    } catch {}
+  }
+  function renderGameOdds() {
+    const pub = S.gameOdds?.pub, adm = S.gameOdds?.adm;
+    if (!pub) return;
+    const keys = Object.keys(pub.specs || {});
+    if (adm) {
+      setTxt('godds-status', 'Sessão ADMIN ativa · Edição liberada (aplicada no restart)');
+      $('btn-godds-save').style.display = 'inline-flex';
+    } else {
+      setTxt('godds-status', 'Modo leitura · Entre como ADMIN para editar parâmetros estruturais');
+      $('btn-godds-save').style.display = 'none';
+    }
+    $('tbl-gameodds').innerHTML = keys.map((k) => {
+      const sp = pub.specs[k], actVal = pub.active?.[k], savVal = adm ? adm.saved?.[k] : '–', editVal = adm ? adm.saved?.[k] : actVal;
+      return `<tr>
+        <td><strong>${esc(sp.name)}</strong></td>
+        <td>${esc(sp.label)} <span class="muted">(${sp.min}–${sp.max})</span></td>
+        <td class="muted" style="max-width:340px;">${esc(sp.formula)}</td>
+        <td class="num c-info">${esc(actVal)}</td>
+        <td class="num">${esc(savVal)}</td>
+        <td>${adm ? `<input class="rate-inp" data-godd="${esc(k)}" type="number" min="${sp.min}" max="${sp.max}" step="${sp.step}" value="${esc(editVal)}" style="width:76px;" />` : '<span class="muted">Requer ADMIN</span>'}</td>
+      </tr>`;
+    }).join('');
+  }
+  $('btn-godds-save').addEventListener('click', async () => {
+    const payload = {};
+    document.querySelectorAll('input[data-godd]').forEach((el) => { payload[el.dataset.godd] = Number(el.value); });
+    try {
+      await reqJson('/api/admin/game-odds', { method: 'PUT', body: JSON.stringify(payload) });
+      toast('Regras estruturais salvas em disco para o próximo reinício.', 'ok');
+      loadGameOdds();
+    } catch (e) { toast(e.message, 'err'); }
+  });
+
+  // ── TAB 5: CAIXA NANO (XNO) ──
+  function renderNanoAndState() {
+    const d = S.state;
+    if (!d) return;
+    const cfg = d.config || {}, mode = (cfg.mode || 'off').toLowerCase();
+
+    const modeMap = { live: ['p-ok', 'LIVE'], sim: ['p-sim', 'SIMULADOR'], dev: ['p-bad', 'DEV TESTNET'], off: ['p-mute', 'OFF'] };
+    const [mCls, mLbl] = modeMap[mode] || ['p-mute', mode.toUpperCase()];
+    $('hdr-mode').className = `pill ${mCls}`;
+    $('hdr-mode').innerHTML = `<span class="dot${mode === 'live' ? ' pulse' : ''}"></span> ${mLbl}`;
+    setTxt('tc-nano', mLbl);
+
+    $('hdr-real').className = `pill ${cfg.allowRealBetting ? 'p-ok' : 'p-bad'}`;
+    setTxt('hdr-real', cfg.allowRealBetting ? 'REAL ON' : 'REAL OFF');
+
+    ['live', 'sim', 'dev', 'off'].forEach((m) => {
+      const btn = $(`mbtn-${m}`);
+      if (btn) btn.className = m === mode ? 'btn-xs btn-pri' : 'btn-xs';
+    });
+    $('tog-real-betting').checked = !!cfg.allowRealBetting;
+    setTxt('lbl-real-betting', cfg.allowRealBetting ? 'Apostas REAL Liberadas' : 'Apostas REAL Bloqueadas');
+    setTxt('wallet-id-val', cfg.walletId || '–');
+    if ($('cw-mode') && !cwDirty) {
+      $('cw-mode').value = cfg.cashoutMode === 'hot_wallet' ? 'hot_wallet' : 'cold_wallet';
+      $('cw-addr').value = cfg.coldWalletAddress || '';
+    }
+    if ($('cw-date') && !$('cw-date').value) {
+      $('cw-date').value = new Date().toISOString().slice(0, 10);
+    }
+
+    const rpc = d.rpcHealth, rPill = $('nano-rpc-pill');
+    if (rpc?.ok) {
+      rPill.className = 'pill p-ok'; rPill.textContent = `ONLINE · ${rpc.network || cfg.network || '?'}`;
+      const cnt = Number(rpc.blockCount?.count || 0), cem = Number(rpc.blockCount?.cemented || 0);
+      const pct = cnt > 0 ? Math.min(100, Math.round((cem / cnt) * 1000) / 10) : 0;
+      setTxt('nano-rpc-blocks', `Blocos: ${cnt.toLocaleString('pt-BR')} · Confirmados: ${cem.toLocaleString('pt-BR')} (${pct}%) · Unchecked: ${rpc.blockCount?.unchecked || 0}`);
+      $('nano-sync-bar').style.width = `${pct}%`;
+      setTxt('nano-rpc-bal', rpc.walletInfo ? `Nó: ${rpc.walletInfo.balanceXno} XNO (${rpc.walletInfo.accountsCount} contas)` : '–');
+    } else {
+      rPill.className = 'pill p-warn'; rPill.textContent = rpc ? 'OFFLINE' : '–';
+      setTxt('nano-rpc-blocks', rpc?.error || 'Nó desconectado');
+      $('nano-sync-bar').style.width = '0%';
+      setTxt('nano-rpc-bal', '–');
+    }
+
+    const users = d.users || [];
+    ['adj-user', 'sync-user', 'sim-user', 'wd-user', 'cs-user'].forEach((id) => {
+      const sel = $(id);
+      if (!sel) return;
+      const prev = sel.value;
+      sel.innerHTML = '<option value="">Selecione conta…</option>';
+      users.forEach((u) => sel.appendChild(new Option(`${u.username}${u.role === 'ADMIN' ? ' (ADM)' : ''}`, u.id)));
+      if (prev) sel.value = prev;
+    });
+
+    const deps = d.deposits || [];
+    setTxt('cnt-dep', deps.length); setTxt('cnt-nacc', users.length);
+
+    $('tbl-deposits').innerHTML = deps.length ? deps.map((dp) => `<tr>
+      <td><strong>${esc(dp.username || '–')}</strong></td>
+      <td class="num">${esc(dp.amountXno)}</td>
+      <td class="num c-ok">${fmtNum(dp.creditedMxc)}</td>
+      <td><span class="pill p-mute">${esc(cfg.network || '?')}</span></td>
+      <td class="mono muted">${fmtDate(dp.createdAt)}</td>
+    </tr>`).join('') : '<tr><td colspan="5" class="empty-td">Nenhum depósito.</td></tr>';
+
+    renderCashoutsTable();
+
+    $('tbl-nano-users').innerHTML = users.length ? users.map((u) => {
+      const a = u.nanoAccount?.address || '', s = a ? `${a.slice(0, 11)}…${a.slice(-5)}` : '–';
+      return `<tr>
+        <td><strong>${esc(u.username)}</strong></td>
+        <td class="mono">${a ? `<span title="${esc(a)}">${esc(s)}</span> <button class="btn-xs" data-nacp="${esc(a)}">Cp</button>` : '<span class="muted">–</span>'}</td>
+        <td class="num c-ok">${fmtNum(u.realBalanceMxc)}</td>
+        <td><button class="btn-xs" data-naopen="${esc(u.id)}">Abrir</button></td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="4" class="empty-td">–</td></tr>';
+
+    renderTopBanner();
+    renderBankAndOverview();
+  }
+
+  let cwDirty = false;
+  let cashoutsCache = [];
+
+  async function loadCashouts() {
+    try {
+      const st = $('wd-status-filter')?.value || 'ALL';
+      const d = await api('/cashouts?status=' + encodeURIComponent(st));
+      cashoutsCache = d.cashouts || [];
+      renderCashoutsTable();
+    } catch {}
+  }
+
+  function renderCashoutsTable() {
+    const list = cashoutsCache.length ? cashoutsCache : (S.state?.withdrawals || []).map((w) => ({
+      ...w, cashInMxc: '–', gamingNetMxc: '–', flags: [],
+    }));
+    setTxt('cnt-wd', list.length);
+    $('tbl-withdrawals').innerHTML = list.length ? list.map((w) => {
+      const st = w.status || 'PENDING_AUDIT';
+      const stCls = st === 'CONFIRMED' ? 'p-ok' : st === 'REJECTED' ? 'p-bad' : st === 'BROADCAST' ? 'p-info' : 'p-warn';
+      const canAct = !w.confirmed && st !== 'CONFIRMED' && st !== 'REJECTED';
+      return `<tr>
+        <td><strong>${esc(w.username || '–')}</strong></td>
+        <td class="num c-ok">${esc(w.amountXno)}</td>
+        <td class="num">${esc(w.cashInMxc ?? '–')}</td>
+        <td class="num ${Number(w.gamingNetMxc || 0) >= 0 ? 'c-ok' : 'c-bad'}">${esc(w.gamingNetMxc ?? '–')}</td>
+        <td>${w.flags?.length ? `<span class="pill p-bad" title="${esc(w.flags.join(', '))}">${w.flags.length} flag</span>` : '<span class="muted">ok</span>'}</td>
+        <td><span class="pill ${stCls}" title="${esc(w.rejectedReason || w.block || '')}">${esc(st)}</span></td>
+        <td class="mono muted">${fmtDate(w.createdAt)}</td>
+        <td><div class="row nowrap" style="gap:3px;">
+          ${w.destination ? `<button class="btn-xs" data-wcp="${esc(w.destination)}" title="Copiar destino">Cp</button>` : ''}
+          ${canAct ? `<button class="btn-xs btn-pri" data-wapp="${esc(w.id)}">Aprovar</button><button class="btn-xs btn-danger" data-wrej="${esc(w.id)}">Recusar</button>` : ''}
+        </div></td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="8" class="empty-td">Nenhum saque registrado.</td></tr>';
+  }
+
+  $('cw-mode')?.addEventListener('change', () => { cwDirty = true; });
+  $('cw-addr')?.addEventListener('input', () => { cwDirty = true; });
+  $('wd-status-filter')?.addEventListener('change', loadCashouts);
+  $('btn-cw-save')?.addEventListener('click', async () => {
+    try {
+      const d = await api('/cold-wallet-config', post({
+        cashoutMode: $('cw-mode').value,
+        coldWalletAddress: $('cw-addr').value.trim(),
+      }));
+      cwDirty = false; S.state = d; renderNanoAndState();
+      toast('Configuração Cold Wallet salva', 'ok');
+      loadActions();
+    } catch (e) { toast(e.message, 'err'); }
+  });
+  async function downloadAuditJson(pendingOnly) {
+    try {
+      const date = $('cw-date')?.value || '';
+      const q = pendingOnly ? 'pendingOnly=1' : `date=${encodeURIComponent(date)}`;
+      const data = await api('/cashouts/export?' + q);
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `cashouts-${pendingOnly ? 'pending' : (date || 'all')}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      toast(`Exportado lote ${data.batchId} (${data.summary.totalItems} item(s))`, 'ok');
+      loadActions();
+    } catch (e) { toast(e.message, 'err'); }
+  }
+  $('btn-cw-exp-day')?.addEventListener('click', () => downloadAuditJson(false));
+  $('btn-cw-exp-pend')?.addEventListener('click', () => downloadAuditJson(true));
+  $('cw-settle-file')?.addEventListener('change', async (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const payload = JSON.parse(await f.text());
+      const res = await api('/cashouts/import-settlement', post(payload));
+      toast(`Settlement: ${res.approved} aprovado(s), ${res.rejected} recusado(s), ${res.errors?.length || 0} erro(s)`, res.errors?.length ? 'wrn' : 'ok', 6000);
+      loadAll();
+    } catch (err) { toast('Erro ao importar settlement: ' + err.message, 'err', 6000); }
+  });
+  $('tbl-withdrawals').addEventListener('click', async (e) => {
+    const cp = e.target.closest('button[data-wcp]');
+    if (cp) return copyText(cp.dataset.wcp);
+    const ap = e.target.closest('button[data-wapp]');
+    if (ap) {
+      const txHash = prompt('Cole o TX Hash Nano (64 hex) enviado da Cold Wallet:');
+      if (!txHash) return;
+      try { await api(`/cashouts/${encodeURIComponent(ap.dataset.wapp)}/approve`, post({ txHash: txHash.trim() })); toast('Saque aprovado e confirmado!', 'ok'); loadAll(); }
+      catch (err) { toast(err.message, 'err'); }
+      return;
+    }
+    const rj = e.target.closest('button[data-wrej]');
+    if (rj) {
+      const reason = prompt('Motivo da recusa (os créditos MXC serão estornados automaticamente ao jogador):');
+      if (!reason) return;
+      try { const res = await api(`/cashouts/${encodeURIComponent(rj.dataset.wrej)}/reject`, post({ reason: reason.trim() })); toast(`Recusado e estornado ${res.refundMxc} MXC`, 'wrn'); loadAll(); }
+      catch (err) { toast(err.message, 'err'); }
+    }
+  });
+
+  $('tab-nano').addEventListener('click', async (e) => {
+    const modeBtn = e.target.closest('button[data-set-mode]');
+    if (modeBtn) {
+      const mode = modeBtn.dataset.setMode, payload = { mode };
+      if (mode === 'live') {
+        const rpc = $('live-rpc').value.trim(), wid = $('live-wallet').value.trim();
+        if (rpc) payload.rpcUrl = rpc;
+        if (wid) payload.walletId = wid;
+      }
+      if (!confirm(`Alterar modo Crypto para ${mode.toUpperCase()}?`)) return;
+      try { await api('/mode', post(payload)); toast(`Modo ${mode.toUpperCase()} ativado`, 'ok'); loadAll(); }
+      catch (err) { toast(err.message, 'err'); }
+      return;
+    }
+    const cp = e.target.closest('button[data-nacp]');
+    if (cp) return copyText(cp.dataset.nacp);
+    const op = e.target.closest('button[data-naopen]');
+    if (op) return openNanoAccount(op.dataset.naopen);
+  });
+
+  $('tog-real-betting').addEventListener('change', async (e) => {
+    const allow = e.target.checked;
+    try {
+      const d = await api('/toggle-real-betting', post({ allow }));
+      S.state = d; renderNanoAndState();
+      toast(allow ? 'Apostas REAL liberadas' : 'Apostas REAL bloqueadas', allow ? 'ok' : 'wrn');
+      loadActions();
+    } catch (err) { e.target.checked = !allow; toast(err.message, 'err'); }
+  });
+  $('btn-reset-dev').addEventListener('click', async () => {
+    if (!confirm('Remover contas Nano DEV/SIM do banco?')) return;
+    try { await api('/reset-dev-accounts', post()); toast('Contas DEV limpas', 'ok'); loadAll(); }
+    catch (e) { toast(e.message, 'err'); }
+  });
+  $('btn-copy-wallet').addEventListener('click', () => copyText($('wallet-id-val').textContent));
+  $('btn-reveal-seed').addEventListener('click', async () => {
+    if (!confirm('Revelar a seed da carteira?')) return;
+    try { const d = await api('/wallet-seed'); setTxt('seed-val', 'Seed: ' + (d.seed || 'indisponível')); $('seed-val').className = 'mono c-warn'; }
+    catch (e) { toast(e.message, 'err'); }
+  });
+  $('btn-new-wallet').addEventListener('click', async () => {
+    if (!confirm('Criar NOVA carteira no nó?')) return;
+    try { const d = await api('/wallet-create', post({ forceNew: true })); toast(`Carteira: ${d.walletId}`, 'ok'); loadAll(); }
+    catch (e) { toast(e.message, 'err'); }
+  });
+  $('btn-sim-dep').addEventListener('click', async () => {
+    const uid = $('sim-user').value, amt = Number($('sim-amt').value) || 10;
+    if (!uid) return toast('Selecione o usuário.', 'wrn');
+    try { await api('/simulate-deposit', post({ userId: uid, amountXno: String(amt) })); toast(`Simulado +${amt} XNO`, 'ok'); loadAll(); }
+    catch (e) { toast(e.message, 'err'); }
+  });
+  $('btn-test-wd').addEventListener('click', async () => {
+    const userId = $('wd-user').value, destination = $('wd-dest').value.trim(), amountXno = $('wd-amt').value.trim();
+    if (!userId || !destination || !amountXno) return toast('Informe usuário, destino e XNO.', 'wrn');
+    if (!confirm(`Enviar saque teste de ${amountXno} XNO para ${destination}?`)) return;
+    try { await api('/test-withdraw', post({ userId, destination, amountXno })); toast('Saque teste enviado', 'ok'); loadAll(); }
+    catch (e) { toast(e.message, 'err'); }
+  });
+
+  // ── TAB 6: E-MAILS & CÓDIGOS ──
+  let mailDirty = false, mailSearch = '';
+  const dlgMail = $('dlg-mail');
+  $('dlg-mail-close').addEventListener('click', () => dlgMail.close());
+
+  function renderEmails() {
+    const d = S.emails;
+    if (!d) return;
+    const msgs = d.messages || [], c = d.config || {};
+    setTxt('tc-emails', msgs.length);
+    setTxt('smtp-status', (c.transport === 'smtp' ? `SMTP ${c.host}:${c.port}` : 'Caixa local (sem SMTP)') + ` · ${c.from || ''}`);
+
+    if (!mailDirty) {
+      $('mail-host').value = c.host || '';
+      $('mail-port').value = c.host ? c.port : '';
+      $('mail-secure').checked = Boolean(c.secure);
+      $('mail-user').value = c.user || '';
+      $('mail-pass').value = '';
+      $('mail-pass').placeholder = c.hasPassword ? '(gravada)' : 'senha';
+      $('mail-from').value = c.transport === 'smtp' ? (c.from || '') : '';
+      $('mail-site').value = c.siteUrl || '';
+      $('mail-keep').checked = c.transport === 'smtp' ? Boolean(c.keepBody) : false;
+      $('btn-mail-off').disabled = c.transport !== 'smtp';
+    }
+
+    const withCode = msgs.map((m) => ({ m, code: extractCode(m.body) })).filter((x) => x.code);
+    $('tbl-codes').innerHTML = withCode.length ? withCode.slice(0, 15).map(({ m, code }) => {
+      const canVer = m.userId && (m.purpose === 'VERIFY_EMAIL' || m.purpose === 'CHANGE_EMAIL');
+      return `<tr>
+        <td><strong class="mono c-ok">${esc(code)}</strong></td>
+        <td><span class="pill p-info">${esc(m.purpose)}</span></td>
+        <td><strong>${esc(m.username || '–')}</strong></td>
+        <td class="mono clip" style="max-width:140px;">${esc(m.to)}</td>
+        <td class="mono muted">${fmtTime(m.createdAt)}</td>
+        <td><div class="row nowrap" style="gap:3px;">
+          <button class="btn-xs" data-mcopy="${esc(code)}">Cp</button>
+          ${canVer ? `<button class="btn-xs btn-pri" data-mver="${esc(m.userId)}">✓</button>` : ''}
+        </div></td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="6" class="empty-td">Nenhum código nas mensagens.</td></tr>';
+
+    const flt = msgs.filter((m) => !mailSearch || `${m.to} ${m.username || ''} ${m.purpose} ${m.subject}`.toLowerCase().includes(mailSearch));
+    $('tbl-emails').innerHTML = flt.length ? flt.map((m) => {
+      const code = extractCode(m.body);
+      const stCls = m.status === 'SENT' ? 'p-ok' : m.status === 'STORED' ? 'p-info' : 'p-bad';
+      return `<tr>
+        <td class="mono muted">${fmtDate(m.createdAt)}</td>
+        <td class="mono clip" style="max-width:180px;">${esc(m.to)}</td>
+        <td>${esc(m.username || '–')}</td>
+        <td>${esc(m.purpose)}</td>
+        <td><span class="pill ${stCls}">${esc(m.status)}</span></td>
+        <td>${code ? `<strong class="mono c-ok">${esc(code)}</strong> <button class="btn-xs" data-mcopy="${esc(code)}">Cp</button>` : '–'}</td>
+        <td class="clip" style="max-width:220px;">${esc(m.subject)}</td>
+        <td>${m.body ? `<button class="btn-xs" data-mview="${esc(m.id)}">Ver</button>` : '–'}</td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="8" class="empty-td">Nenhum e-mail encontrado.</td></tr>';
+  }
+
+  $('tab-emails').addEventListener('input', (e) => {
+    if (['mail-host', 'mail-port', 'mail-user', 'mail-pass', 'mail-from', 'mail-site'].includes(e.target.id)) mailDirty = true;
+  });
+  $('mail-preset').addEventListener('change', (e) => {
+    if (e.target.value === 'gmail') {
+      $('mail-host').value = 'smtp.gmail.com'; $('mail-port').value = '587'; $('mail-secure').checked = false;
+      mailDirty = true;
+    }
+  });
+  $('mail-search').addEventListener('input', (e) => { mailSearch = e.target.value.trim().toLowerCase(); renderEmails(); });
+  $('btn-mail-reload').addEventListener('click', loadEmails);
+  $('btn-sim-code').addEventListener('click', async () => {
+    const uid = $('cs-user').value, purpose = $('cs-purpose').value, email = $('cs-email').value.trim();
+    if (!uid) return toast('Selecione a conta.', 'wrn');
+    try {
+      const d = await api(`/users/${encodeURIComponent(uid)}/simulate-code`, post({ purpose, ...(email ? { email } : {}) }));
+      const b = $('cs-latest');
+      b.className = 'env-banner warn show';
+      b.innerHTML = `<div class="row"><strong>${esc(d.username)}</strong> → <span class="mono">${esc(d.email)}</span> · Código: <strong class="mono c-ok" style="font-size:13px;">${esc(d.code)}</strong> <button class="btn-xs" data-mcopy="${esc(d.code)}">Cp</button>${(purpose === 'VERIFY_EMAIL' || purpose === 'CHANGE_EMAIL') ? `<button class="btn-xs btn-pri" data-mver="${esc(uid)}">✓ Confirmar E-mail</button>` : ''}</div><button class="btn-xs" onclick="document.getElementById('cs-latest').className='env-banner'">✕</button>`;
+      toast(`Código ${d.code} gerado`, 'ok');
+      await Promise.all([loadEmails(), loadUsers(), loadActions()]);
+    } catch (e) { toast(e.message, 'err'); }
+  });
+  $('tab-emails').addEventListener('click', (e) => {
+    const cp = e.target.closest('button[data-mcopy]');
+    if (cp) return copyText(cp.dataset.mcopy);
+    const vr = e.target.closest('button[data-mver]');
+    if (vr) return quickVerifyEmail(vr.dataset.mver, vr);
+    const vw = e.target.closest('button[data-mview]');
+    if (vw) {
+      const m = (S.emails?.messages || []).find((x) => x.id === vw.dataset.mview);
+      if (!m) return;
+      setTxt('dlg-mail-title', m.subject);
+      setTxt('dlg-mail-meta', `Para: ${m.to} · ${fmtDate(m.createdAt)} · ${m.status}`);
+      setTxt('dlg-mail-body', m.body || '');
+      dlgMail.showModal();
+    }
+  });
+  $('btn-mail-save').addEventListener('click', async () => {
+    try {
+      await api('/email-config', post({
+        host: $('mail-host').value.trim(),
+        port: $('mail-port').value ? Number($('mail-port').value) : undefined,
+        secure: $('mail-secure').checked,
+        user: $('mail-user').value.trim(),
+        pass: $('mail-pass').value,
+        from: $('mail-from').value.trim(),
+        keepBody: $('mail-keep').checked,
+        siteUrl: $('mail-site').value.trim(),
+      }));
+      mailDirty = false; toast('SMTP testado e salvo', 'ok');
+      await Promise.all([loadEmails(), loadActions()]);
+    } catch (e) { toast(e.message, 'err'); }
+  });
+  $('btn-mail-off').addEventListener('click', async () => {
+    await api('/email-config', post({ host: '' }));
+    mailDirty = false; toast('SMTP desligado', 'wrn');
+    await Promise.all([loadEmails(), loadActions()]);
+  });
+  $('btn-mail-test').addEventListener('click', async () => {
+    const to = $('mail-test-to').value.trim();
+    if (!to) return toast('Informe o destinatário.', 'wrn');
+    try {
+      const d = await api('/email-test', post({ to }));
+      toast(`Teste: ${d.status}`, d.status === 'FAILED' ? 'err' : 'ok');
+      await Promise.all([loadEmails(), loadActions()]);
+    } catch (e) { toast(e.message, 'err'); }
+  });
+
+  // ── TAB 7: AUDITORIA & MENSAL ──
+  const utcNow = new Date();
+  $('month-pick').value = `${utcNow.getUTCFullYear()}-${String(utcNow.getUTCMonth() + 1).padStart(2, '0')}`;
+  let actSearch = '', rndSearch = '', rndMode = 'ALL';
+
+  function renderActions() {
+    const list = (S.actions?.actions || []).filter((a) => !actSearch || `${a.actor} ${a.action} ${a.targetUsername || ''} ${JSON.stringify(a.details || '')}`.toLowerCase().includes(actSearch));
+    $('tbl-actions').innerHTML = list.length ? list.map((a) => {
+      const det = a.details && typeof a.details === 'object' ? Object.entries(a.details).map(([k, v]) => `${k}: ${v}`).join(' · ') : '';
+      return `<tr>
+        <td class="mono muted">${fmtDate(a.createdAt)}</td>
+        <td>${esc(a.actor)}</td>
+        <td><strong>${esc(a.action)}</strong></td>
+        <td>${esc(a.targetUsername || '–')}</td>
+        <td class="clip mono muted" style="max-width:260px;" title="${esc(det)}">${esc(det || '–')}</td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="5" class="empty-td">Nenhuma ação encontrada.</td></tr>';
+  }
+  $('act-search').addEventListener('input', (e) => { actSearch = e.target.value.trim().toLowerCase(); renderActions(); });
+
+  function showAdminGatePrompt() {
+    const gate = $('admin-jwt-gate');
+    const firstAdm = (S.state?.users || []).find((u) => u.role === 'ADMIN');
+    gate.className = 'env-banner warn show';
+    gate.innerHTML = `<span>Fechamento mensal e auditoria detalhada (<code>/api/admin/*</code>) exigem JWT ADMIN ativo.</span>
+      <div class="row">
+        ${firstAdm ? `<button class="btn-xs btn-pri" data-ag="login" data-uid="${esc(firstAdm.id)}">Entrar como ${esc(firstAdm.username)}</button>` : ''}
+        <button class="btn-xs" data-ag="newadm">+ Criar ADMIN e Entrar</button>
+      </div>`;
+    $('tbl-monthly').innerHTML = '<tr><td colspan="6" class="empty-td">Entre como ADMIN acima para carregar.</td></tr>';
+    $('tbl-monthly-foot').innerHTML = '';
+    $('tbl-rounds').innerHTML = '<tr><td colspan="9" class="empty-td">Entre como ADMIN acima para carregar as 100 últimas rodadas.</td></tr>';
+  }
+
+  async function loadAdminAuditSections() {
+    if (!hasAdminJwt()) { showAdminGatePrompt(); return; }
+    const month = $('month-pick').value;
+    try {
+      const [mData, rData] = await Promise.all([
+        reqJson(`/api/admin/monthly-games?month=${encodeURIComponent(month)}`),
+        reqJson('/api/admin/rounds'),
+      ]);
+      S.monthly = mData; S.rounds = rData;
+      $('admin-jwt-gate').className = 'env-banner';
+      renderMonthly(); renderAuditRounds();
+    } catch (e) {
+      if (e.locked) showAdminGatePrompt();
+    }
+  }
+  $('admin-jwt-gate').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-ag]');
+    if (!b) return;
+    if (b.dataset.ag === 'login') return quickLoginAs(b.dataset.uid, b);
+    if (b.dataset.ag === 'newadm') return createAdminAndLogin();
+  });
+
+  function renderMonthly() {
+    const rows = S.monthly?.rows || [];
+    let tRd = 0, tBet = 0, tWin = 0;
+    $('tbl-monthly').innerHTML = rows.length ? rows.map((r) => {
+      const rd = Number(r.rounds || 0), bet = Number(r.bets || 0) / 100, win = Number(r.prizes || 0) / 100;
+      const prof = bet - win, rtp = bet > 0 ? (win / bet) * 100 : 0;
+      tRd += rd; tBet += bet; tWin += win;
+      return `<tr>
+        <td><strong>${esc(r.game)}</strong></td>
+        <td class="num">${rd}</td>
+        <td class="num">${fmtNum(bet)}</td>
+        <td class="num">${fmtNum(win)}</td>
+        <td class="num ${prof >= 0 ? 'c-ok' : 'c-bad'}">${fmtSignedMxc(prof)}</td>
+        <td class="num">${fmtNum(rtp)}%</td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="6" class="empty-td">Sem rodadas REAL neste mês.</td></tr>';
+
+    const tProf = tBet - tWin, tRtp = tBet > 0 ? (tWin / tBet) * 100 : 0;
+    $('tbl-monthly-foot').innerHTML = rows.length ? `<tr>
+      <td>TOTAL (${esc(S.monthly?.month || '')})</td><td class="num">${tRd}</td>
+      <td class="num">${fmtNum(tBet)}</td><td class="num">${fmtNum(tWin)}</td>
+      <td class="num ${tProf >= 0 ? 'c-ok' : 'c-bad'}">${fmtSignedMxc(tProf)}</td><td class="num">${fmtNum(tRtp)}%</td>
+    </tr>` : '';
+  }
+
+  function renderAuditRounds() {
+    const all = S.rounds?.rounds || [];
+    const flt = all.filter((r) => {
+      const m = r.session?.mode || '';
+      if (rndMode !== 'ALL' && m !== rndMode) return false;
+      if (rndSearch) {
+        const hay = `${r.session?.user?.username || ''} ${r.session?.gameType || ''} ${r.session?.variant || ''} ${r.serverSeed || ''} ${r.clientSeed || ''}`.toLowerCase();
+        if (!hay.includes(rndSearch)) return false;
+      }
+      return true;
+    });
+    setTxt('rnd-count', `${flt.length} de ${all.length}`);
+    $('tbl-rounds').innerHTML = flt.length ? flt.map((r) => {
+      const bet = Number(r.betAmount || 0) / 100, win = Number(r.winAmount || 0) / 100, prof = bet - win;
+      const mode = r.session?.mode || '?', ss = r.serverSeed || '', cs = r.clientSeed || '';
+      return `<tr>
+        <td class="mono muted">${fmtDate(r.createdAt)}</td>
+        <td><strong>${esc(r.session?.user?.username || '–')}</strong></td>
+        <td>${esc(r.session?.gameType || '–')} <span class="muted">${esc(r.session?.variant || '')}</span></td>
+        <td><span class="pill ${mode === 'REAL' ? 'p-ok' : 'p-mute'}">${esc(mode)}</span></td>
+        <td class="num">${fmtNum(bet)}</td>
+        <td class="num ${win > 0 ? 'c-ok' : 'muted'}">${fmtNum(win)}</td>
+        <td class="num ${prof >= 0 ? 'c-ok' : 'c-bad'}">${mode === 'REAL' ? fmtSignedMxc(prof) : '–'}</td>
+        <td class="mono">${ss ? `<span title="${esc(ss)}">${esc(ss.slice(0, 12))}…</span> <button class="btn-xs" data-rcp="${esc(ss)}">Cp</button>` : '–'}</td>
+        <td class="mono">${cs ? `<span title="${esc(cs)}">${esc(cs.slice(0, 12))}…</span> <button class="btn-xs" data-rcp="${esc(cs)}">Cp</button>` : '–'}</td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="9" class="empty-td">Nenhuma rodada encontrada.</td></tr>';
+  }
+
+  $('btn-month-load').addEventListener('click', loadAdminAuditSections);
+  $('rnd-mode').addEventListener('change', (e) => { rndMode = e.target.value; renderAuditRounds(); });
+  $('rnd-search').addEventListener('input', (e) => { rndSearch = e.target.value.trim().toLowerCase(); renderAuditRounds(); });
+  $('tbl-rounds').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-rcp]');
+    if (b) copyText(b.dataset.rcp);
+  });
+  $('btn-csv-monthly').addEventListener('click', () => {
+    const rows = S.monthly?.rows || [];
+    downloadCsv(`mensal-${S.monthly?.month || 'mes'}.csv`, [
+      ['Jogo', 'Rodadas', 'Apostas_MXC', 'Premios_MXC', 'Lucro_Casa_MXC'],
+      ...rows.map((r) => [r.game, r.rounds, Number(r.bets) / 100, Number(r.prizes) / 100, (Number(r.bets) - Number(r.prizes)) / 100]),
+    ]);
+  });
+  $('btn-csv-rounds').addEventListener('click', () => {
+    const rows = S.rounds?.rounds || [];
+    downloadCsv('auditoria-rodadas.csv', [
+      ['Data', 'Usuario', 'Jogo', 'Variante', 'Modo', 'Aposta_MXC', 'Premio_MXC', 'ServerSeed', 'ClientSeed'],
+      ...rows.map((r) => [r.createdAt, r.session?.user?.username, r.session?.gameType, r.session?.variant, r.session?.mode, Number(r.betAmount) / 100, Number(r.winAmount) / 100, r.serverSeed, r.clientSeed]),
+    ]);
+  });
+
+  async function loadEmails() {
+    try { S.emails = await api('/emails?limit=100'); renderEmails(); }
+    catch (e) { toast('Erro e-mails: ' + e.message, 'err'); }
+  }
+  async function loadActions() {
+    try { S.actions = await api('/actions?limit=100'); renderActions(); }
+    catch (e) { toast('Erro registro: ' + e.message, 'err'); }
+  }
+  async function loadOnlineSilent() {
+    try { S.online = await api('/online-players'); renderOnlinePlayers(); } catch {}
+  }
+
+  async function loadAll() {
+    const refBtn = $('btn-refresh');
+    refBtn.classList.add('loading');
+    refBtn.disabled = true;
+    try {
+      const [hRes, stRes, bkRes, wrRes, opRes] = await Promise.allSettled([
+        reqJson('/api/health'), api('/state'), api('/bank'), api('/win-rates'), api('/online-players'),
+      ]);
+      if (hRes.status === 'fulfilled') {
+        S.health = hRes.value;
+        setTxt('hdr-ver', `${hRes.value.version || ''} ${hRes.value.revision || ''}`.trim() || 'online');
+      }
+      if (stRes.status === 'fulfilled') { S.state = stRes.value; renderNanoAndState(); }
+      else if (stRes.reason?.locked) {
+        $('env-banner').className = 'env-banner warn show';
+        $('env-banner-msg').innerHTML = esc(stRes.reason.message);
+        $('env-banner-act').innerHTML = `<a href="/login?next=/admin2.html" class="btn-link" style="height:20px;font-size:10px;padding:0 6px;">Entrar no site</a>`;
+      }
+      if (bkRes.status === 'fulfilled') { S.bank = bkRes.value; renderBankAndOverview(); }
+      if (wrRes.status === 'fulfilled') { S.winRates = wrRes.value; renderWinRates(); }
+      if (opRes.status === 'fulfilled') { S.online = opRes.value; renderOnlinePlayers(); }
+
+      await Promise.allSettled([loadUsers(), loadEmails(), loadActions(), loadCashouts(), loadGameOdds(), loadAdminAuditSections()]);
+    } finally {
+      refBtn.classList.remove('loading');
+      refBtn.disabled = false;
+    }
+  }
+
+  let liveEnabled = true, fastTimer = null, fullTimer = null;
+  function setupTimers() {
+    clearInterval(fastTimer); clearInterval(fullTimer);
+    if (!liveEnabled) return;
+    fastTimer = setInterval(loadOnlineSilent, 5000);
+    fullTimer = setInterval(loadAll, 30000);
+  }
+  $('btn-live-poll').addEventListener('click', () => {
+    liveEnabled = !liveEnabled;
+    const b = $('btn-live-poll');
+    b.className = liveEnabled ? 'btn-xs btn-pri' : 'btn-xs';
+    b.innerHTML = liveEnabled ? '<span class="dot pulse"></span> 5s' : '⏸ 5s';
+    setupTimers();
+  });
+  $('btn-refresh').addEventListener('click', loadAll);
+
+  loadAll().then(setupTimers);
+})();
+</script>
+</body>
+</html>

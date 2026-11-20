@@ -3,31 +3,34 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
-import { gameById, tables } from '../../lib/catalog';
+import { gameById, getTables } from '../../lib/catalog';
+import { useI18n } from '../../lib/i18n/I18nProvider';
 import sounds from '../../lib/sound';
 
-const pages = [
-  { href: '/lobby', name: 'Lobby', hint: 'Todas as mesas' },
-  { href: '/wallet', name: 'Carteira', hint: 'Saldo, depósito e saque' },
-  { href: '/history', name: 'Histórico', hint: 'Rodadas, extrato e verificação' },
-  { href: '/ranking', name: 'Ranking', hint: 'Maiores prêmios e multiplicadores' },
-  { href: '/suporte', name: 'Suporte', hint: 'Atendimento' },
-];
-
-/** Busca rápida: Ctrl+K, ⌘K ou "/" abre; setas escolhem; Enter vai. */
 export default function QuickSearch() {
   const router = useRouter();
+  const { locale, t } = useI18n();
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
 
+  const pages = useMemo(() => [
+    { href: '/lobby', name: t.shell.navLobby, hint: t.shell.qsLobbyHint },
+    { href: '/wallet', name: t.shell.navWallet, hint: t.shell.qsWalletHint },
+    { href: '/history', name: t.shell.navHistory, hint: t.shell.qsHistoryHint },
+    { href: '/ranking', name: t.shell.navRanking, hint: t.shell.qsRankingHint },
+    { href: '/suporte', name: t.shell.support, hint: t.shell.qsSupportHint },
+  ], [t]);
+
   const entries = useMemo(() => [
-    ...tables.map((table) => ({ href: table.href, name: table.name, hint: `${gameById(table.game)!.name} · ${table.blurb}`, art: `${table.art}-sm.webp` })),
+    ...getTables(locale).map((table) => ({ href: table.href, name: table.name, hint: `${gameById(table.game, locale)!.name} · ${table.blurb}`, art: `${table.art}-sm.webp` })),
     ...pages.map((page) => ({ ...page, art: '' })),
-  ], []);
-  const needle = query.trim().toLocaleLowerCase('pt-BR');
-  const results = entries.filter((entry) => `${entry.name} ${entry.hint}`.toLocaleLowerCase('pt-BR').includes(needle)).slice(0, 8);
+  ], [locale, pages]);
+
+  const cmpLoc = locale === 'pt-BR' ? 'pt-BR' : 'en-US';
+  const needle = query.trim().toLocaleLowerCase(cmpLoc);
+  const results = entries.filter((entry) => `${entry.name} ${entry.hint}`.toLocaleLowerCase(cmpLoc).includes(needle)).slice(0, 8);
 
   useEffect(() => {
     const open = () => {
@@ -59,13 +62,13 @@ export default function QuickSearch() {
   }
 
   return (
-    <dialog ref={dialog} className="quick-search" aria-label="Busca rápida"
+    <dialog ref={dialog} className="quick-search" aria-label={t.shell.quickSearchAria}
       onClick={(event) => { if (event.target === dialog.current) dialog.current?.close(); }}>
       <form method="dialog" onSubmit={(event) => { event.preventDefault(); if (results[selected]) go(results[selected].href); }}>
         <label className="quick-search-field">
           <Search size={18} aria-hidden="true" />
-          <span className="sr-only">Ir para mesa ou página</span>
-          <input ref={input} value={query} type="search" placeholder="Ir para mesa ou página" autoComplete="off"
+          <span className="sr-only">{t.shell.quickSearchPrompt}</span>
+          <input ref={input} value={query} type="search" placeholder={t.shell.quickSearchPrompt} autoComplete="off"
             role="combobox" aria-expanded="true" aria-controls="quick-search-results"
             aria-activedescendant={results[selected] ? `quick-search-${selected}` : undefined}
             onChange={(event) => { setQuery(event.target.value); setSelected(0); }}
@@ -75,7 +78,7 @@ export default function QuickSearch() {
             }} />
           <kbd>Esc</kbd>
         </label>
-        <ul id="quick-search-results" role="listbox" aria-label="Resultados">
+        <ul id="quick-search-results" role="listbox" aria-label={t.shell.quickSearchResultsAria}>
           {results.map((entry, index) => (
             <li key={entry.href} id={`quick-search-${index}`} role="option" aria-selected={index === selected}
               onMouseEnter={() => setSelected(index)} onClick={() => go(entry.href)}>
@@ -83,7 +86,7 @@ export default function QuickSearch() {
               <span><strong>{entry.name}</strong><small>{entry.hint}</small></span>
             </li>
           ))}
-          {results.length === 0 && <li className="quick-search-empty">Nada encontrado. Tente o nome do jogo, como “roleta”.</li>}
+          {results.length === 0 && <li className="quick-search-empty">{t.shell.quickSearchEmpty}</li>}
         </ul>
       </form>
     </dialog>

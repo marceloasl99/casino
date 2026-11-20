@@ -1,8 +1,11 @@
+import { getClientLocale } from './i18n/client-locale';
+import { dictionaries } from './i18n/dictionaries';
+
 const API_BASE = '/api';
 
 export class ApiError extends Error {
   constructor(public status: number, public data: Record<string, any>) {
-    super(data.error || `Falha na solicitação (HTTP ${status}).`);
+    super(data.error || `${dictionaries[getClientLocale()].storeToasts.apiFallback} (HTTP ${status}).`);
   }
 }
 

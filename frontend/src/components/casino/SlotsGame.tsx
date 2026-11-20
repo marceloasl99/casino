@@ -4,12 +4,13 @@ import GameOptions from '../ui/GameOptions';
 import React, { useState, useEffect, useRef, useCallback, type CSSProperties } from 'react';
 import confetti from 'canvas-confetti';
 import { useReducedMotion } from '../../lib/motion';
-import { formatMxc } from '../../lib/format';
 import { useCasinoStore } from '../../lib/store';
 import { noteOwnJackpot, usePulse } from '../../lib/pulse';
 import apiRequest from '../../lib/api';
 import sounds from '../../lib/sound';
 import haptics from '../../lib/haptics';
+import { gameLabel } from '../../lib/catalog';
+import { useI18n } from '../../lib/i18n/I18nProvider';
 import ProvablyFairModal from '../ui/ProvablyFairModal';
 import SlotGlyph, { getSymbolMeta } from '../ui/SlotGlyph';
 import Odometer from '../fx/Odometer';
@@ -112,15 +113,27 @@ const MACHINES = [
 ];
 
 const STRIP_SYMBOLS = 10;
-const money = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const xno = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
-function ReelCell({ symbolId, winning = false, dimmed = false, row = 0 }: { symbolId: string; winning?: boolean; dimmed?: boolean; row?: number }) {
+function ReelCell({
+  symbolId,
+  wildTag,
+  bonusTag,
+  winning = false,
+  dimmed = false,
+  row = 0,
+}: {
+  symbolId: string;
+  wildTag: string;
+  bonusTag: string;
+  winning?: boolean;
+  dimmed?: boolean;
+  row?: number;
+}) {
   const meta = getSymbolMeta(symbolId);
   return (
     <div className={`reel-cell ${winning ? 'reel-cell--win' : meta.bg}`} data-dim={dimmed || undefined} style={{ '--row': row } as CSSProperties}>
-      {meta.tier === 'WILD' && <span className="reel-tag reel-tag--wild">WILD</span>}
-      {meta.tier === 'SCATTER' && <span className="reel-tag reel-tag--scatter">BÔNUS</span>}
+      {meta.tier === 'WILD' && <span className="reel-tag reel-tag--wild">{wildTag}</span>}
+      {meta.tier === 'SCATTER' && <span className="reel-tag reel-tag--scatter">{bonusTag}</span>}
       <SlotGlyph symbolId={symbolId} size="md" />
       <span className="reel-label">{meta.label}</span>
     </div>
@@ -131,6 +144,7 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
   initialMachine = 'red_pill',
 }) => {
   const { mode, fetchWallet, token, clientSeed, addToast } = useCasinoStore();
+  const { locale, t, formatMxc, formatNumber } = useI18n();
   const jackpotCents = usePulse((state) => state.jackpotCents[mode]);
   const reducedMotion = useReducedMotion();
   const validInitial = MACHINES.some((m) => m.id === initialMachine) ? initialMachine : 'red_pill';
@@ -225,7 +239,6 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
     };
   }, []);
 
-  /** Encerra o giro: credita na tela, toca o som do resultado e comemora conforme o tamanho do prêmio. */
   const finishSpin = useCallback(
     (spinResult: SpinResult, jackpot: JackpotOutcome | undefined) => {
       setSpinning(false);
@@ -248,8 +261,8 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
         setAutoSpinsLeft(0);
         addToast({
           type: 'win',
-          title: 'Giros grátis liberados',
-          message: `Você ganhou ${spinResult.freeSpinsWon} giros grátis nesta máquina.`,
+          title: t.slots.freeSpinsToastTitle,
+          message: `${t.slots.freeSpinsToastMsg1} ${spinResult.freeSpinsWon} ${t.slots.freeSpinsToastMsg2}`,
         });
         if (!reducedMotion) confetti({ particleCount: 100, spread: 85, origin: { y: 0.55 } });
       } else if (spinResult.totalWinCents > 0) {
@@ -265,10 +278,9 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
         }
       }
     },
-    [fetchWallet, reducedMotion, addToast, later]
+    [fetchWallet, reducedMotion, addToast, later, t.slots.freeSpinsToastTitle, t.slots.freeSpinsToastMsg1, t.slots.freeSpinsToastMsg2]
   );
 
-  /** Mostra cada etapa da cascata: destaca o que pagou, estoura e deixa cair a grade seguinte. */
   const animateCascades = useCallback(
     (spinResult: SpinResult, jackpot: JackpotOutcome | undefined) => {
       const steps = spinResult.cascadeSteps ?? [];
@@ -331,13 +343,11 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
       setFreeSpinsLeft(res.freeSpinsRemaining || 0);
       setFreeSpinBetCents(res.freeSpinBetCents || 0);
 
-      // Os rolos giram por um tempo mínimo desde o clique, mesmo quando o servidor responde na hora.
       const minimumSpin = reducedMotion ? 0 : turboMode ? 260 : 640;
       const stepDelay = reducedMotion ? 0 : turboMode ? 90 : 230;
       let stopAt = Math.max(0, minimumSpin - (performance.now() - startedAt));
 
       for (let c = 0; c < colsCount; c++) {
-        // Com dois símbolos de bônus já parados, os rolos seguintes demoram mais e avisam.
         const scattersSoFar = spinResult.grid.slice(0, c).flat().filter((id) => getSymbolMeta(id).tier === 'SCATTER').length;
         const tense = !reducedMotion && !turboMode && c >= 2 && scattersSoFar >= 2;
         if (tense) {
@@ -355,7 +365,6 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
 
           if (column === colsCount - 1) {
             sounds.stopReelSpin();
-            // O resultado aparece depois que o último rolo assenta.
             const settle = reducedMotion ? 0 : turboMode ? 160 : 380;
             if (!reducedMotion && spinResult.cascadeSteps?.length) {
               later(() => animateCascades(spinResult, jackpot), settle);
@@ -373,11 +382,11 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
       sounds.stopReelSpin();
       sounds.playError();
       setSpinningCols(Array(colsCount).fill(false));
-      setError(err.message || 'Não foi possível girar. Tente de novo.');
+      setError(err.message || t.slots.spinFailErr);
       setSpinning(false);
       setAutoSpinsLeft(0);
     }
-  }, [token, spinning, activeMachineMeta, machine, betCents, mode, clientSeed, turboMode, animateCascades, finishSpin, reducedMotion, later]);
+  }, [token, spinning, activeMachineMeta, machine, betCents, mode, clientSeed, turboMode, animateCascades, finishSpin, reducedMotion, later, t.slots.spinFailErr]);
 
   useEffect(() => {
     if (!spinning && autoSpinsLeft !== 0) {
@@ -420,301 +429,308 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
       )}
 
       <div className="matrix-game-columns">
-      {/* Main Slots Frame */}
-      <div
-        className={`matrix-stage matrix-slots-stage p-3 sm:p-5 ${activeMachineMeta.accent} overflow-hidden`}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#00ff41]/25 pb-2.5 mb-3">
-          <div>
-            <h2 className="text-lg font-bold text-white sm:text-xl">{activeMachineMeta.name}</h2>
-            <div className="text-[11px] sm:text-xs text-[#9BB0A5]">{cols} rolos de {rows} símbolos</div>
-          </div>
+        <div className={`matrix-stage matrix-slots-stage p-3 sm:p-5 ${activeMachineMeta.accent} overflow-hidden`}>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#00ff41]/25 pb-2.5 mb-3">
+            <div>
+              <h2 className="text-lg font-bold text-white sm:text-xl">{activeMachineMeta.name}</h2>
+              <div className="text-[11px] sm:text-xs text-[#9BB0A5]">{cols} {t.slots.reelsSuffix} {rows} {t.slots.symbolsSuffix}</div>
+            </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {cascadeWave > 0 && (
-              <div key={cascadeWave} className="slots-chip slots-chip--cascade">
-                <Flame className="w-4 h-4 text-orange-400" aria-hidden="true" />
-                <span className="tabular-nums">Cascata {cascadeWave}×</span>
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {cascadeWave > 0 && (
+                <div key={cascadeWave} className="slots-chip slots-chip--cascade">
+                  <Flame className="w-4 h-4 text-orange-400" aria-hidden="true" />
+                  <span className="tabular-nums">{t.slots.cascadePrefix} {cascadeWave}×</span>
+                </div>
+              )}
 
-            {freeSpinsLeft > 0 && (
-              <div className="slots-chip slots-chip--free">
-                <Sparkles className="w-4 h-4" aria-hidden="true" />
-                <span className="tabular-nums">Giros grátis {freeSpinsLeft}</span>
-              </div>
-            )}
+              {freeSpinsLeft > 0 && (
+                <div className="slots-chip slots-chip--free">
+                  <Sparkles className="w-4 h-4" aria-hidden="true" />
+                  <span className="tabular-nums">{t.slots.freeSpinsPrefix} {freeSpinsLeft}</span>
+                </div>
+              )}
 
-            <button
-              type="button"
-              onClick={() => {
-                sounds.playClick();
-                setPaytableOpen(true);
-              }}
-              className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[#00FF41]/25 text-[#F2F7F4] hover:border-[#00FF41] hover:text-[#00FF41] text-[11px] flex items-center gap-1.5 transition-colors focus-ring cursor-pointer"
-            >
-              <TableProperties className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Pagamentos</span>
-            </button>
-
-            {lastSeedInfo?.serverSeedHash && (
               <button
                 type="button"
-                onClick={() => setFairOpen(true)}
-                className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[#00D9FF]/40 bg-[#00D9FF]/10 text-[#00D9FF] text-[11px] flex items-center gap-1 transition-colors focus-ring cursor-pointer"
+                onClick={() => {
+                  sounds.playClick();
+                  setPaytableOpen(true);
+                }}
+                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[#00FF41]/25 text-[#F2F7F4] hover:border-[#00FF41] hover:text-[#00FF41] text-[11px] flex items-center gap-1.5 transition-colors focus-ring cursor-pointer"
               >
-                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Dados da rodada</span>
+                <TableProperties className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{t.slots.paytableBtn}</span>
               </button>
+
+              {lastSeedInfo?.serverSeedHash && (
+                <button
+                  type="button"
+                  onClick={() => setFairOpen(true)}
+                  className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[#00D9FF]/40 bg-[#00D9FF]/10 text-[#00D9FF] text-[11px] flex items-center gap-1 transition-colors focus-ring cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.common.roundData}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="slots-jackpot">
+            <div className="slots-jackpot-name">
+              <Trophy className="w-5 h-5" aria-hidden="true" />
+              <div>
+                <strong>{t.slots.jackpotTitle}</strong>
+                <span>{t.slots.jackpotSub}</span>
+              </div>
+            </div>
+            <div className="slots-jackpot-value">
+              <strong>{jackpotCents ? <><Odometer value={formatNumber(jackpotCents / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} /> MXC</> : '—'}</strong>
+              {jackpotCents > 0 && <span className="tabular-nums">≈ {formatNumber(jackpotCents / 100000, { minimumFractionDigits: 3, maximumFractionDigits: 3 })} XNO</span>}
+            </div>
+          </div>
+
+          <div className="matrix-reels relative max-w-4xl mx-auto p-2 sm:p-3" data-rows={rows} data-anticipation={anticipation || undefined}
+            style={{ '--cols': cols } as CSSProperties}>
+            <div className="reel-area">
+              <div className="reel-grid">
+                {currentGrid.map((col, colIdx) => {
+                  const isColSpinning = !!spinningCols[colIdx];
+                  const strip = strips[colIdx] ?? [];
+                  return (
+                    <div key={colIdx} className="reel" data-spinning={isColSpinning} data-turbo={turboMode}>
+                      <div key={`${landings[colIdx] ?? 0}:${cascadeStep}`} className="reel-cells"
+                        data-landed={((landings[colIdx] ?? 0) > 0 && cascadeStep === 0) || undefined} data-cascade={cascadeStep > 0 || undefined}>
+                        {col.map((symId, rowIdx) => {
+                          const winning = !isColSpinning && isPositionWinning(colIdx, rowIdx);
+                          return (
+                            <ReelCell
+                              key={rowIdx}
+                              symbolId={symId}
+                              wildTag={t.slots.wildTag}
+                              bonusTag={t.slots.bonusTag}
+                              row={rowIdx}
+                              winning={winning}
+                              dimmed={!spinning && hasWinningCells && !winning}
+                            />
+                          );
+                        })}
+                      </div>
+                      {isColSpinning && !reducedMotion && (
+                        <div className="reel-strip" aria-hidden="true">
+                          <div className="reel-strip-inner">
+                            {[...strip, ...strip].map((symId, index) => (
+                              <ReelCell key={index} symbolId={symId} wildTag={t.slots.wildTag} bonusTag={t.slots.bonusTag} />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {!spinning && winningLines.some((l) => l.positions.length >= 2) && (
+                <svg
+                  viewBox={`0 0 ${cols * 100} ${rows * 100}`}
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full pointer-events-none z-20"
+                >
+                  {winningLines
+                    .filter((l) => l.positions.length >= 2 && l.lineIndex >= 0)
+                    .slice(0, 5)
+                    .map((line, i) => (
+                      <polyline
+                        key={`${cascadeStep}-${i}`}
+                        className="payline"
+                        pathLength={1}
+                        points={line.positions.map((p) => `${p.col * 100 + 50},${p.row * 100 + 50}`).join(' ')}
+                        fill="none"
+                        stroke="#00FF41"
+                        strokeWidth="3.5"
+                        strokeOpacity="0.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        vectorEffect="non-scaling-stroke"
+                        style={{ animationDelay: `${i * 90}ms` }}
+                      />
+                    ))}
+                </svg>
+              )}
+            </div>
+          </div>
+
+          <div className="matrix-stage-footer" aria-live="polite">
+            {spinning
+              ? <p className="text-sm">{t.slots.spinningMsg}</p>
+              : lastSeedInfo && lastWinCents === 0
+              ? <p className="text-sm text-[#b1c0b6]">{t.slots.noWinMsg}</p>
+              : !lastSeedInfo && <p className="text-sm text-[#b1c0b6]">{t.slots.idleMsg}</p>}
+            {lastWinCents > 0 && !spinning && (
+              <div className="slots-win tabular-nums" data-big={bigWin || undefined}>
+                <div className="slots-win-amount">
+                  <span>{bigWin ? t.slots.bigWinLabel : t.slots.winLabel}</span>
+                  <CountUp cents={lastWinCents} format={formatMxc} duration={bigWin ? 1500 : 800} />
+                </div>
+                {winningLines.length > 0 && (
+                  <div className="flex flex-wrap justify-center gap-1.5 text-[10px]">
+                    {winningLines.slice(0, 6).map((l, i) => (
+                      <span
+                        key={i}
+                        className="px-2 py-0.5 rounded bg-black/80 border border-[#00FF41]/30 text-[#F2F7F4]"
+                      >
+                        {getSymbolMeta(l.symbolId).label} ×{l.count} (+{formatNumber(l.winCents / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
           </div>
         </div>
 
-        {/* Jackpot progressivo: só o prêmio em jogo */}
-        <div className="slots-jackpot">
-          <div className="slots-jackpot-name">
-            <Trophy className="w-5 h-5" aria-hidden="true" />
+        <div className="matrix-panel matrix-panel--sticky space-y-4">
+          <div className="matrix-control-heading"><Play size={17} aria-hidden="true" /><h2 className="matrix-panel-title">{t.slots.panelTitle}</h2></div>
+          <GameOptions summary={`${t.slots.optionsSummaryPrefix} ${betCents / 100} MXC`}>
             <div>
-              <strong>Jackpot progressivo</strong>
-              <span>Pode sair em qualquer giro pago</span>
+              <label htmlFor="slots-machine" className="block text-sm">{t.slots.machineLabel}</label>
+              <select id="slots-machine" className="matrix-input focus-ring mt-1" value={machine} disabled={spinning}
+                onChange={(event) => { sounds.playClick(); setMachine(event.target.value); }}>
+                {MACHINES.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
             </div>
-          </div>
-          <div className="slots-jackpot-value">
-            <strong>{jackpotCents ? <><Odometer value={money.format(jackpotCents / 100)} /> MXC</> : '—'}</strong>
-            {jackpotCents > 0 && <span className="tabular-nums">≈ {xno.format(jackpotCents / 100000)} XNO</span>}
-          </div>
-        </div>
+            <div className="matrix-inline-options">
+              <span className="w-full">{t.slots.betAmountLabel}</span>
+              {[
+                { val: 100, label: '1' },
+                { val: 500, label: '5' },
+                { val: 1000, label: '10' },
+                { val: 2500, label: '25' },
+                { val: 5000, label: '50' },
+                { val: 10000, label: '100' },
+              ].map((b) => (
+                <button
+                  key={b.val}
+                  type="button"
+                  disabled={spinning || freeSpinsLeft > 0}
+                  aria-pressed={betCents === b.val}
+                  onClick={() => {
+                    sounds.playChip();
+                    setBetCents(b.val);
+                  }}
+                  className={`min-h-[40px] shrink-0 px-3 py-1.5 rounded-lg border text-xs font-bold tabular-nums transition-colors focus-ring cursor-pointer ${
+                    betCents === b.val
+                      ? 'border-[#00ff41] bg-[#00ff41]/20 text-[#00ff41]'
+                      : 'border-[#00FF41]/25 text-[#9BB0A5] hover:text-white'
+                  } disabled:opacity-50`}
+                >
+                  {b.label} MXC
+                </button>
+              ))}
+            </div>
 
-        {/* Rolos e linhas de pagamento */}
-        <div className="matrix-reels relative max-w-4xl mx-auto p-2 sm:p-3" data-rows={rows} data-anticipation={anticipation || undefined}
-          style={{ '--cols': cols } as CSSProperties}>
-          <div className="reel-area">
-          <div className="reel-grid">
-            {currentGrid.map((col, colIdx) => {
-              const isColSpinning = !!spinningCols[colIdx];
-              const strip = strips[colIdx] ?? [];
-              return (
-                <div key={colIdx} className="reel" data-spinning={isColSpinning} data-turbo={turboMode}>
-                  <div key={`${landings[colIdx] ?? 0}:${cascadeStep}`} className="reel-cells"
-                    data-landed={((landings[colIdx] ?? 0) > 0 && cascadeStep === 0) || undefined} data-cascade={cascadeStep > 0 || undefined}>
-                    {col.map((symId, rowIdx) => {
-                      const winning = !isColSpinning && isPositionWinning(colIdx, rowIdx);
-                      return <ReelCell key={rowIdx} symbolId={symId} row={rowIdx} winning={winning}
-                        dimmed={!spinning && hasWinningCells && !winning} />;
-                    })}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={turboMode}
+                onClick={() => {
+                  sounds.playToggle(!turboMode);
+                  setTurboMode((v) => !v);
+                }}
+                className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-colors focus-ring cursor-pointer ${
+                  turboMode
+                    ? 'border-[#00D9FF] bg-[#00D9FF]/20 text-[#00D9FF]'
+                    : 'border-[#00FF41]/25 text-[#9BB0A5] hover:text-white'
+                }`}
+              >
+                <Zap className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{t.slots.turboBtn}</span>
+              </button>
+
+              <div className="relative">
+                {autoSpinsLeft !== 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sounds.playClick();
+                      setAutoSpinsLeft(0);
+                    }}
+                    className="min-h-[44px] px-3.5 py-2 rounded-xl border border-rose-500 bg-rose-950/70 text-rose-300 text-xs font-bold flex items-center gap-1.5 focus-ring cursor-pointer"
+                  >
+                    <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                    <span className="tabular-nums">{t.slots.stopAutoPrefix} ({autoSpinsLeft === -1 ? '∞' : autoSpinsLeft})</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sounds.playClick();
+                      setAutoMenuOpen((v) => !v);
+                    }}
+                    aria-expanded={autoMenuOpen}
+                    className="min-h-[44px] px-3 py-2 rounded-xl border border-[#00FF41]/25 text-[#F2F7F4] hover:border-[#00FF41] text-xs font-bold flex items-center gap-1.5 transition-colors focus-ring cursor-pointer"
+                  >
+                    <Repeat className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.slots.autoSpinBtn}</span>
+                  </button>
+                )}
+
+                {autoMenuOpen && autoSpinsLeft === 0 && (
+                  <div className="absolute bottom-12 left-0 sm:right-0 sm:left-auto w-40 p-2 cyber-panel rounded-xl border border-[#00FF41]/40 shadow-neon-green z-40 grid grid-cols-2 gap-1.5 text-xs">
+                    {[10, 25, 50, -1].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        aria-label={n === -1 ? t.slots.autoUnlimitedAria : `${n} ${t.slots.autoCountSuffix}`}
+                        onClick={() => {
+                          setAutoMenuOpen(false);
+                          setAutoSpinsLeft(n);
+                        }}
+                        className="min-h-[38px] py-1.5 rounded-lg border border-[#00FF41]/25 hover:border-[#00FF41] hover:text-[#00FF41] font-bold focus-ring cursor-pointer"
+                      >
+                        {n === -1 ? '∞' : `${n}×`}
+                      </button>
+                    ))}
                   </div>
-                  {isColSpinning && !reducedMotion && (
-                    <div className="reel-strip" aria-hidden="true">
-                      <div className="reel-strip-inner">
-                        {[...strip, ...strip].map((symId, index) => <ReelCell key={index} symbolId={symId} />)}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {!spinning && winningLines.some((l) => l.positions.length >= 2) && (
-            <svg
-              viewBox={`0 0 ${cols * 100} ${rows * 100}`}
-              preserveAspectRatio="none"
-              aria-hidden="true"
-              className="absolute inset-0 w-full h-full pointer-events-none z-20"
-            >
-              {winningLines
-                .filter((l) => l.positions.length >= 2 && l.lineIndex >= 0)
-                .slice(0, 5)
-                .map((line, i) => (
-                  <polyline
-                    key={`${cascadeStep}-${i}`}
-                    className="payline"
-                    pathLength={1}
-                    points={line.positions.map((p) => `${p.col * 100 + 50},${p.row * 100 + 50}`).join(' ')}
-                    fill="none"
-                    stroke="#00FF41"
-                    strokeWidth="3.5"
-                    strokeOpacity="0.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    vectorEffect="non-scaling-stroke"
-                    style={{ animationDelay: `${i * 90}ms` }}
-                  />
-                ))}
-            </svg>
-          )}
-          </div>
-        </div>
-
-        {/* Resultado do giro */}
-        <div className="matrix-stage-footer" aria-live="polite">
-          {spinning ? <p className="text-sm">Girando…</p> : lastSeedInfo && lastWinCents === 0 ? <p className="text-sm text-[#b1c0b6]">Giro concluído sem retorno.</p> : !lastSeedInfo && <p className="text-sm text-[#b1c0b6]">Confira o custo e gire os rolos.</p>}
-          {lastWinCents > 0 && !spinning && (
-            <div className="slots-win tabular-nums" data-big={bigWin || undefined}>
-              <div className="slots-win-amount">
-                <span>{bigWin ? 'Grande retorno' : 'Retorno'}</span>
-                <CountUp cents={lastWinCents} format={formatMxc} duration={bigWin ? 1500 : 800} />
-              </div>
-              {winningLines.length > 0 && (
-                <div className="flex flex-wrap justify-center gap-1.5 text-[10px]">
-                  {winningLines.slice(0, 6).map((l, i) => (
-                    <span
-                      key={i}
-                      className="px-2 py-0.5 rounded bg-black/80 border border-[#00FF41]/30 text-[#F2F7F4]"
-                    >
-                      {getSymbolMeta(l.symbolId).label} ×{l.count} (+{money.format(l.winCents / 100)})
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Control Tray */}
-      <div className="matrix-panel matrix-panel--sticky space-y-4">
-        <div className="matrix-control-heading"><Play size={17} aria-hidden="true" /><h2 className="matrix-panel-title">Preparar giro</h2></div>
-        <GameOptions summary={`Ajustar giro · ${betCents / 100} MXC`}>
-        <div>
-          <label htmlFor="slots-machine" className="block text-sm">Máquina</label>
-          <select id="slots-machine" className="matrix-input focus-ring mt-1" value={machine} disabled={spinning}
-            onChange={(event) => { sounds.playClick(); setMachine(event.target.value); }}>
-            {MACHINES.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-        </div>
-        <div className="matrix-inline-options">
-          <span className="w-full">Valor da aposta</span>
-          {[
-            { val: 100, label: '1' },
-            { val: 500, label: '5' },
-            { val: 1000, label: '10' },
-            { val: 2500, label: '25' },
-            { val: 5000, label: '50' },
-            { val: 10000, label: '100' },
-          ].map((b) => (
-            <button
-              key={b.val}
-              type="button"
-              disabled={spinning || freeSpinsLeft > 0}
-              aria-pressed={betCents === b.val}
-              onClick={() => {
-                sounds.playChip();
-                setBetCents(b.val);
-              }}
-              className={`min-h-[40px] shrink-0 px-3 py-1.5 rounded-lg border text-xs font-bold tabular-nums transition-colors focus-ring cursor-pointer ${
-                betCents === b.val
-                  ? 'border-[#00ff41] bg-[#00ff41]/20 text-[#00ff41]'
-                  : 'border-[#00FF41]/25 text-[#9BB0A5] hover:text-white'
-              } disabled:opacity-50`}
-            >
-              {b.label} MXC
-            </button>
-          ))}
-        </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              aria-pressed={turboMode}
-              onClick={() => {
-                sounds.playToggle(!turboMode);
-                setTurboMode((v) => !v);
-              }}
-              className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-colors focus-ring cursor-pointer ${
-                turboMode
-                  ? 'border-[#00D9FF] bg-[#00D9FF]/20 text-[#00D9FF]'
-                  : 'border-[#00FF41]/25 text-[#9BB0A5] hover:text-white'
-              }`}
-            >
-              <Zap className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Turbo</span>
-            </button>
-
-            <div className="relative">
-              {autoSpinsLeft !== 0 ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    sounds.playClick();
-                    setAutoSpinsLeft(0);
-                  }}
-                  className="min-h-[44px] px-3.5 py-2 rounded-xl border border-rose-500 bg-rose-950/70 text-rose-300 text-xs font-bold flex items-center gap-1.5 focus-ring cursor-pointer"
-                >
-                  <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-                  <span className="tabular-nums">Parar ({autoSpinsLeft === -1 ? '∞' : autoSpinsLeft})</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    sounds.playClick();
-                    setAutoMenuOpen((v) => !v);
-                  }}
-                  aria-expanded={autoMenuOpen}
-                  className="min-h-[44px] px-3 py-2 rounded-xl border border-[#00FF41]/25 text-[#F2F7F4] hover:border-[#00FF41] text-xs font-bold flex items-center gap-1.5 transition-colors focus-ring cursor-pointer"
-                >
-                  <Repeat className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Giros automáticos</span>
-                </button>
-              )}
-
-              {autoMenuOpen && autoSpinsLeft === 0 && (
-                <div className="absolute bottom-12 left-0 sm:right-0 sm:left-auto w-40 p-2 cyber-panel rounded-xl border border-[#00FF41]/40 shadow-neon-green z-40 grid grid-cols-2 gap-1.5 text-xs">
-                  {[10, 25, 50, -1].map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      aria-label={n === -1 ? 'Girar até eu parar' : `${n} giros automáticos`}
-                      onClick={() => {
-                        setAutoMenuOpen(false);
-                        setAutoSpinsLeft(n);
-                      }}
-                      className="min-h-[38px] py-1.5 rounded-lg border border-[#00FF41]/25 hover:border-[#00FF41] hover:text-[#00FF41] font-bold focus-ring cursor-pointer"
-                    >
-                      {n === -1 ? '∞' : `${n}×`}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-        </GameOptions>
-        <div>
-          <div className="space-y-2">
-            <div className="matrix-metrics tabular-nums">
-              <div className="text-[10px] text-[#9BB0A5]">
-                {freeSpinsLeft > 0 ? 'Giro grátis' : 'Custo do giro'}
-              </div>
-              <div className="text-sm font-extrabold text-[#00ff41]">
-                {freeSpinsLeft > 0
-                  ? `Grátis (aposta de ${formatMxc(freeSpinBetCents)})`
-                  : formatMxc(betCents)}
+                )}
               </div>
             </div>
+          </GameOptions>
 
-            <button
-              type="button"
-              onClick={handleSpin}
-              disabled={spinning}
-              className="matrix-primary focus-ring w-full"
-            >
-              <Play className={`w-4 h-4 fill-current ${spinning ? 'animate-spin' : ''}`} aria-hidden="true" />
-              <span>
-                {spinning
-                  ? 'Girando…'
-                  : freeSpinsLeft > 0
-                  ? `Giro grátis (${freeSpinsLeft})`
-                  : 'Girar rolos'}
-              </span>
-            </button>
+          <div>
+            <div className="space-y-2">
+              <div className="matrix-metrics tabular-nums">
+                <div className="text-[10px] text-[#9BB0A5]">
+                  {freeSpinsLeft > 0 ? t.slots.freeSpinLabel : t.slots.spinCostLabel}
+                </div>
+                <div className="text-sm font-extrabold text-[#00ff41]">
+                  {freeSpinsLeft > 0
+                    ? `${t.slots.freeSpinValuePrefix} ${formatMxc(freeSpinBetCents)})`
+                    : formatMxc(betCents)}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleSpin}
+                disabled={spinning}
+                className="matrix-primary focus-ring w-full"
+              >
+                <Play className={`w-4 h-4 fill-current ${spinning ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>
+                  {spinning
+                    ? t.slots.spinningMsg
+                    : freeSpinsLeft > 0
+                    ? `${t.slots.freeSpinBtnPrefix} (${freeSpinsLeft})`
+                    : t.slots.spinBtn}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      </div>
-      {/* Tabela de pagamentos */}
       {paytableOpen && (
         <div
           className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/85 backdrop-blur-sm sm:p-4"
@@ -729,18 +745,18 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
           >
             <div className="flex items-center justify-between border-b border-[#00FF41]/20 pb-3">
               <h2 id="paytable-title" className="font-display font-bold text-sm sm:text-base text-[#00FF41]">
-                Tabela de pagamentos · {activeMachineMeta.name}
+                {t.slots.paytableTitlePrefix} {activeMachineMeta.name}
               </h2>
               <button
                 type="button"
                 onClick={() => setPaytableOpen(false)}
-                aria-label="Fechar tabela de pagamentos"
+                aria-label={t.slots.paytableCloseAria}
                 className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#9BB0A5] hover:text-white rounded-lg focus-ring cursor-pointer"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
-            <p className="text-xs text-[#9BB0A5]">Multiplicador pago sobre a aposta da linha, conforme a quantidade de símbolos iguais em sequência.</p>
+            <p className="text-xs text-[#9BB0A5]">{t.slots.paytableNote}</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               {(configs?.[machine]?.symbols || []).map((sym: any) => {
                 const meta = getSymbolMeta(sym.id);
@@ -756,15 +772,15 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
                       <div className="font-bold text-white flex items-center gap-1.5">
                         <span>{sym.name}</span>
                         {sym.isWild && (
-                          <span className="text-[9px] px-1 bg-purple-600 rounded">WILD</span>
+                          <span className="text-[9px] px-1 bg-purple-600 rounded">{t.slots.wildTag}</span>
                         )}
                         {sym.isScatter && (
-                          <span className="text-[9px] px-1 bg-amber-500 text-black rounded">BÔNUS</span>
+                          <span className="text-[9px] px-1 bg-amber-500 text-black rounded">{t.slots.bonusTag}</span>
                         )}
                       </div>
                       <div className="text-[11px] text-[#00FF41] mt-1 tabular-nums">
                         {Object.entries(sym.payouts || {})
-                          .map(([cnt, mult]) => `${cnt} iguais: ${Number(mult).toLocaleString('pt-BR')}×`)
+                          .map(([cnt, mult]) => `${cnt} ${t.slots.equalCountSuffix} ${formatNumber(Number(mult))}×`)
                           .join(' · ')}
                       </div>
                     </div>
@@ -776,7 +792,6 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
         </div>
       )}
 
-      {/* Jackpot: mostra só o que o jogador recebeu */}
       {jackpotPrizeCents !== null && (
         <div
           role="dialog"
@@ -786,12 +801,12 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
         >
           <div className="slots-dialog slots-jackpot-dialog">
             <div className="slots-jackpot-trophy"><Trophy className="h-8 w-8" aria-hidden="true" /></div>
-            <h2 id="jackpot-title">Jackpot!</h2>
-            <p>Você levou o jackpot progressivo. O prêmio já está na sua carteira.</p>
+            <h2 id="jackpot-title">{t.slots.jackpotModalTitle}</h2>
+            <p>{t.slots.jackpotModalCopy}</p>
             <div className="slots-jackpot-prize tabular-nums">
-              <span>Seu prêmio</span>
+              <span>{t.slots.yourPrize}</span>
               <strong>+<CountUp cents={jackpotPrizeCents} format={formatMxc} duration={2200} /></strong>
-              <small>≈ {xno.format(jackpotPrizeCents / 100000)} XNO</small>
+              <small>≈ {formatNumber(jackpotPrizeCents / 100000, { minimumFractionDigits: 3, maximumFractionDigits: 3 })} XNO</small>
             </div>
             <button
               type="button"
@@ -799,7 +814,7 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
               onClick={() => { sounds.playClick(); setJackpotPrizeCents(null); }}
               className="slots-jackpot-continue focus-ring"
             >
-              Continuar jogando
+              {t.slots.keepPlayingBtn}
             </button>
           </div>
         </div>
@@ -810,7 +825,7 @@ export const SlotsGame: React.FC<{ initialMachine?: string }> = ({
         onClose={() => setFairOpen(false)}
         serverSeed={lastSeedInfo?.serverSeed}
         serverSeedHash={lastSeedInfo?.serverSeedHash}
-        roundSummary={`Caça-níqueis (${activeMachineMeta.name})`}
+        roundSummary={`${gameLabel('SLOTS', locale)} (${activeMachineMeta.name})`}
       />
     </div>
   );

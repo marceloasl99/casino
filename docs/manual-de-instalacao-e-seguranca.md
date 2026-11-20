@@ -1,6 +1,6 @@
 # Manual de instalação e segurança
 
-Como instalar o xCyber MatriX Casino (versão 8.0) em um servidor Linux, publicá-lo em HTTPS e deixá-lo pronto para operar. Vale para Ubuntu 22.04 ou 24.04, com instalação nativa: Nginx, PM2, PostgreSQL, Redis e, se houver caixa, um nó Nano em contêiner.
+Como instalar o xCyber MatriX Casino (versão 8.2) em um servidor Linux, publicá-lo em HTTPS e deixá-lo pronto para operar. Vale para Ubuntu 22.04 ou 24.04, com instalação nativa: Nginx, PM2, PostgreSQL, Redis e, se houver caixa, um nó Nano em contêiner.
 
 Para subir só uma demonstração com Docker Compose, veja [configuracao.md](configuracao.md#docker-compose). Para entender as peças, [arquitetura.md](arquitetura.md). Para a arquitetura alvo de produção (2 servidores com WireGuard, Cloudflare WAF, tesouraria Hot/Cold, dimensionamento em escala e plano de negócio), leia o [Plano Mestre (`plano.md`)](../plano.md).
 
@@ -138,7 +138,7 @@ PORT=3001
 BIND_HOST=127.0.0.1
 TRUST_LOOPBACK_PROXY=true
 FRONTEND_URL=https://seucassino.com
-APP_REVISION=v8.0
+APP_REVISION=v8.2
 
 DATABASE_URL="postgresql://postgres:UMA_SENHA_FORTE@127.0.0.1:5432/matrix_casino?schema=public"
 REDIS_URL="redis://127.0.0.1:6379"
@@ -188,7 +188,7 @@ pm2 startup
 Confira:
 
 ```bash
-curl -s http://127.0.0.1:3001/api/health    # "status":"ONLINE","version":"8.0.0"
+curl -s http://127.0.0.1:3001/api/health    # "status":"ONLINE","version":"8.2.0"
 curl -s http://127.0.0.1:3001/api/ready     # "status":"READY"
 curl -sI http://127.0.0.1:3000/lobby        # HTTP 200
 ```

@@ -6,25 +6,19 @@ import ExchangeRate from '../../components/ui/ExchangeRate';
 import NanoCashier from '../../components/ui/NanoCashier';
 import { useCasinoStore } from '../../lib/store';
 import apiRequest from '../../lib/api';
-import { formatMxc } from '../../lib/format';
+import { useI18n } from '../../lib/i18n/I18nProvider';
 
-/** Taxa fixa: 1 XNO = 1000 MXC = 100000 centavos */
 const MXC_PER_XNO = 1000;
 
-function mxcCentsToXno(cents: number): string {
-  if (!cents || cents <= 0) return '0 XNO';
-  const xno = cents / (MXC_PER_XNO * 100);
-  return xno.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 6 }) + ' XNO';
-}
-
 function WalletHeader() {
+  const { t } = useI18n();
   return (
     <header className="wallet-mast text-center space-y-2 py-2">
       <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
-        Carteira <span className="text-[#7afaa1]">MatriX</span>
+        {t.wallet.titlePrefix} <span className="text-[#7afaa1]">{t.wallet.titleAccent}</span>
       </h1>
       <p className="text-xs uppercase tracking-widest text-[#edcf85] font-semibold">
-        Cotação Oficial da Rede
+        {t.wallet.officialRate}
       </p>
       <div className="inline-flex items-center gap-2 rounded-full border border-emerald-800/80 bg-emerald-950/70 px-4 py-1.5 shadow-sm">
         <span className="text-sm font-bold text-white font-mono">
@@ -38,9 +32,16 @@ function WalletHeader() {
 export default function WalletPage() {
   const { token, demoBalance, realBalance, mode, setMode, realBettingEnabled, fetchWallet } = useCasinoStore();
   const network = useCasinoStore((s) => s.cryptoNetwork);
+  const { t, formatMxc, formatNumber } = useI18n();
   const isRealMode = realBettingEnabled || mode === 'REAL';
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+
+  const mxcCentsToXno = (cents: number): string => {
+    if (!cents || cents <= 0) return '0 XNO';
+    const xno = cents / (MXC_PER_XNO * 100);
+    return `${formatNumber(xno, { minimumFractionDigits: 3, maximumFractionDigits: 6 })} XNO`;
+  };
 
   async function refill() {
     if (busy) return;
@@ -48,9 +49,9 @@ export default function WalletPage() {
     try {
       await apiRequest('/wallet/refill-demo', { method: 'POST' });
       await fetchWallet();
-      setNotice('Saldo de treino recarregado com sucesso.');
+      setNotice(t.wallet.refillSuccess);
     } catch {
-      setNotice('Não foi possível recarregar agora. Tente novamente em instantes.');
+      setNotice(t.wallet.refillError);
     } finally {
       setBusy(false);
     }
@@ -61,10 +62,9 @@ export default function WalletPage() {
       <section className="mx-auto max-w-2xl space-y-6">
         <WalletHeader />
 
-        {/* Card Saldo Real Centralizado */}
         <div className="rounded-2xl border border-emerald-800 bg-[#0a1510] p-6 text-center space-y-3 shadow-lg">
           <p className="text-xs uppercase tracking-wider text-[#6b8c7a] font-semibold">
-            Saldo real disponível
+            {t.wallet.realBalanceHeading}
           </p>
 
           {token ? (
@@ -78,14 +78,14 @@ export default function WalletPage() {
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-[#abbeb3] max-w-md mx-auto leading-relaxed">
-                Saldo em MXC para apostas em modo real, convertido automaticamente dos seus depósitos em Nano (XNO).
+                {t.wallet.realBalanceNote}
               </p>
               <div className="flex justify-center pt-1">
                 <Link
                   href="/history?view=ledger"
                   className="focus-ring inline-flex min-h-10 items-center justify-center rounded-lg border border-emerald-800/80 bg-emerald-950/50 px-4 text-xs font-semibold text-[#7afaa1] hover:bg-emerald-900/40 transition-colors"
                 >
-                  Ver extrato completo →
+                  {t.wallet.viewFullLedger}
                 </Link>
               </div>
             </>
@@ -95,24 +95,22 @@ export default function WalletPage() {
                 href="/login?next=/wallet"
                 className="focus-ring inline-flex min-h-11 items-center justify-center rounded-lg bg-emerald-600 px-5 text-sm font-semibold text-black hover:bg-emerald-500 transition-colors"
               >
-                Entre para acessar sua carteira
+                {t.wallet.signInWallet}
               </Link>
             </div>
           )}
         </div>
 
-        {/* Caixa Nano */}
         {token && <NanoCashier key={token + network} token={token} />}
 
-        {/* Treino Virtual / Modo Demo */}
         {token && (
           <details className="rounded-xl border border-emerald-950 bg-[#07100c] p-4 text-center text-sm text-[#abbeb3]">
             <summary className="cursor-pointer font-semibold text-[#7afaa1] hover:text-white transition-colors">
-              Modo de treino gratuito (créditos virtuais)
+              {t.wallet.demoSectionSummary}
             </summary>
             <div className="mt-3.5 space-y-3 max-w-md mx-auto">
               <p>
-                Saldo virtual de treino:{' '}
+                {t.wallet.demoSectionBalance}{' '}
                 <strong className="tabular-nums text-white font-mono text-base">{formatMxc(demoBalance)}</strong>
               </p>
               <div className="flex justify-center">
@@ -126,7 +124,7 @@ export default function WalletPage() {
                   onClick={() => setMode(mode === 'REAL' ? 'DEMO' : 'REAL')}
                   className="focus-ring min-h-10 rounded-lg border border-emerald-700 bg-emerald-950/60 px-4 text-xs font-semibold text-[#7afaa1] hover:bg-emerald-900/60 transition-colors"
                 >
-                  {mode === 'REAL' ? 'Alternar para treino virtual' : 'Voltar para saldo real'}
+                  {mode === 'REAL' ? t.wallet.switchToDemo : t.wallet.switchToReal}
                 </button>
                 <button
                   type="button"
@@ -134,7 +132,7 @@ export default function WalletPage() {
                   disabled={busy}
                   className="focus-ring min-h-10 rounded-lg border border-emerald-800 bg-black/60 px-4 text-xs font-semibold text-neutral-300 hover:text-white transition-colors disabled:opacity-50"
                 >
-                  {busy ? 'Recarregando…' : 'Recarregar créditos de treino'}
+                  {busy ? t.wallet.refilling : t.wallet.refillDemo}
                 </button>
               </div>
               {notice && <p role="status" className="text-xs text-[#7afaa1]">{notice}</p>}
@@ -143,9 +141,7 @@ export default function WalletPage() {
         )}
 
         <p className="text-xs text-center text-[#6b8c7a]">
-          {mode === 'REAL'
-            ? '● Modo real ativo: suas apostas nos jogos utilizam o saldo real em MXC.'
-            : '○ Modo de treino ativo: suas apostas atuais utilizam créditos virtuais sem valor real.'}
+          {mode === 'REAL' ? t.wallet.modeStatusReal : t.wallet.modeStatusDemo}
         </p>
       </section>
     );
@@ -155,10 +151,9 @@ export default function WalletPage() {
     <section className="mx-auto max-w-2xl space-y-6">
       <WalletHeader />
 
-      {/* Card Saldo Demonstração Centralizado */}
       <div className="rounded-2xl border border-emerald-800 bg-[#0a1510] p-6 text-center space-y-3 shadow-lg">
         <p className="text-xs uppercase tracking-wider text-[#6b8c7a] font-semibold">
-          Saldo de demonstração
+          {t.wallet.demoBalanceHeading}
         </p>
 
         {token ? (
@@ -172,7 +167,7 @@ export default function WalletPage() {
               </span>
             </div>
             <p className="text-xs sm:text-sm text-[#abbeb3] max-w-md mx-auto leading-relaxed">
-              Créditos virtuais para testar e jogar em demonstração.
+              {t.wallet.demoBalanceNote}
             </p>
             <div className="flex flex-wrap justify-center gap-3 pt-1">
               <button
@@ -181,13 +176,13 @@ export default function WalletPage() {
                 disabled={busy}
                 className="focus-ring min-h-10 rounded-lg bg-[#00ff41] px-5 text-sm font-bold text-[#04120a] hover:bg-emerald-400 disabled:opacity-50 transition-colors"
               >
-                {busy ? 'Recarregando…' : 'Recarregar saldo demo'}
+                {busy ? t.wallet.refilling : t.wallet.refillDemoBtn}
               </button>
               <Link
                 href="/history?view=ledger"
                 className="focus-ring inline-flex min-h-10 items-center px-4 rounded-lg border border-emerald-800/80 bg-emerald-950/50 text-xs font-semibold text-[#7afaa1] hover:bg-emerald-900/40 transition-colors"
               >
-                Ver extrato →
+                {t.wallet.viewLedgerShort}
               </Link>
             </div>
             {notice && <p role="status" className="text-xs text-[#7afaa1]">{notice}</p>}
@@ -198,7 +193,7 @@ export default function WalletPage() {
               href="/login?next=/wallet"
               className="focus-ring inline-flex min-h-11 items-center justify-center rounded-lg bg-emerald-600 px-5 text-sm font-semibold text-black hover:bg-emerald-500 transition-colors"
             >
-              Entre para consultar o saldo
+              {t.wallet.signInToViewBalance}
             </Link>
           </div>
         )}
@@ -209,7 +204,7 @@ export default function WalletPage() {
       {token && network !== 'dev' && realBalance !== 0 && (
         <div className="rounded-xl border border-emerald-900 bg-[#0a1510] p-5 text-center space-y-2.5">
           <p className="text-xs uppercase tracking-wider text-[#6b8c7a] font-semibold">
-            Saldo real registrado
+            {t.wallet.recordedRealHeading}
           </p>
           <p className="break-words text-2xl font-bold tabular-nums text-[#7afaa1]">
             {formatMxc(realBalance)}
@@ -225,14 +220,14 @@ export default function WalletPage() {
               onClick={() => setMode('REAL')}
               className="focus-ring min-h-10 rounded-lg border border-emerald-700 bg-emerald-950/70 px-4 text-xs font-semibold text-[#7afaa1] hover:bg-emerald-900/60 transition-colors"
             >
-              Jogar com saldo real
+              {t.wallet.playRealBtn}
             </button>
           </div>
         </div>
       )}
 
       <p className="text-xs text-center text-[#6b8c7a]">
-        As apostas usam créditos de demonstração durante a homologação.
+        {t.wallet.homologationNote}
       </p>
     </section>
   );

@@ -11,7 +11,7 @@ Este documento explica como o caixa funciona e quais são as regras do dinheiro.
 | Cotação | Fixa no código: 1 XNO = 1.000 MXC. |
 | Quem pode usar | Conta com e-mail confirmado. |
 | Depósito | Cada conta tem um endereço próprio. O crédito entra depois da confirmação do bloco, uma vez por bloco. |
-| Saque | Mínimo de 10 XNO, com código enviado por e-mail a cada pedido novo. Um saque pendente por conta. |
+| Saque | Mínimo de 10 XNO, com código enviado por e-mail a cada pedido novo. No modo padrão **Cold Wallet** (`v8.2`), pedidos entram em `PENDING_AUDIT` para conferência individual e liquidação em até 24 horas (exportação diária `.json` e revisão offline em `tools/cold-wallet-reviewer.html`). |
 | De onde sai o saque | **Do endereço Nano da própria conta.** Ver [Onde ficam os XNO](#onde-ficam-os-xno). |
 | Redes | `dev` (testes, movimenta saldo de demonstração) e `live` (rede principal, saldo real). |
 | HTTPS | A rede `live` só responde em HTTPS, salvo `NANO_ALLOW_HTTP_LIVE=true`. |
@@ -35,9 +35,9 @@ A alternativa considerada foi USDC na Polygon, para receber uma moeda estável d
 
 1. O jogador informa o endereço de destino e a quantidade, revisa e pede o código.
 2. O servidor confere o pedido (endereço válido, mínimo, saldo, nenhum saque pendente) e envia um código de 6 números ao e-mail da conta. O código vale 10 minutos, tem cinco tentativas e fica preso àquele pedido: identificador, destino, valor e rede.
-3. Com o código, o servidor debita o saldo e grava o pedido na mesma transação. Só então manda o nó enviar.
-4. Se o envio falhar ou a resposta se perder, o pedido fica pendente com o débito feito e é reenviado com o mesmo identificador na próxima consulta. Não há estorno automático.
-5. A confirmação confere o bloco na rede. A tela mostra o hash do saque.
+3. Com o código, o servidor debita o saldo e grava o pedido na mesma transação em `PENDING_AUDIT` (no modo Cold Wallet padrão) ou envia pelo nó local se `NANO_CASHOUT_MODE=hot_wallet` estiver explícito.
+4. Na revisão diária offline (`tools/cold-wallet-reviewer.html`), cada saque é auditado contra aportes Cash-In e jogadas reais; aprovações geram `settlement.json` com hash on-chain, e recusas disparam estorno atômico em MXC (`WITHDRAW_REFUND`) para a carteira do jogador.
+5. No modo hot wallet ou após importação do settlement, a tela mostra o hash do saque ou o motivo da recusa.
 
 ## Onde ficam os XNO
 

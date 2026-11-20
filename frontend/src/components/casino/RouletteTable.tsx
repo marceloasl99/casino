@@ -3,11 +3,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import { useReducedMotion } from '../../lib/motion';
-import { formatMxc } from '../../lib/format';
 import { useCasinoStore } from '../../lib/store';
 import apiRequest from '../../lib/api';
 import sounds from '../../lib/sound';
 import haptics from '../../lib/haptics';
+import { gameLabel } from '../../lib/catalog';
+import { useI18n } from '../../lib/i18n/I18nProvider';
 import ProvablyFairModal from '../ui/ProvablyFairModal';
 import RouletteWheel, {
   DEFLECTOR_RADIUS,
@@ -41,6 +42,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
   initialVariant = 'european',
 }) => {
   const { mode, fetchWallet, token, clientSeed } = useCasinoStore();
+  const { locale, t, formatMxc, formatNumber } = useI18n();
   const reducedMotion = useReducedMotion();
   const [variant, setVariant] = useState<'european' | 'american' | 'speed'>(
     (initialVariant === 'american' || initialVariant === 'speed'
@@ -63,7 +65,6 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
   const pockets = variant === 'american' ? AMERICAN_POCKETS : EUROPEAN_POCKETS;
   const sliceAngle = 360 / pockets.length;
 
-  // A roda e a bola são movidas direto no DOM, quadro a quadro, sem renderizar o componente.
   const wheelEl = useRef<HTMLDivElement>(null);
   const orbitEl = useRef<HTMLDivElement>(null);
   const ballEl = useRef<HTMLDivElement>(null);
@@ -103,10 +104,6 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
     sounds.stopRouletteRoll();
   }, []);
 
-  /**
-   * Gira a roda (horário) e a bola (anti-horário). A bola perde velocidade, cruza os defletores,
-   * cai com quique na casa sorteada e acompanha a roda até parar com a casa no topo.
-   */
   const animateSpin = (pocketIdx: number, onLanded: () => void, onDone: () => void) => {
     const fast = variant === 'speed';
     const duration = fast ? 2600 : 5400;
@@ -259,7 +256,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
 
   const handleSpin = async () => {
     if (bets.length === 0) {
-      setError('Coloque pelo menos uma ficha na mesa antes de girar.');
+      setError(t.roulette.needChipErr);
       return;
     }
     sounds.playChip();
@@ -319,13 +316,12 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
 
       animateSpin(
         pocketIdx,
-        // O número aparece logo depois que a bola assenta; a mesa reabre quando a roda para.
         () => { revealTimer.current = setTimeout(reveal, 550); },
         () => setSpinning(false),
       );
     } catch (err: any) {
       sounds.playError();
-      setError(err.message || 'Não foi possível girar. Tente de novo.');
+      setError(err.message || t.roulette.spinFailErr);
       setSpinning(false);
     }
   };
@@ -349,19 +345,15 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
   const blackPct = totalHist > 0 ? Math.round((history.filter((h) => h.color === 'black').length / totalHist) * 100) : 48;
   const greenPct = totalHist > 0 ? Math.max(0, 100 - redPct - blackPct) : 4;
 
-  const betNames: Record<string, string> = {
-    straight: 'Número', split: 'Dupla', street: 'Rua', corner: 'Quadra', sixline: 'Linha dupla', six_line: 'Linha dupla',
-    column: 'Coluna', dozen: 'Dúzia', red: 'Vermelho', black: 'Preto', even: 'Par', odd: 'Ímpar', low: '1 a 18', high: '19 a 36',
-  };
-  const betName = (type: string) => betNames[type] ?? type;
+  const betName = (type: string) => t.roulette.betNames[type] ?? type;
 
   const outsideBets = [
-    { type: 'low', val: '1-18', label: '1 a 18' },
-    { type: 'even', val: 'even', label: 'Par' },
-    { type: 'red', val: 'red', label: 'Vermelho', colorClass: 'text-rose-400 border-rose-500/50' },
-    { type: 'black', val: 'black', label: 'Preto', colorClass: 'text-white border-zinc-500' },
-    { type: 'odd', val: 'odd', label: 'Ímpar' },
-    { type: 'high', val: '19-36', label: '19 a 36' },
+    { type: 'low', val: '1-18', label: t.roulette.outside.low },
+    { type: 'even', val: 'even', label: t.roulette.outside.even },
+    { type: 'red', val: 'red', label: t.roulette.outside.red, colorClass: 'text-rose-400 border-rose-500/50' },
+    { type: 'black', val: 'black', label: t.roulette.outside.black, colorClass: 'text-white border-zinc-500' },
+    { type: 'odd', val: 'odd', label: t.roulette.outside.odd },
+    { type: 'high', val: '19-36', label: t.roulette.outside.high },
   ];
 
   return (
@@ -372,9 +364,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
         </div>
       )}
 
-      {/* FullHD Cockpit: Wheel Left | Telemetry & Betting Felt + Controls Right */}
       <div className="matrix-roulette-cockpit">
-        {/* Wheel Showcase Stage */}
         <div className={`matrix-stage matrix-wheel-stage ${getThemeClass()}`}>
           <div className="matrix-wheel-topbar" aria-live="polite">
             <div className="flex items-center gap-2 text-xs text-[#c7d7cd] tracking-wider uppercase font-semibold">
@@ -390,20 +380,20 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
               />
               <span>
                 {spinning && landedPocketIdx === null
-                  ? 'Bola em jogo…'
+                  ? t.roulette.statusRolling
                   : landedPocketIdx !== null && spinning
-                  ? 'Acomodando na casa…'
+                  ? t.roulette.statusSettling
                   : lastResult
-                  ? 'Casa sorteada'
-                  : 'Faça suas apostas'}
+                  ? t.roulette.statusLanded
+                  : t.roulette.statusReady}
               </span>
             </div>
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-black/45 border border-white/15 text-[#e6d5a3] tabular-nums">
               {variant === 'american'
-                ? 'Americana · 38 casas'
+                ? t.roulette.americanTag
                 : variant === 'speed'
-                ? 'Rápida · 37 casas'
-                : 'Europeia · 37 casas'}
+                ? t.roulette.speedTag
+                : t.roulette.europeanTag}
             </span>
           </div>
 
@@ -424,9 +414,8 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
           </div>
         </div>
 
-        {/* Telemetry & Recent Numbers */}
         <section
-          aria-label="Resultado e histórico"
+          aria-label={t.roulette.telemetryAria}
           aria-live="polite"
           className="matrix-panel matrix-roulette-telemetry"
         >
@@ -445,14 +434,14 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
                 >
                   <span className="text-2xl leading-none">{lastResult.winningNumber}</span>
                   <span className="text-[10px] uppercase tracking-wider mt-0.5 opacity-90">
-                    {lastResult.color === 'red' ? 'Vermelho' : lastResult.color === 'black' ? 'Preto' : 'Zero'}
+                    {lastResult.color === 'red' ? t.roulette.red : lastResult.color === 'black' ? t.roulette.black : t.roulette.zero}
                   </span>
                 </div>
               ) : (
                 <div className="w-16 h-16 rounded-xl border-2 border-dashed border-[#00FF41]/30 bg-black/30 flex flex-col items-center justify-center text-[#9BB0A5] shrink-0">
                   <span className="text-2xl font-bold leading-none">{spinning ? '…' : '–'}</span>
                   <span className="text-[9px] mt-0.5 tracking-wider uppercase opacity-75">
-                    {spinning ? 'Girando' : 'Aguard.'}
+                    {spinning ? t.roulette.spinningShort : t.roulette.waitShort}
                   </span>
                 </div>
               )}
@@ -463,14 +452,14 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
                     <div className="text-base font-extrabold leading-tight">
                       {lastResult.totalWinCents > 0 ? (
                         <span className="text-[#00ff41]">
-                          Retorno {formatMxc(lastResult.totalWinCents)}
+                          {t.slots.winLabel} {formatMxc(lastResult.totalWinCents)}
                         </span>
                       ) : (
-                        <span className="text-rose-400">Sem retorno nesta rodada</span>
+                        <span className="text-rose-400">{t.roulette.noReturn}</span>
                       )}
                     </div>
                     <div className="text-xs text-[#9BB0A5]">
-                      Total apostado: {formatMxc(lastResult.totalBetCents ?? 0)}
+                      {t.common.totalBet}: {formatMxc(lastResult.totalBetCents ?? 0)}
                     </div>
                     {lastResult.betOutcomes?.some((o: any) => o.won) && (
                       <div className="flex flex-wrap gap-1 text-[10px]">
@@ -482,7 +471,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
                               key={idx}
                               className="px-1.5 py-0.5 rounded bg-[#00FF41]/15 border border-[#00FF41]/40 text-[#00FF41]"
                             >
-                              {betName(o.bet.type)} (+{(o.payoutCents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })})
+                              {betName(o.bet.type)} (+{formatNumber(o.payoutCents / 100, { minimumFractionDigits: 2 })})
                             </span>
                           ))}
                       </div>
@@ -491,12 +480,10 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
                 ) : (
                   <div className="space-y-0.5">
                     <p className="text-sm font-semibold text-[#eefaf1]">
-                      {spinning ? 'Roda em movimento' : 'Escolha suas fichas no tapete'}
+                      {spinning ? t.roulette.wheelSpinningTitle : t.roulette.wheelIdleTitle}
                     </p>
                     <p className="text-xs text-[#9BB0A5]">
-                      {spinning
-                        ? 'Acompanhe a esfera percorrendo a pista até travar na casa vencedora.'
-                        : 'Marque números, dúzias ou cores ao lado e confirme o giro.'}
+                      {spinning ? t.roulette.wheelSpinningCopy : t.roulette.wheelIdleCopy}
                     </p>
                   </div>
                 )}
@@ -506,9 +493,9 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
             <div className="sm:max-w-[21rem] w-full space-y-1.5 shrink-0">
               <div className="space-y-1 text-[10px] text-[#9BB0A5] tabular-nums bg-black/35 border border-white/10 rounded-lg px-2.5 py-1.5">
                 <div className="flex justify-between font-medium">
-                  <span className="text-rose-400">Vermelho {redPct}%</span>
-                  <span className="text-emerald-400">Zero {greenPct}%</span>
-                  <span className="text-gray-200">Preto {blackPct}%</span>
+                  <span className="text-rose-400">{t.roulette.red} {redPct}%</span>
+                  <span className="text-emerald-400">{t.roulette.zero} {greenPct}%</span>
+                  <span className="text-gray-200">{t.roulette.black} {blackPct}%</span>
                 </div>
                 <div className="w-full h-1.5 rounded-full overflow-hidden flex bg-zinc-900">
                   <div style={{ width: `${redPct}%` }} className="bg-rose-500 transition-[width]" />
@@ -518,7 +505,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
               </div>
 
               {history.length > 0 && (
-                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pt-0.5" aria-label="Resultados recentes">
+                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pt-0.5" aria-label={t.roulette.recentAria}>
                   {history.slice(0, 12).map((h, idx) => (
                     <div
                       key={idx}
@@ -541,31 +528,29 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
           </div>
         </section>
 
-        {/* Play Surface: Betting Board + Chip & Spin Controls */}
         <div className="matrix-roulette-play min-w-0 space-y-2.5">
           <section className="lg:hidden matrix-panel">
-            <label htmlFor="roulette-pocket" className="text-sm">Número ou grupo</label>
+            <label htmlFor="roulette-pocket" className="text-sm">{t.roulette.mobileFieldLabel}</label>
             <div className="mt-1 flex gap-2">
               <select id="roulette-pocket" className="matrix-input focus-ring" value={mobileSelection} disabled={spinning}
                 onChange={event => setMobileSelection(event.target.value)}>
-                <optgroup label="Números">
+                <optgroup label={t.roulette.mobileNumbersGroup}>
                   {(variant === 'american' ? ['00'] : []).concat(Array.from({ length: 37 }, (_, index) => String(index))).map(n =>
                     <option key={n} value={`straight:${n}`}>{n}</option>)}
                 </optgroup>
-                <optgroup label="Grupos">
+                <optgroup label={t.roulette.mobileGroupsGroup}>
                   {outsideBets.map(b => <option key={b.type} value={`${b.type}:${b.val}`}>{b.label}</option>)}
-                  {[1, 2, 3].map(n => <option key={n} value={`column:${n}`}>Coluna {n}</option>)}
-                  {[1, 2, 3].map(n => <option key={n} value={`dozen:${n}`}>{n}ª dúzia</option>)}
+                  {[1, 2, 3].map(n => <option key={n} value={`column:${n}`}>{t.roulette.columnPrefix} {n}</option>)}
+                  {t.roulette.dozenLabels.map((lbl, idx) => <option key={idx} value={`dozen:${idx + 1}`}>{lbl}</option>)}
                 </optgroup>
               </select>
               <button type="button" className="matrix-choice focus-ring" disabled={spinning} onClick={() => {
                 const [type, value] = mobileSelection.split(':');
                 addBet(type, type === 'column' || type === 'dozen' ? Number(value) : value);
-              }}>Adicionar ficha</button>
+              }}>{t.roulette.addChipBtn}</button>
             </div>
           </section>
 
-          {/* DESKTOP HORIZONTAL ROULETTE BOARD */}
           <div className="hidden lg:block cyber-panel matrix-roulette-felt border border-[#00ff41]/35 rounded-xl p-3 shadow-neon-green">
             <div className="space-y-1">
               <div className="flex">
@@ -672,11 +657,11 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
                       type="button"
                       disabled={spinning}
                       onClick={() => addBet('street', street)}
-                      title={`Rua ${street[0]} a ${street[2]} (paga 11 para 1)`}
-                      aria-label={`Rua ${street[0]} a ${street[2]}`}
+                      title={`${t.roulette.streetTitlePrefix} ${street[0]}–${street[2]} ${t.roulette.streetTitleSuffix}`}
+                      aria-label={`${t.roulette.streetTitlePrefix} ${street[0]}–${street[2]}`}
                       className="py-1 bg-[#080E0B] border border-[#00FF41]/20 rounded hover:border-[#00d9ff] text-[9px] text-[#9BB0A5] hover:text-[#00d9ff] relative transition-colors focus-ring cursor-pointer"
                     >
-                      Rua
+                      {t.roulette.streetShort}
                       {val > 0 && (
                         <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00d9ff] text-black text-[8px] font-bold rounded-full tabular-nums">
                           {val / 100}
@@ -688,26 +673,25 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
               </div>
 
               <div className="grid grid-cols-3 gap-1 pl-[3rem] pr-[3rem]">
-                {[
-                  { val: 1, label: '1ª dúzia (1 a 12)' },
-                  { val: 2, label: '2ª dúzia (13 a 24)' },
-                  { val: 3, label: '3ª dúzia (25 a 36)' },
-                ].map((d) => (
-                  <button
-                    key={d.val}
-                    type="button"
-                    disabled={spinning}
-                    onClick={() => addBet('dozen', d.val)}
-                    className="py-1.5 bg-[#080E0B] border border-[#00FF41]/25 rounded hover:border-[#00ff41] text-xs text-[#F2F7F4] font-bold relative transition-colors focus-ring cursor-pointer"
-                  >
-                    {d.label}
-                    {getBetForSlot('dozen', d.val) > 0 && (
-                      <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
-                        {getBetForSlot('dozen', d.val) / 100}
-                      </span>
-                    )}
-                  </button>
-                ))}
+                {t.roulette.dozenLabels.map((label, idx) => {
+                  const val = idx + 1;
+                  return (
+                    <button
+                      key={val}
+                      type="button"
+                      disabled={spinning}
+                      onClick={() => addBet('dozen', val)}
+                      className="py-1.5 bg-[#080E0B] border border-[#00FF41]/25 rounded hover:border-[#00ff41] text-xs text-[#F2F7F4] font-bold relative transition-colors focus-ring cursor-pointer"
+                    >
+                      {label}
+                      {getBetForSlot('dozen', val) > 0 && (
+                        <span className="bet-badge absolute -top-1 -right-1 px-1 bg-[#00ff41] text-black text-[9px] font-bold rounded-full tabular-nums">
+                          {getBetForSlot('dozen', val) / 100}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
 
               <div className="grid grid-cols-6 gap-1 pl-[3rem] pr-[3rem]">
@@ -733,11 +717,10 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
             </div>
           </div>
 
-          {/* Unified Chips, Edit Actions & Confirm Panel */}
-          <section aria-label="Aposta na roleta" className="matrix-panel matrix-roulette-controls space-y-2.5">
+          <section aria-label={t.roulette.boardAria} className="matrix-panel matrix-roulette-controls space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5" aria-label="Fichas">
-                <span className="text-xs text-[#9BB0A5] mr-1">Ficha</span>
+              <div className="flex flex-wrap items-center gap-1.5" aria-label={t.roulette.chipLabel}>
+                <span className="text-xs text-[#9BB0A5] mr-1">{t.roulette.chipLabel}</span>
                 {[
                   { val: 100, label: '1' },
                   { val: 500, label: '5' },
@@ -774,7 +757,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
                   className="min-h-[44px] lg:min-h-[38px] px-2.5 py-1.5 border border-[#00FF41]/25 text-[#F2F7F4] rounded-lg text-xs hover:border-[#00FF41] disabled:opacity-40 flex items-center gap-1 transition-colors focus-ring cursor-pointer"
                 >
                   <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Desfazer</span>
+                  <span>{t.roulette.undoBtn}</span>
                 </button>
                 <button
                   type="button"
@@ -783,7 +766,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
                   className="min-h-[44px] lg:min-h-[38px] px-2.5 py-1.5 border border-[#00FF41]/25 text-[#F2F7F4] rounded-lg text-xs hover:border-[#00ff41] hover:text-[#00ff41] disabled:opacity-40 flex items-center gap-1 transition-colors focus-ring cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Repetir</span>
+                  <span>{t.roulette.rebetBtn}</span>
                 </button>
                 <button
                   type="button"
@@ -792,7 +775,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
                   className="min-h-[44px] lg:min-h-[38px] px-2.5 py-1.5 border border-rose-500/50 text-rose-400 rounded-lg text-xs hover:bg-rose-500/10 disabled:opacity-40 flex items-center gap-1 transition-colors focus-ring cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Limpar</span>
+                  <span>{t.roulette.clearBtn}</span>
                 </button>
                 <button
                   type="button"
@@ -808,7 +791,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
             {bets.length > 0 && (
               <details className="rounded-lg border border-emerald-900 bg-[#0a1510] px-3 text-xs">
                 <summary className="focus-ring flex min-h-9 cursor-pointer items-center font-semibold">
-                  Conferir {bets.length} {bets.length === 1 ? 'aposta' : 'apostas'} · {formatMxc(totalBetCents)}
+                  {t.roulette.checkPrefix} {bets.length} {bets.length === 1 ? t.roulette.betsSummarySingular : t.roulette.betsSummaryPlural} · {formatMxc(totalBetCents)}
                 </summary>
                 <ul className="space-y-1 border-t border-emerald-900 py-1.5 text-[#abbeb3] max-h-28 overflow-y-auto">
                   {bets.map((bet) => (
@@ -823,7 +806,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
 
             <div className="matrix-roulette-submit" data-floating={!!token && bets.length > 0}>
               <div className="matrix-metrics tabular-nums" role="status">
-                <div className="text-[10px] text-[#9BB0A5]">Aposta total</div>
+                <div className="text-[10px] text-[#9BB0A5]">{t.common.totalBet}</div>
                 <div className="text-sm font-extrabold text-[#00ff41]">
                   {formatMxc(totalBetCents)}
                 </div>
@@ -836,7 +819,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
                 className="matrix-primary focus-ring w-full"
               >
                 <RotateCw className={`w-4 h-4 ${spinning ? 'animate-spin' : ''}`} aria-hidden="true" />
-                <span>{spinning ? 'Girando…' : 'Confirmar e girar'}</span>
+                <span>{spinning ? t.roulette.spinningBtn : t.roulette.spinBtn}</span>
               </button>
             </div>
           </section>
@@ -844,141 +827,138 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
       </div>
 
       <div className="matrix-roulette-extras">
-      <details className="matrix-settings matrix-panel">
-        <summary className="focus-ring">Apostas avançadas</summary>
-      {/* Call Bets Horizontal Ribbon */}
-      <div className="flex items-center gap-2 px-3.5 py-2.5 cyber-panel rounded-xl text-[11px] overflow-x-auto no-scrollbar">
-        <span className="text-[#9BB0A5] flex items-center gap-1 shrink-0 mr-1">
-          <Sparkles className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
-          <span>Apostas anunciadas</span>
-        </span>
-        {[
-          {
-            label: 'Voisins du Zéro',
-            items: [
-              { type: 'split', value: [0, 2] },
-              { type: 'split', value: [4, 7] },
-              { type: 'split', value: [12, 15] },
-              { type: 'split', value: [18, 21] },
-              { type: 'split', value: [19, 22] },
-              { type: 'corner', value: [25, 26, 28, 29] },
-              { type: 'split', value: [32, 35] },
-            ],
-          },
-          {
-            label: 'Tiers du Cylindre',
-            items: [
-              { type: 'split', value: [5, 8] },
-              { type: 'split', value: [10, 11] },
-              { type: 'split', value: [13, 16] },
-              { type: 'split', value: [23, 24] },
-              { type: 'split', value: [27, 30] },
-              { type: 'split', value: [33, 36] },
-            ],
-          },
-          {
-            label: 'Orphelins',
-            items: [
-              { type: 'straight', value: '1' },
-              { type: 'split', value: [6, 9] },
-              { type: 'split', value: [14, 17] },
-              { type: 'split', value: [17, 20] },
-              { type: 'split', value: [31, 34] },
-            ],
-          },
-          {
-            label: 'Vizinhos do zero',
-            items: [
-              { type: 'straight', value: '0' },
-              { type: 'straight', value: '32' },
-              { type: 'straight', value: '15' },
-              { type: 'straight', value: '26' },
-              { type: 'straight', value: '3' },
-            ],
-          },
-        ].map((call) => (
-          <button
-            key={call.label}
-            type="button"
-            disabled={spinning}
-            onClick={() => addBatchBets(call.items)}
-            className="min-h-[36px] shrink-0 px-3 py-1 rounded-lg border border-[#00FF41]/25 text-[#F2F7F4] hover:border-[#00FF41] hover:text-[#00FF41] transition-colors focus-ring cursor-pointer"
-          >
-            {call.label}
-          </button>
-        ))}
-      </div>
+        <details className="matrix-settings matrix-panel">
+          <summary className="focus-ring">{t.roulette.advancedBetsSummary}</summary>
+          <div className="flex items-center gap-2 px-3.5 py-2.5 cyber-panel rounded-xl text-[11px] overflow-x-auto no-scrollbar">
+            <span className="text-[#9BB0A5] flex items-center gap-1 shrink-0 mr-1">
+              <Sparkles className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+              <span>{t.roulette.calledBetsLabel}</span>
+            </span>
+            {[
+              {
+                label: 'Voisins du Zéro',
+                items: [
+                  { type: 'split', value: [0, 2] },
+                  { type: 'split', value: [4, 7] },
+                  { type: 'split', value: [12, 15] },
+                  { type: 'split', value: [18, 21] },
+                  { type: 'split', value: [19, 22] },
+                  { type: 'corner', value: [25, 26, 28, 29] },
+                  { type: 'split', value: [32, 35] },
+                ],
+              },
+              {
+                label: 'Tiers du Cylindre',
+                items: [
+                  { type: 'split', value: [5, 8] },
+                  { type: 'split', value: [10, 11] },
+                  { type: 'split', value: [13, 16] },
+                  { type: 'split', value: [23, 24] },
+                  { type: 'split', value: [27, 30] },
+                  { type: 'split', value: [33, 36] },
+                ],
+              },
+              {
+                label: 'Orphelins',
+                items: [
+                  { type: 'straight', value: '1' },
+                  { type: 'split', value: [6, 9] },
+                  { type: 'split', value: [14, 17] },
+                  { type: 'split', value: [17, 20] },
+                  { type: 'split', value: [31, 34] },
+                ],
+              },
+              {
+                label: t.roulette.neighborsLabel,
+                items: [
+                  { type: 'straight', value: '0' },
+                  { type: 'straight', value: '32' },
+                  { type: 'straight', value: '15' },
+                  { type: 'straight', value: '26' },
+                  { type: 'straight', value: '3' },
+                ],
+              },
+            ].map((call) => (
+              <button
+                key={call.label}
+                type="button"
+                disabled={spinning}
+                onClick={() => addBatchBets(call.items)}
+                className="min-h-[36px] shrink-0 px-3 py-1 rounded-lg border border-[#00FF41]/25 text-[#F2F7F4] hover:border-[#00FF41] hover:text-[#00FF41] transition-colors focus-ring cursor-pointer"
+              >
+                {call.label}
+              </button>
+            ))}
+          </div>
+        </details>
 
-      </details>
-      <details className="matrix-settings matrix-panel">
-        <summary className="focus-ring">Opções da roleta</summary>
-      {/* Top Controls */}
-      <div className="matrix-table-settings">
-        <div className="matrix-inline-options">
-          <span className="text-[#9BB0A5] shrink-0 mr-1">Variante</span>
-          {[
-            { id: 'european', label: 'Europeia' },
-            { id: 'american', label: 'Americana' },
-            { id: 'speed', label: 'Rápida' },
-          ].map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              disabled={spinning}
-              onClick={() => {
-                sounds.playClick();
-                setMobileSelection('straight:0');
-                setVariant(v.id as any);
-                setBets([]);
-                setBetStack([]);
-              }}
-              className={`min-h-[38px] shrink-0 px-3 py-1.5 rounded-lg border transition-colors focus-ring cursor-pointer ${
-                variant === v.id
-                  ? 'border-[#00ff41] bg-[#00ff41]/18 text-[#00ff41] font-bold'
-                  : 'border-[#00FF41]/15 text-[#9BB0A5] hover:text-white'
-              }`}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
+        <details className="matrix-settings matrix-panel">
+          <summary className="focus-ring">{t.roulette.optionsSummary}</summary>
+          <div className="matrix-table-settings">
+            <div className="matrix-inline-options">
+              <span className="text-[#9BB0A5] shrink-0 mr-1">{t.roulette.variantLabel}</span>
+              {[
+                { id: 'european', label: t.roulette.variants.european },
+                { id: 'american', label: t.roulette.variants.american },
+                { id: 'speed', label: t.roulette.variants.speed },
+              ].map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  disabled={spinning}
+                  onClick={() => {
+                    sounds.playClick();
+                    setMobileSelection('straight:0');
+                    setVariant(v.id as any);
+                    setBets([]);
+                    setBetStack([]);
+                  }}
+                  className={`min-h-[38px] shrink-0 px-3 py-1.5 rounded-lg border transition-colors focus-ring cursor-pointer ${
+                    variant === v.id
+                      ? 'border-[#00ff41] bg-[#00ff41]/18 text-[#00ff41] font-bold'
+                      : 'border-[#00FF41]/15 text-[#9BB0A5] hover:text-white'
+                  }`}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
 
-        <div className="matrix-inline-options">
-          <span className="text-[#9BB0A5] shrink-0">Estilo</span>
-          {[
-            { id: 'neon', label: 'Neon' },
-            { id: 'holo', label: 'Holo' },
-            { id: 'classic', label: 'Clássico' },
-            { id: 'retro', label: 'Retro' },
-          ].map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => setVisualStyle(s.id as any)}
-              className={`min-h-[36px] shrink-0 px-2.5 py-1 rounded-lg border text-[11px] transition-colors focus-ring cursor-pointer ${
-                visualStyle === s.id
-                  ? 'border-[#00ff41] bg-[#00ff41]/15 text-[#00ff41] font-bold'
-                  : 'border-[#00FF41]/20 text-[#9BB0A5] hover:text-white'
-              }`}
-            >
-              {s.label}
-            </button>
-          ))}
+            <div className="matrix-inline-options">
+              <span className="text-[#9BB0A5] shrink-0">{t.roulette.styleLabel}</span>
+              {[
+                { id: 'neon', label: t.roulette.styles.neon },
+                { id: 'holo', label: t.roulette.styles.holo },
+                { id: 'classic', label: t.roulette.styles.classic },
+                { id: 'retro', label: t.roulette.styles.retro },
+              ].map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setVisualStyle(s.id as any)}
+                  className={`min-h-[36px] shrink-0 px-2.5 py-1 rounded-lg border text-[11px] transition-colors focus-ring cursor-pointer ${
+                    visualStyle === s.id
+                      ? 'border-[#00ff41] bg-[#00ff41]/15 text-[#00ff41] font-bold'
+                      : 'border-[#00FF41]/20 text-[#9BB0A5] hover:text-white'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
 
-          {lastResult?.serverSeedHash && (
-            <button
-              type="button"
-              onClick={() => setFairOpen(true)}
-              className="min-h-[36px] shrink-0 ml-1 px-2.5 py-1 rounded-lg border border-[#00D9FF]/40 bg-[#00D9FF]/10 text-[#00D9FF] text-[11px] flex items-center gap-1 transition-colors focus-ring cursor-pointer"
-            >
-              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Dados da rodada</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      </details>
+              {lastResult?.serverSeedHash && (
+                <button
+                  type="button"
+                  onClick={() => setFairOpen(true)}
+                  className="min-h-[36px] shrink-0 ml-1 px-2.5 py-1 rounded-lg border border-[#00D9FF]/40 bg-[#00D9FF]/10 text-[#00D9FF] text-[11px] flex items-center gap-1 transition-colors focus-ring cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.common.roundData}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </details>
       </div>
 
       <ProvablyFairModal
@@ -988,7 +968,7 @@ export const RouletteTable: React.FC<{ initialVariant?: string }> = ({
         serverSeedHash={lastResult?.serverSeedHash}
         roundSummary={
           lastResult
-            ? `Roleta (${variant === 'american' ? 'americana' : variant === 'speed' ? 'rápida' : 'europeia'}) · Casa ${lastResult.winningNumber}`
+            ? `${gameLabel('ROULETTE', locale)} (${t.roulette.variants[variant]}) · #${lastResult.winningNumber}`
             : undefined
         }
       />

@@ -38,6 +38,16 @@ export const CENTS_PER_XNO = 100000n;
 export function realBettingEnabled() {
   return process.env.NANO_NETWORK === 'live' && process.env.ALLOW_REAL_BETTING === 'true';
 }
+export function isColdWalletPayoutMode() {
+  return process.env.NANO_CASHOUT_MODE !== 'hot_wallet';
+}
+export function coldWalletAddress() {
+  const raw = String(process.env.NANO_COLD_WALLET_ADDRESS || '').trim();
+  return address.test(raw) ? raw : '';
+}
+export function isValidNanoAddress(addr: string) {
+  return address.test(addr);
+}
 
 export function configuredNetwork() {
   const name = process.env.NANO_NETWORK || '';
@@ -187,32 +197,54 @@ async function confirm(a: Account, row: NanoWithdrawal) {
   return prisma.nanoWithdrawal.update({ where: { id: row.id }, data: { confirmed: true } });
 }
 function withdrawal(row: NanoWithdrawal) {
-  return { id: row.id, requestId: row.requestId, destination: row.destination, amount: display(row.amountRaw),
-    status: row.confirmed ? 'CONFIRMED' : row.block ? 'BROADCAST' : 'PENDING', block: row.block };
+  const status = row.status && row.status !== 'PENDING'
+    ? row.status
+    : row.confirmed ? 'CONFIRMED' : row.block ? 'BROADCAST' : 'PENDING_AUDIT';
+  return {
+    id: row.id,
+    requestId: row.requestId,
+    destination: row.destination,
+    amount: display(row.amountRaw),
+    status,
+    payoutMode: row.payoutMode || 'COLD_WALLET',
+    block: row.block,
+    createdAt: row.createdAt,
+    auditedAt: row.auditedAt,
+    rejectedReason: row.rejectedReason,
+  };
 }
 
 /** Envia o saque. Reenviar com o mesmo `id` não duplica o envio (idempotência do RPC `send`, a confirmar na doc oficial). */
 async function broadcast(a: Account, row: NanoWithdrawal) {
+  if (row.payoutMode === 'COLD_WALLET' || row.status === 'PENDING_AUDIT' || row.status === 'REJECTED') {
+    return row;
+  }
   const result = await rpc(a.rpcUrl, 'send', { wallet: a.wallet, source: a.account, destination: row.destination, amount: row.amountRaw, id: row.id });
   if (!hash.test(result.block)) throw unavailable();
-  const sent = await prisma.nanoWithdrawal.update({ where: { id: row.id }, data: { block: result.block } });
+  const sent = await prisma.nanoWithdrawal.update({ where: { id: row.id }, data: { block: result.block, status: 'BROADCAST' } });
   return confirm(a, sent);
 }
 
 export async function snapshot(a: Account) {
   await creditIncoming(a);
-  const pending = await prisma.nanoWithdrawal.findFirst({ where: { userId: a.userId, network: a.network, confirmed: false } });
-  if (pending && !pending.block) await broadcast(a, pending).catch(() => undefined); // tentará de novo na próxima consulta
-  else if (pending) await confirm(a, pending);
+  const pending = await prisma.nanoWithdrawal.findFirst({
+    where: { userId: a.userId, network: a.network, confirmed: false, status: { not: 'REJECTED' } },
+  });
+  if (pending && !pending.block && pending.payoutMode === 'HOT_WALLET' && !isColdWalletPayoutMode()) {
+    await broadcast(a, pending).catch(() => undefined); // tentará de novo na próxima consulta
+  } else if (pending?.block) {
+    await confirm(a, pending).catch(() => undefined);
+  }
   const [wallet, recent] = await Promise.all([
     prisma.wallet.findUnique({ where: { userId: a.userId } }),
-    prisma.nanoWithdrawal.findMany({ where: { userId: a.userId, network: a.network }, orderBy: { createdAt: 'desc' }, take: 10 }),
+    prisma.nanoWithdrawal.findMany({ where: { userId: a.userId, network: a.network }, orderBy: { createdAt: 'desc' }, take: 15 }),
   ]);
   return {
     address: a.account, network: a.network, ...await balances(a),
     realBalanceFormatted: formatCents(wallet?.realBalance ?? 0n),
     demoBalanceFormatted: formatCents(wallet?.demoBalance ?? 0n),
     mxcPerXno: formatCents(CENTS_PER_XNO),
+    payoutMode: isColdWalletPayoutMode() ? 'COLD_WALLET' : 'HOT_WALLET',
     withdrawals: recent.map(withdrawal),
   };
 }
@@ -238,20 +270,35 @@ export function formatXno(raw: string) {
   return display(raw);
 }
 
+async function assertValidNanoDestination(a: Account, destination: string) {
+  if (!address.test(destination)) throw new CashierError(400, 'Endereço Nano inválido.');
+  try {
+    if ((await rpc(a.rpcUrl, 'validate_account_number', { account: destination })).valid !== '1') {
+      throw new CashierError(400, 'Endereço Nano inválido.');
+    }
+  } catch (err) {
+    if (err instanceof CashierError) throw err;
+    if (!isColdWalletPayoutMode()) throw unavailable();
+  }
+}
+
 /**
- * Confere, sem debitar nada, se o saque passaria agora: endereço aceito pelo nó, mínimo, nenhum saque pendente
- * e saldo suficiente no nó e na carteira. Evita mandar código por e-mail para um saque que seria recusado.
- * A conferência definitiva continua em `requestWithdrawal`, dentro da transação.
+ * Confere, sem debitar nada, se o saque passaria agora: endereço válido, mínimo de 10 XNO, nenhum saque ativo em aberto
+ * e saldo suficiente (no modo Cold Wallet valida apenas o saldo interno da conta do jogador).
  */
 export async function precheckWithdrawal(a: Account, draft: WithdrawalDraft) {
-  if ((await rpc(a.rpcUrl, 'validate_account_number', { account: draft.destination })).valid !== '1')
-    throw new CashierError(400, 'Endereço Nano inválido.');
+  await assertValidNanoDestination(a, draft.destination);
   if (BigInt(draft.amount) < 10n * units) throw new CashierError(400, 'O saque mínimo é de 10 XNO.');
-  if (await prisma.nanoWithdrawal.findFirst({ where: { userId: a.userId, network: a.network, confirmed: false } }))
-    throw new CashierError(409, 'Aguarde a confirmação do saque anterior.');
-  const current = await balances(a);
-  if (BigInt(draft.amount) > (current.balance === '0' ? 0n : BigInt(amountRaw(current.balance))))
-    throw new CashierError(400, 'Saldo confirmado insuficiente.');
+  if (await prisma.nanoWithdrawal.findFirst({
+    where: { userId: a.userId, network: a.network, confirmed: false, status: { not: 'REJECTED' } },
+  })) {
+    throw new CashierError(409, 'Aguarde a auditoria ou confirmação do saque anterior.');
+  }
+  if (!isColdWalletPayoutMode()) {
+    const current = await balances(a);
+    if (BigInt(draft.amount) > (current.balance === '0' ? 0n : BigInt(amountRaw(current.balance))))
+      throw new CashierError(400, 'Saldo confirmado insuficiente.');
+  }
   const wallet = await prisma.wallet.findUnique({ where: { userId: a.userId } });
   const balanceKey = a.network === 'dev' ? 'demoBalance' : 'realBalance';
   if (!wallet || wallet[balanceKey] < centsFor(draft.amount, 'ceil'))
@@ -260,8 +307,8 @@ export async function precheckWithdrawal(a: Account, draft: WithdrawalDraft) {
 
 export async function requestWithdrawal(a: Account, input: Record<string, unknown>) {
   const { destination, requestId, amount } = parseWithdrawal(a, input);
-  if ((await rpc(a.rpcUrl, 'validate_account_number', { account: destination })).valid !== '1')
-    throw new CashierError(400, 'Endereço Nano inválido.');
+  await assertValidNanoDestination(a, destination);
+  const cold = isColdWalletPayoutMode();
   const row = await prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT "index" FROM "NanoAccount" WHERE "userId" = ${a.userId} AND network = ${a.network} FOR UPDATE`;
     const existing = await tx.nanoWithdrawal.findUnique({ where: { userId_network_requestId: { userId: a.userId, network: a.network, requestId } } });
@@ -271,11 +318,16 @@ export async function requestWithdrawal(a: Account, input: Record<string, unknow
       return existing;
     }
     if (BigInt(amount) < 10n * units) throw new CashierError(400, 'O saque mínimo é de 10 XNO.');
-    if (await tx.nanoWithdrawal.findFirst({ where: { userId: a.userId, network: a.network, confirmed: false } }))
-      throw new CashierError(409, 'Aguarde a confirmação do saque anterior.');
-    const current = await balances(a);
-    if (BigInt(amount) > (current.balance === '0' ? 0n : BigInt(amountRaw(current.balance))))
-      throw new CashierError(400, 'Saldo confirmado insuficiente.');
+    if (await tx.nanoWithdrawal.findFirst({
+      where: { userId: a.userId, network: a.network, confirmed: false, status: { not: 'REJECTED' } },
+    })) {
+      throw new CashierError(409, 'Aguarde a auditoria ou confirmação do saque anterior.');
+    }
+    if (!cold) {
+      const current = await balances(a);
+      if (BigInt(amount) > (current.balance === '0' ? 0n : BigInt(amountRaw(current.balance))))
+        throw new CashierError(400, 'Saldo confirmado insuficiente.');
+    }
     const debit = centsFor(amount, 'ceil');
     await WalletService.lockWallet(tx, a.userId);
     const wallet = await tx.wallet.findUnique({ where: { userId: a.userId } });
@@ -287,8 +339,21 @@ export async function requestWithdrawal(a: Account, input: Record<string, unknow
     await tx.creditLedger.create({
       data: { userId: a.userId, eventType: 'WITHDRAW_CRYPTO', amountDelta: -debit, balanceBefore: wallet[balanceKey], balanceAfter, mode: a.network === 'dev' ? 'DEMO' : 'REAL' },
     });
-    return tx.nanoWithdrawal.create({ data: { userId: a.userId, network: a.network, source: a.account, requestId, destination, amountRaw: amount } });
+    return tx.nanoWithdrawal.create({
+      data: {
+        userId: a.userId,
+        network: a.network,
+        source: a.account,
+        requestId,
+        destination,
+        amountRaw: amount,
+        debitedCents: debit,
+        status: cold ? 'PENDING_AUDIT' : 'PENDING',
+        payoutMode: cold ? 'COLD_WALLET' : 'HOT_WALLET',
+      },
+    });
   }, { timeout: 16000 });
+  if (cold || row.payoutMode === 'COLD_WALLET') return withdrawal(row);
   if (row.block) return withdrawal(await confirm(a, row));
   return withdrawal(await broadcast(a, row));
 }

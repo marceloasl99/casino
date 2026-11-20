@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useId, useMemo } from 'react';
+import { useI18n } from '../../lib/i18n/I18nProvider';
 
 export const WHEEL_VIEWBOX = 600;
 export const TRACK_RADIUS = 258;
@@ -130,6 +131,7 @@ export const RouletteWheel: React.FC<RouletteWheelProps> = React.memo(
     shadowRef,
     trailRef,
   }) => {
+    const { t } = useI18n();
     const uid = useId().replace(/:/g, '');
     const pal = STYLE_PALETTES[visualStyle];
     const sliceAngle = 360 / pockets.length;
@@ -313,7 +315,7 @@ export const RouletteWheel: React.FC<RouletteWheelProps> = React.memo(
         <div
           ref={wheelRef}
           className="roulette-rotor absolute inset-0 pointer-events-none"
-          aria-label={`Roda da roleta ${variant === 'american' ? 'americana' : 'europeia'}`}
+          aria-label={`${t.roulette.wheelAriaPrefix} (${t.roulette.variants[variant]})`}
         >
           <svg viewBox="0 0 600 600" className="w-full h-full">
             <defs>

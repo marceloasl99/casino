@@ -2,6 +2,8 @@ import { io, Socket } from 'socket.io-client';
 import { useCasinoStore, LiveRoundEvent } from './store';
 import { isOwnJackpot, usePulse } from './pulse';
 import { formatMxc } from './format';
+import { getClientLocale } from './i18n/client-locale';
+import { dictionaries } from './i18n/dictionaries';
 import sounds from './sound';
 
 let socket: Socket | null = null;
@@ -65,10 +67,12 @@ export function connectSocket(token: string | null): Socket | null {
     window.setTimeout(() => {
       if (isOwnJackpot()) return;
       sounds.playNotify();
+      const loc = getClientLocale();
+      const d = dictionaries[loc].storeToasts;
       useCasinoStore.getState().addToast({
         type: 'win',
-        title: 'O jackpot saiu',
-        message: `Um jogador levou ${formatMxc(data.playerPrizeCents)} nos caça-níqueis${data.mode === 'REAL' ? '' : ' (demo)'}.`,
+        title: d.jackpotTitle,
+        message: `${d.jackpotMsgPrefix} ${formatMxc(data.playerPrizeCents, false, loc)} ${d.jackpotMsgMiddle}${data.mode === 'REAL' ? '' : d.jackpotDemoTag}.`,
       });
     }, 2500);
   });
@@ -78,11 +82,16 @@ export function connectSocket(token: string | null): Socket | null {
     const prevReal = store.realBalance;
     store.setBalances(data.demoBalance, data.realBalance);
     if (data.realBalance > prevReal) {
-      const diff = ((data.realBalance - prevReal) / 100).toFixed(2);
+      const loc = getClientLocale();
+      const d = dictionaries[loc].storeToasts;
+      const diff = ((data.realBalance - prevReal) / 100).toLocaleString(loc === 'pt-BR' ? 'pt-BR' : 'en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
       store.addToast({
         type: 'success',
-        title: 'Saldo atualizado',
-        message: `+${diff} MXC no saldo real`,
+        title: d.balanceTitle,
+        message: `+${diff} ${d.balanceMsgSuffix}`,
       });
     }
   });

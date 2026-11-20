@@ -17,7 +17,7 @@ import { BankService } from '../bank/bank.service';
 import { getWinRates, updateWinRates, winRateSpecs } from '../../config/winRates';
 import { WalletService } from '../wallet/wallet.service';
 import {
-  accountFor, CENTS_PER_XNO, realBettingEnabled,
+  accountFor, CENTS_PER_XNO, realBettingEnabled, isColdWalletPayoutMode, coldWalletAddress, isValidNanoAddress,
   CashierError,
   configuredNetwork,
   isSimulatorEnabled,
@@ -25,6 +25,13 @@ import {
   simulateDeposit,
   snapshot,
 } from './cashier';
+import {
+  listCashouts,
+  buildDailyCashoutExport,
+  approveCashout,
+  rejectCashout,
+  importSettlement,
+} from './cashout-audit.service';
 
 const router = Router();
 
@@ -217,7 +224,8 @@ async function checkRpcHealth() {
 }
 
 async function buildFullState() {
-  const [rpcHealth, stats, users, deposits, withdrawals] = await Promise.all([
+  const activeNet = configuredNetwork() ?? 'live';
+  const [rpcHealth, stats, users, deposits, withdrawals, pendingAuditCashoutsCount] = await Promise.all([
     checkRpcHealth(),
     AdminService.getSystemStats(),
     prisma.user.findMany({
@@ -229,20 +237,23 @@ async function buildFullState() {
         role: true,
         createdAt: true,
         wallets: { select: { demoBalance: true, realBalance: true } },
-        nanoAccounts: { where: { network: configuredNetwork() ?? 'live' }, select: { index: true, network: true, address: true } },
+        nanoAccounts: { where: { network: activeNet }, select: { index: true, network: true, address: true } },
       },
     }),
     prisma.nanoDeposit.findMany({
-      where: { network: configuredNetwork() ?? 'live' },
+      where: { network: activeNet },
       take: 25,
       orderBy: { createdAt: 'desc' },
       include: { user: { select: { username: true } } },
     }),
     prisma.nanoWithdrawal.findMany({
-      where: { network: configuredNetwork() ?? 'live' },
+      where: { network: activeNet },
       take: 25,
       orderBy: { createdAt: 'desc' },
       include: { account: { select: { user: { select: { username: true } } } } },
+    }),
+    prisma.nanoWithdrawal.count({
+      where: { network: activeNet, confirmed: false, status: { in: ['PENDING_AUDIT', 'PENDING'] } },
     }),
   ]);
 
@@ -258,9 +269,11 @@ async function buildFullState() {
       allowHttpLive: process.env.NANO_ALLOW_HTTP_LIVE === 'true',
       liveDefaultRpc: LIVE_DEFAULT_RPC,
       savedLiveWalletId: readSavedLiveWalletId(),
+      cashoutMode: isColdWalletPayoutMode() ? 'cold_wallet' : 'hot_wallet',
+      coldWalletAddress: coldWalletAddress(),
     },
     rpcHealth,
-    stats,
+    stats: { ...stats, pendingAuditCashoutsCount },
     users: users.map((u) => ({
       id: u.id,
       username: u.username,
@@ -289,7 +302,9 @@ async function buildFullState() {
       amountXno: formatRawXno(w.amountRaw),
       block: w.block,
       confirmed: w.confirmed,
-      status: w.confirmed ? 'CONFIRMED' : w.block ? 'BROADCAST' : 'PENDING',
+      payoutMode: w.payoutMode || 'COLD_WALLET',
+      rejectedReason: w.rejectedReason || null,
+      status: w.status && w.status !== 'PENDING' ? w.status : (w.confirmed ? 'CONFIRMED' : w.block ? 'BROADCAST' : 'PENDING_AUDIT'),
       createdAt: w.createdAt,
     })),
   };
@@ -677,6 +692,107 @@ router.post('/reset-dev-accounts', async (req: Request, res: Response) => {
     return res.json({ removed });
   } catch (error) {
     return handleError(res, error, 500);
+  }
+});
+
+// ── Auditoria diária de cashouts e Cold Wallet offline ──
+router.get('/cashouts', async (req: Request, res: Response) => {
+  try {
+    const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+    const date = typeof req.query.date === 'string' ? req.query.date : undefined;
+    const cashouts = await listCashouts({ status, date });
+    return res.json({ cashouts });
+  } catch (error) {
+    return handleError(res, error, 500);
+  }
+});
+
+router.get('/cashouts/export', async (req: Request, res: Response) => {
+  try {
+    const date = typeof req.query.date === 'string' ? req.query.date : undefined;
+    const includeAllPending = req.query.pendingOnly === '1' || req.query.pendingOnly === 'true' || !date;
+    const payload = await buildDailyCashoutExport({
+      date,
+      includeAllPending,
+      actor: adminActor(req),
+    });
+    await recordAdminAction(req, 'CASHOUT_BATCH_EXPORTED', null, {
+      batchId: payload.batchId,
+      items: payload.summary.totalItems,
+      totalXno: payload.summary.totalAmountXno,
+    });
+    if (req.query.download === '1') {
+      const tag = date || new Date().toISOString().slice(0, 10);
+      res.set('Content-Disposition', `attachment; filename="cashouts-${tag}.json"`);
+    }
+    return res.json(payload);
+  } catch (error) {
+    return handleError(res, error, 500);
+  }
+});
+
+router.post('/cashouts/:id/approve', async (req: Request, res: Response) => {
+  try {
+    const txHash = String(req.body?.txHash || '').trim();
+    const note = typeof req.body?.note === 'string' ? req.body.note : undefined;
+    const out = await approveCashout({
+      withdrawalId: req.params.id,
+      txHash,
+      note,
+      actor: adminActor(req),
+      req,
+    });
+    return res.json(out);
+  } catch (error) {
+    return handleError(res, error, 400);
+  }
+});
+
+router.post('/cashouts/:id/reject', async (req: Request, res: Response) => {
+  try {
+    const reason = String(req.body?.reason || '').trim();
+    const out = await rejectCashout({
+      withdrawalId: req.params.id,
+      reason,
+      actor: adminActor(req),
+      req,
+    });
+    return res.json(out);
+  } catch (error) {
+    return handleError(res, error, 400);
+  }
+});
+
+router.post('/cashouts/import-settlement', async (req: Request, res: Response) => {
+  try {
+    const out = await importSettlement({
+      payload: req.body,
+      actor: adminActor(req),
+      req,
+    });
+    return res.json(out);
+  } catch (error) {
+    return handleError(res, error, 400);
+  }
+});
+
+router.post('/cold-wallet-config', async (req: Request, res: Response) => {
+  try {
+    const mode = req.body?.cashoutMode === 'hot_wallet' ? 'hot_wallet' : 'cold_wallet';
+    const coldAddr = typeof req.body?.coldWalletAddress === 'string' ? req.body.coldWalletAddress.trim() : '';
+    if (coldAddr && !isValidNanoAddress(coldAddr)) {
+      return res.status(400).json({ error: 'Endereço Cold Wallet Nano inválido.' });
+    }
+    process.env.NANO_CASHOUT_MODE = mode;
+    persistEnvKey('NANO_CASHOUT_MODE', mode);
+    if (coldAddr) {
+      process.env.NANO_COLD_WALLET_ADDRESS = coldAddr;
+      persistEnvKey('NANO_COLD_WALLET_ADDRESS', coldAddr);
+    }
+    await recordAdminAction(req, 'COLD_WALLET_CONFIG_UPDATED', null, { mode, hasAddress: Boolean(coldAddr) });
+    return res.json(await buildFullState());
+  } catch (error) {
+    return handleError(res, error, 400);
   }
 });
 

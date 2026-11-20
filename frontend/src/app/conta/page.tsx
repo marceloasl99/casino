@@ -7,6 +7,7 @@ import { BadgeCheck, MailWarning, MailX } from 'lucide-react';
 import apiRequest, { ApiError } from '../../lib/api';
 import { useCasinoStore, type UserProfile } from '../../lib/store';
 import { useCountdown } from '../../lib/useCountdown';
+import { useI18n } from '../../lib/i18n/I18nProvider';
 import CodeInput from '../../components/ui/CodeInput';
 
 interface Issued {
@@ -16,18 +17,16 @@ interface Issued {
   delivery: 'email' | 'outbox';
 }
 
-const day = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' });
-const moment = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-const reason = (error: unknown) => (error instanceof ApiError ? error.message : 'Não foi possível conectar. Tente de novo.');
 const saveUser = (user: UserProfile) => useCasinoStore.setState((state) => ({ user: { ...state.user, ...user } }));
 
 function OutboxHint({ issued }: { issued: Issued | null }) {
+  const { t } = useI18n();
   if (issued?.delivery !== 'outbox') return null;
-  return <p className="account-note">Este ambiente não envia e-mails. O código está na caixa de saída do painel de gestão.</p>;
+  return <p className="account-note">{t.account.outboxHint}</p>;
 }
 
-/** E-mail da conta: confirmar com o código, reenviar, cadastrar ou trocar o endereço. */
 function EmailSection({ user, token }: { user: UserProfile; token: string }) {
+  const { t } = useI18n();
   const [editing, setEditing] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -40,6 +39,7 @@ function EmailSection({ user, token }: { user: UserProfile; token: string }) {
   const changing = Boolean(user.pendingEmail);
   const awaiting = changing || (Boolean(user.email) && !user.emailVerified);
   const target = user.pendingEmail || user.email || '';
+  const reason = (failure: unknown) => (failure instanceof ApiError ? failure.message : t.common.connectError);
 
   async function run(action: () => Promise<void>) {
     if (busy) return;
@@ -61,14 +61,14 @@ function EmailSection({ user, token }: { user: UserProfile; token: string }) {
     saveUser(result.user);
     setCode('');
     setIssued(null);
-    setDone('E-mail confirmado. O caixa está liberado.');
+    setDone(t.account.emailConfirmedMsg);
   });
 
   const sendAgain = () => run(async () => {
     const result = await apiRequest<Issued>('/auth/email/send-code', { method: 'POST' }, token);
     setIssued(result);
     resend.start(result.resendInSeconds);
-    setDone(`Código novo enviado para ${result.sentTo}.`);
+    setDone(`${t.account.newCodeSentPrefix} ${result.sentTo}.`);
   });
 
   const requestChange = () => run(async () => {
@@ -79,7 +79,7 @@ function EmailSection({ user, token }: { user: UserProfile; token: string }) {
     setEditing(false);
     setPassword('');
     setCode('');
-    setDone(`Enviamos um código para ${result.sentTo}.`);
+    setDone(`${t.account.newCodeSentPrefix} ${result.sentTo}.`);
   });
 
   const cancelChange = () => run(async () => {
@@ -92,67 +92,67 @@ function EmailSection({ user, token }: { user: UserProfile; token: string }) {
   return (
     <section className="account-card" aria-labelledby="account-email">
       <div className="account-card-head">
-        <h2 id="account-email">E-mail</h2>
+        <h2 id="account-email">{t.account.emailHeading}</h2>
         {user.emailVerified && !changing
-          ? <span className="account-chip" data-state="ok"><BadgeCheck size={15} aria-hidden="true" /> Confirmado</span>
+          ? <span className="account-chip" data-state="ok"><BadgeCheck size={15} aria-hidden="true" /> {t.account.statusVerified}</span>
           : user.email || changing
-            ? <span className="account-chip" data-state="wait"><MailWarning size={15} aria-hidden="true" /> Aguardando confirmação</span>
-            : <span className="account-chip" data-state="none"><MailX size={15} aria-hidden="true" /> Sem e-mail</span>}
+            ? <span className="account-chip" data-state="wait"><MailWarning size={15} aria-hidden="true" /> {t.account.statusPending}</span>
+            : <span className="account-chip" data-state="none"><MailX size={15} aria-hidden="true" /> {t.account.statusMissing}</span>}
       </div>
 
       {user.email
         ? <p className="account-value">{user.email}</p>
-        : <p className="account-text">Esta conta foi criada antes do cadastro com e-mail. Cadastre um endereço para usar o caixa e recuperar a senha.</p>}
+        : <p className="account-text">{t.account.missingEmailCopy}</p>}
       {user.emailVerified && !changing && !editing && (
-        <p className="account-text">Os códigos de saque e de recuperação de senha chegam neste endereço.</p>
+        <p className="account-text">{t.account.verifiedEmailCopy}</p>
       )}
 
       {awaiting && !editing && (
         <form className="account-form" onSubmit={(event) => { event.preventDefault(); void confirm(); }}>
           <label htmlFor="email-code">
-            {changing ? `Código enviado para ${target}` : 'Código de 6 números enviado para o seu e-mail'}
+            {changing ? `${t.account.codeSentToPrefix} ${target}` : t.account.codeInputLabel}
           </label>
           <CodeInput value={code} onChange={setCode} disabled={busy} />
           <OutboxHint issued={issued} />
           <div className="account-actions">
             <button type="submit" className="account-primary focus-ring" disabled={busy || code.length !== 6}>
-              {busy ? 'Conferindo…' : 'Confirmar e-mail'}
+              {busy ? t.account.confirmingBtn : t.account.confirmEmailBtn}
             </button>
             {!changing && (
               <button type="button" className="account-quiet focus-ring" disabled={busy || resend.left > 0} onClick={sendAgain}>
-                {resend.left > 0 ? `Reenviar em ${resend.left} s` : 'Reenviar código'}
+                {resend.left > 0 ? `${t.account.resendIn} ${resend.left} s` : t.account.resendCode}
               </button>
             )}
             {changing
-              ? <button type="button" className="account-quiet focus-ring" disabled={busy} onClick={cancelChange}>Cancelar a troca</button>
-              : <button type="button" className="account-quiet focus-ring" disabled={busy} onClick={() => { setEditing(true); setEmail(user.email ?? ''); setError(''); }}>Corrigir o endereço</button>}
+              ? <button type="button" className="account-quiet focus-ring" disabled={busy} onClick={cancelChange}>{t.account.cancelChange}</button>
+              : <button type="button" className="account-quiet focus-ring" disabled={busy} onClick={() => { setEditing(true); setEmail(user.email ?? ''); setError(''); }}>{t.account.fixEmail}</button>}
           </div>
         </form>
       )}
 
       {(editing || (!user.email && !changing)) && (
         <form className="account-form" onSubmit={(event) => { event.preventDefault(); void requestChange(); }}>
-          <label htmlFor="new-email">{user.email ? 'Novo e-mail' : 'Seu e-mail'}</label>
+          <label htmlFor="new-email">{user.email ? t.account.newEmailLabel : t.account.yourEmailLabel}</label>
           <input id="new-email" className="account-input focus-ring" type="email" autoComplete="email" required
             value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy} />
           {user.hasPassword !== false && (
             <>
-              <label htmlFor="email-password">Senha atual</label>
+              <label htmlFor="email-password">{t.account.currentPassLabel}</label>
               <input id="email-password" className="account-input focus-ring" type="password" autoComplete="current-password" required
                 value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy} />
             </>
           )}
-          <p className="account-note">Enviamos um código para o endereço informado. Ele só passa a valer depois de confirmado.</p>
+          <p className="account-note">{t.account.emailChangeNote}</p>
           <div className="account-actions">
-            <button type="submit" className="account-primary focus-ring" disabled={busy}>{busy ? 'Enviando…' : 'Enviar código'}</button>
-            {editing && <button type="button" className="account-quiet focus-ring" disabled={busy} onClick={() => { setEditing(false); setError(''); }}>Voltar</button>}
+            <button type="submit" className="account-primary focus-ring" disabled={busy}>{busy ? t.account.sendingBtn : t.account.sendCodeBtn}</button>
+            {editing && <button type="button" className="account-quiet focus-ring" disabled={busy} onClick={() => { setEditing(false); setError(''); }}>{t.common.back}</button>}
           </div>
         </form>
       )}
 
       {user.emailVerified && !changing && !editing && (
         <div className="account-actions">
-          <button type="button" className="account-quiet focus-ring" onClick={() => { setEditing(true); setEmail(''); setDone(''); setError(''); }}>Trocar e-mail</button>
+          <button type="button" className="account-quiet focus-ring" onClick={() => { setEditing(true); setEmail(''); setDone(''); setError(''); }}>{t.account.changeEmailBtn}</button>
         </div>
       )}
 
@@ -163,18 +163,20 @@ function EmailSection({ user, token }: { user: UserProfile; token: string }) {
 }
 
 function PasswordSection({ user, token }: { user: UserProfile; token: string }) {
+  const { t } = useI18n();
   const setAuth = useCasinoStore((state) => state.setAuth);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
+  const reason = (failure: unknown) => (failure instanceof ApiError ? failure.message : t.common.connectError);
 
   if (user.hasPassword === false) {
     return (
       <section className="account-card" aria-labelledby="account-password">
-        <div className="account-card-head"><h2 id="account-password">Senha</h2></div>
-        <p className="account-text">Esta conta entra pela carteira Web3 e não tem senha própria.</p>
+        <div className="account-card-head"><h2 id="account-password">{t.account.passwordHeading}</h2></div>
+        <p className="account-text">{t.account.web3NoPassword}</p>
       </section>
     );
   }
@@ -190,7 +192,7 @@ function PasswordSection({ user, token }: { user: UserProfile; token: string }) 
       setAuth(result.token, result.user);
       setCurrent('');
       setNext('');
-      setDone('Senha alterada. As outras sessões foram encerradas.');
+      setDone(t.account.passwordUpdatedMsg);
     } catch (failure) {
       setError(reason(failure));
     } finally {
@@ -200,17 +202,17 @@ function PasswordSection({ user, token }: { user: UserProfile; token: string }) 
 
   return (
     <section className="account-card" aria-labelledby="account-password">
-      <div className="account-card-head"><h2 id="account-password">Senha</h2></div>
+      <div className="account-card-head"><h2 id="account-password">{t.account.passwordHeading}</h2></div>
       <form className="account-form" onSubmit={submit}>
-        <label htmlFor="current-password">Senha atual</label>
+        <label htmlFor="current-password">{t.account.currentPassLabel}</label>
         <input id="current-password" className="account-input focus-ring" type="password" autoComplete="current-password" required
           value={current} onChange={(event) => setCurrent(event.target.value)} disabled={busy} />
-        <label htmlFor="next-password">Nova senha</label>
+        <label htmlFor="next-password">{t.account.newPasswordLabel}</label>
         <input id="next-password" className="account-input focus-ring" type="password" autoComplete="new-password" required minLength={8}
           aria-describedby="next-password-hint" value={next} onChange={(event) => setNext(event.target.value)} disabled={busy} />
-        <p id="next-password-hint" className="account-note">Pelo menos 8 caracteres. Ao trocar, as outras sessões abertas são encerradas.</p>
+        <p id="next-password-hint" className="account-note">{t.account.passwordHint}</p>
         <div className="account-actions">
-          <button type="submit" className="account-primary focus-ring" disabled={busy}>{busy ? 'Trocando…' : 'Trocar senha'}</button>
+          <button type="submit" className="account-primary focus-ring" disabled={busy}>{busy ? t.account.changingPasswordBtn : t.account.changePasswordBtn}</button>
         </div>
       </form>
       {error && <p role="alert" className="account-error">{error}</p>}
@@ -220,12 +222,14 @@ function PasswordSection({ user, token }: { user: UserProfile; token: string }) 
 }
 
 function SessionSection({ token }: { token: string }) {
+  const { t } = useI18n();
   const router = useRouter();
   const setAuth = useCasinoStore((state) => state.setAuth);
   const logout = useCasinoStore((state) => state.logout);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
+  const reason = (failure: unknown) => (failure instanceof ApiError ? failure.message : t.common.connectError);
 
   async function revoke() {
     if (busy) return;
@@ -235,7 +239,7 @@ function SessionSection({ token }: { token: string }) {
     try {
       const result = await apiRequest('/auth/sessions/revoke', { method: 'POST' }, token);
       setAuth(result.token, result.user);
-      setDone('As outras sessões foram encerradas. Esta continua aberta.');
+      setDone(t.account.othersRevokedMsg);
     } catch (failure) {
       setError(reason(failure));
     } finally {
@@ -245,11 +249,11 @@ function SessionSection({ token }: { token: string }) {
 
   return (
     <section className="account-card" aria-labelledby="account-sessions">
-      <div className="account-card-head"><h2 id="account-sessions">Sessões</h2></div>
-      <p className="account-text">Se você entrou em um aparelho que não usa mais, encerre as outras sessões. Quem estiver nelas precisa entrar de novo.</p>
+      <div className="account-card-head"><h2 id="account-sessions">{t.account.sessionsHeading}</h2></div>
+      <p className="account-text">{t.account.sessionsCopy}</p>
       <div className="account-actions">
-        <button type="button" className="account-quiet focus-ring" disabled={busy} onClick={revoke}>{busy ? 'Encerrando…' : 'Encerrar as outras sessões'}</button>
-        <button type="button" className="account-danger focus-ring" onClick={() => { logout(); router.push('/lobby'); }}>Sair desta conta</button>
+        <button type="button" className="account-quiet focus-ring" disabled={busy} onClick={revoke}>{busy ? t.account.revokingOthersBtn : t.account.revokeOthersBtn}</button>
+        <button type="button" className="account-danger focus-ring" onClick={() => { logout(); router.push('/lobby'); }}>{t.account.logoutBtn}</button>
       </div>
       {error && <p role="alert" className="account-error">{error}</p>}
       {done && <p role="status" className="account-done">{done}</p>}
@@ -258,35 +262,41 @@ function SessionSection({ token }: { token: string }) {
 }
 
 export default function AccountPage() {
+  const { t, formatDate, formatDateTime } = useI18n();
   const token = useCasinoStore((state) => state.token);
   const user = useCasinoStore((state) => state.user);
 
   return (
     <section className="mx-auto max-w-3xl space-y-4">
       <header className="club-page-title">
-        <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">Minha conta</h1>
-        <p className="mt-1 max-w-xl text-sm text-[#c5d3ca]">Seus dados de acesso, o e-mail que recebe os códigos e a segurança da conta.</p>
+        <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">{t.account.title}</h1>
+        <p className="mt-1 max-w-xl text-sm text-[#c5d3ca]">{t.account.subtitle}</p>
       </header>
 
       {!token && (
-        <Link href="/login?next=/conta" className="focus-ring inline-flex min-h-11 items-center font-semibold text-[#7afaa1]">Entre para ver sua conta</Link>
+        <Link href="/login?next=/conta" className="focus-ring inline-flex min-h-11 items-center font-semibold text-[#7afaa1]">{t.account.signInPrompt}</Link>
       )}
-      {token && !user && <p role="status" className="account-text">Carregando sua conta…</p>}
+      {token && !user && <p role="status" className="account-text">{t.account.loadingAccount}</p>}
 
       {token && user && (
         <>
           <section className="account-card" aria-labelledby="account-id">
             <div className="account-card-head">
-              <h2 id="account-id">Identificação</h2>
-              {user.role === 'ADMIN' && <a href="/admin.html" className="account-chip focus-ring" data-state="ok">Administração</a>}
+              <h2 id="account-id">{t.account.idHeading}</h2>
+              {user.role === 'ADMIN' && (
+                <div className="flex items-center gap-2">
+                  <a href="/admin.html" className="account-chip focus-ring" data-state="ok">{t.shell.adminPanel}</a>
+                  <a href="/admin2.html" className="account-chip focus-ring" data-state="ok">{t.shell.adminPanel2}</a>
+                </div>
+              )}
             </div>
             <dl className="account-facts">
-              <div><dt>Usuário</dt><dd translate="no">{user.username}</dd></div>
-              {user.createdAt && <div><dt>Conta criada em</dt><dd>{day.format(new Date(user.createdAt))}</dd></div>}
-              {user.lastLoginAt && <div><dt>Último acesso</dt><dd>{moment.format(new Date(user.lastLoginAt))}</dd></div>}
+              <div><dt>{t.account.usernameLabel}</dt><dd translate="no">{user.username}</dd></div>
+              {user.createdAt && <div><dt>{t.account.createdLabel}</dt><dd>{formatDate(user.createdAt)}</dd></div>}
+              {user.lastLoginAt && <div><dt>{t.account.lastLoginLabel}</dt><dd>{formatDateTime(user.lastLoginAt)}</dd></div>}
               <div>
-                <dt>Caixa</dt>
-                <dd>{user.emailVerified ? <Link href="/wallet" className="account-link focus-ring">Liberado, abrir carteira</Link> : 'Fechado até o e-mail ser confirmado'}</dd>
+                <dt>{t.account.cashierLabel}</dt>
+                <dd>{user.emailVerified ? <Link href="/wallet" className="account-link focus-ring">{t.account.cashierUnlocked}</Link> : t.account.cashierLocked}</dd>
               </div>
             </dl>
           </section>

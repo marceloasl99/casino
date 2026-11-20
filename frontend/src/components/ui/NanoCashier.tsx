@@ -1,17 +1,32 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ShieldCheck } from 'lucide-react';
 import apiRequest, { ApiError } from '../../lib/api';
 import { useCasinoStore } from '../../lib/store';
 import { useCountdown } from '../../lib/useCountdown';
+import { useI18n } from '../../lib/i18n/I18nProvider';
 import CodeInput from './CodeInput';
 
-type Order = { requestId: string; amount: string; destination: string; status: string; block?: string };
-/** Resposta do servidor ao enviar o código de saque para o e-mail da conta. */
+type Order = {
+  requestId: string;
+  amount: string;
+  destination: string;
+  status: string;
+  block?: string;
+  payoutMode?: string;
+  rejectedReason?: string | null;
+  createdAt?: string;
+  auditedAt?: string | null;
+};
+
 type Issued = { sentTo: string; expiresInSeconds: number; resendInSeconds: number; delivery: 'email' | 'outbox' };
+
 type Account = {
   network: string;
+  payoutMode?: 'COLD_WALLET' | 'HOT_WALLET';
+  processingWindowHours?: number;
   address: string;
   balance: string;
   receivable: string;
@@ -26,17 +41,8 @@ const actionClass =
 const fieldClass =
   'focus-ring mt-1 min-h-11 w-full rounded-lg border border-emerald-800 bg-black/80 px-3.5 text-center font-mono text-sm text-white placeholder:text-neutral-600';
 
-/** Taxa fixa: 1 XNO = 1000 MXC = 100000 centavos */
 const MXC_PER_XNO = 1000;
 
-/** Converte centavos MXC → XNO (string formatada, ex: "1.235,500 XNO") */
-function mxcCentsToXno(cents: number): string {
-  if (!cents || cents <= 0) return '0 XNO';
-  const xno = cents / (MXC_PER_XNO * 100);
-  return xno.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 6 }) + ' XNO';
-}
-
-/** Converte string XNO → centavos MXC */
 function xnoToCents(xnoStr: string): number | null {
   const v = parseFloat(xnoStr.replace(',', '.'));
   if (isNaN(v) || v <= 0) return null;
@@ -47,6 +53,7 @@ export default function NanoCashier({ token }: { token: string }) {
   const fetchWallet = useCasinoStore((s) => s.fetchWallet);
   const realBalance = useCasinoStore((s) => s.realBalance);
   const demoBalance = useCasinoStore((s) => s.demoBalance);
+  const { t, formatNumber } = useI18n();
   const [network, setNetwork] = useState('');
   const [simulator, setSimulator] = useState(false);
   const [account, setAccount] = useState<Account>();
@@ -56,11 +63,18 @@ export default function NanoCashier({ token }: { token: string }) {
   const [destination, setDestination] = useState('');
   const [review, setReview] = useState<Order>();
   const [copied, setCopied] = useState(false);
-  // O caixa só abre com o e-mail confirmado, e cada saque novo pede um código enviado para ele.
   const [emailVerified, setEmailVerified] = useState(true);
   const [codeStep, setCodeStep] = useState<Issued | null>(null);
   const [code, setCode] = useState('');
   const resend = useCountdown();
+  const fetchErrorRef = useRef(t.wallet.fetchError);
+  fetchErrorRef.current = t.wallet.fetchError;
+
+  const mxcCentsToXno = (cents: number): string => {
+    if (!cents || cents <= 0) return '0 XNO';
+    const xno = cents / (MXC_PER_XNO * 100);
+    return `${formatNumber(xno, { minimumFractionDigits: 3, maximumFractionDigits: 6 })} XNO`;
+  };
 
   const post = (path: string, data = {}) =>
     apiRequest('/wallet/nano/' + path, { method: 'POST', body: JSON.stringify({ ...data, network }) }, token);
@@ -88,7 +102,7 @@ export default function NanoCashier({ token }: { token: string }) {
               await fetchWallet();
             }
           } catch (e) {
-            if (current) setError(e instanceof Error ? e.message : 'Falha ao consultar a carteira.');
+            if (current) setError(e instanceof Error ? e.message : fetchErrorRef.current);
           } finally {
             if (current) setBusy(false);
           }
@@ -107,7 +121,7 @@ export default function NanoCashier({ token }: { token: string }) {
       setAccount(await post(receive ? 'receive' : 'account'));
       await fetchWallet();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Falha ao consultar a carteira.');
+      setError(e instanceof Error ? e.message : t.wallet.fetchError);
     } finally {
       setBusy(false);
     }
@@ -120,13 +134,12 @@ export default function NanoCashier({ token }: { token: string }) {
       setAccount(await post('simulate-deposit', { amount: '10' }));
       await fetchWallet();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Falha ao simular depósito.');
+      setError(e instanceof Error ? e.message : t.wallet.simulateError);
     } finally {
       setBusy(false);
     }
   }
 
-  /** Pede ao servidor o código de autorização deste saque, enviado ao e-mail da conta. */
   async function requestCode(order: Order) {
     setBusy(true);
     setError('');
@@ -136,14 +149,13 @@ export default function NanoCashier({ token }: { token: string }) {
       setCode('');
       resend.start(issued.resendInSeconds);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Não foi possível enviar o código.');
+      setError(e instanceof Error ? e.message : t.wallet.codeError);
       if (e instanceof ApiError && typeof e.data.retryInSeconds === 'number') resend.start(e.data.retryInSeconds);
     } finally {
       setBusy(false);
     }
   }
 
-  /** Cria o saque com o código do e-mail. Sem código, só retoma um saque que já existe no servidor. */
   async function send(order: Order, emailCode?: string) {
     setBusy(true);
     setError('');
@@ -157,9 +169,8 @@ export default function NanoCashier({ token }: { token: string }) {
       setAmount('');
       setDestination('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Atualize a situação do saque.');
+      setError(e instanceof Error ? e.message : t.wallet.withdrawUpdateError);
       setCode('');
-      // Um erro de digitação mantém o código valendo; qualquer outra falha pede um código novo.
       const typo = e instanceof ApiError && (e.data.code === 'CODE_WRONG' || e.data.code === 'CODE_FORMAT');
       if (!typo) setCodeStep(null);
       try {
@@ -177,57 +188,64 @@ export default function NanoCashier({ token }: { token: string }) {
   if (!emailVerified) {
     return (
       <section className="space-y-3 rounded-2xl border border-emerald-800 bg-[#0a1510] p-5 text-center">
-        <h2 className="text-lg font-bold text-white">Caixa fechado até a confirmação do e-mail</h2>
+        <h2 className="text-lg font-bold text-white">{t.wallet.emailLockedTitle}</h2>
         <p className="mx-auto max-w-md text-sm text-[#c5d3ca]">
-          Depósitos e saques em XNO abrem assim que o e-mail da conta for confirmado. É por ele que chegam os códigos que autorizam cada saque.
+          {t.wallet.emailLockedDesc}
         </p>
         <div className="flex justify-center pt-1">
-          <Link href="/conta" className={actionClass}>Confirmar e-mail em Minha conta</Link>
+          <Link href="/conta" className={actionClass}>{t.wallet.confirmEmailCta}</Link>
         </div>
       </section>
     );
   }
-  const pending = account?.withdrawals.find((item) => item.status !== 'CONFIRMED');
+
+  const pendingHot = account?.withdrawals.find((item) => item.status === 'PENDING' || item.status === 'BROADCAST');
+  const pendingAudit = account?.withdrawals.find((item) => item.status === 'PENDING_AUDIT');
   const isLive = network !== 'dev';
   const mxcBalance = isLive ? realBalance : demoBalance;
   const withdrawMxcCost = xnoToCents(amount);
+
+  const statusLabels: Record<string, string> = {
+    CONFIRMED: t.wallet.statusConfirmed,
+    PENDING_AUDIT: t.wallet.statusPendingAudit,
+    BROADCAST: t.wallet.statusBroadcast,
+    PENDING: t.wallet.statusPending,
+    REJECTED: t.wallet.statusRejected,
+  };
 
   return (
     <section className="space-y-4 rounded-2xl border border-emerald-800 bg-[#0a1510] p-5">
       <div className="text-center space-y-1">
         <h2 className="text-lg font-bold text-white">
-          Carteira Nano · <span className="text-[#7afaa1]">{isLive ? 'Rede Mainnet (XNO)' : 'Rede de Testes'}</span>
+          {t.wallet.nanoTitle} · <span className="text-[#7afaa1]">{isLive ? t.wallet.mainnet : t.wallet.testnet}</span>
         </h2>
-        <p className="text-xs text-[#abbeb3]">Taxa de rede zero (0 XNO) · Transações quase instantâneas</p>
+        <p className="text-xs text-[#abbeb3]">{t.wallet.zeroFeeBadge}</p>
       </div>
 
       {!account ? (
         <div className="flex justify-center pt-2">
           <button className={actionClass} disabled={busy} onClick={() => refresh()}>
-            {busy ? 'Carregando…' : 'Abrir carteira Nano'}
+            {busy ? t.common.loading : t.wallet.openNanoBtn}
           </button>
         </div>
       ) : (
         <>
-          {/* Grid de Saldos Centralizados */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Saldo na blockchain */}
             <div className="rounded-xl border border-emerald-900/80 bg-[#071009] p-4 text-center space-y-1.5">
               <p className="text-xs uppercase tracking-wider text-[#6b8c7a] font-semibold">
-                Saldo Nano confirmado (blockchain)
+                {t.wallet.chainBalanceLabel}
               </p>
               <p className="break-all text-2xl sm:text-3xl font-bold tabular-nums text-[#7afaa1]">
                 {account.balance} <span className="text-sm font-sans font-medium text-emerald-400">XNO</span>
               </p>
               <p className="text-xs text-[#abbeb3] tabular-nums font-mono">
-                ≈ {(Number(account.balance || '0') * MXC_PER_XNO).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXC
+                ≈ {formatNumber(Number(account.balance || '0') * MXC_PER_XNO, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXC
               </p>
             </div>
 
-            {/* Saldo em MXC */}
             <div className="rounded-xl border border-emerald-900/80 bg-[#071009] p-4 text-center space-y-1.5">
               <p className="text-xs uppercase tracking-wider text-[#6b8c7a] font-semibold">
-                Saldo {isLive ? 'real' : 'de teste'} em MXC
+                {isLive ? t.wallet.mxcBalanceLabelReal : t.wallet.mxcBalanceLabelDemo}
               </p>
               <p className="break-all text-2xl sm:text-3xl font-bold tabular-nums text-white">
                 {isLive ? account.realBalanceFormatted : account.demoBalanceFormatted}{' '}
@@ -241,10 +259,9 @@ export default function NanoCashier({ token }: { token: string }) {
             </div>
           </div>
 
-          {/* Endereço para Depósito Centralizado */}
           <div className="rounded-xl border border-emerald-800/80 bg-[#071009] p-4 text-center space-y-3">
             <p className="text-xs uppercase tracking-wider text-[#6b8c7a] font-semibold">
-              Endereço para depósito na rede {isLive ? 'Nano (XNO)' : 'Nano de testes'}
+              {isLive ? t.wallet.depositAddressLabelLive : t.wallet.depositAddressLabelDev}
             </p>
             <div className="rounded-lg border border-emerald-900/80 bg-black/60 p-3.5">
               <p className="font-mono text-xs sm:text-sm text-[#7afaa1] break-all select-all text-center leading-relaxed">
@@ -261,42 +278,30 @@ export default function NanoCashier({ token }: { token: string }) {
                 }}
                 className="focus-ring inline-flex items-center gap-1.5 rounded-lg border border-emerald-700 bg-emerald-950/80 px-4 py-2 text-xs font-semibold text-[#7afaa1] hover:bg-emerald-900/60 transition-colors"
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
                   <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
                 </svg>
-                {copied ? '✓ Endereço copiado!' : 'Copiar endereço'}
+                {copied ? t.wallet.addressCopied : t.wallet.copyAddress}
               </button>
             </div>
           </div>
 
-          {/* Bloco de Recebimento Centralizado */}
           <div className="rounded-xl border border-emerald-950 bg-[#071009] p-3.5 text-center space-y-2">
             <p className="text-xs uppercase tracking-wider text-[#6b8c7a] font-semibold">
-              Blocos pendentes na rede
+              {t.wallet.pendingBlocksLabel}
             </p>
             <p className="text-sm text-white">
-              A receber: <strong className="text-[#7afaa1] font-mono">{account.receivable} XNO</strong>
+              {t.wallet.receivableLabel} <strong className="text-[#7afaa1] font-mono">{account.receivable} XNO</strong>
               {Number(account.receivable || '0') > 0 && (
                 <span className="ml-1.5 text-xs text-[#abbeb3] font-mono">
-                  (≈ {(Number(account.receivable) * MXC_PER_XNO).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}{' '}
-                  MXC)
+                  (≈ {formatNumber(Number(account.receivable) * MXC_PER_XNO, { minimumFractionDigits: 2 })} MXC)
                 </span>
               )}
             </p>
             <div className="flex flex-wrap justify-center gap-2 pt-1">
               <button disabled={busy} className={actionClass} onClick={() => refresh(true)}>
-                {busy ? 'Processando…' : '🔄 Receber e atualizar saldo'}
+                {busy ? t.wallet.processing : t.wallet.receiveAndRefresh}
               </button>
               {simulator && (
                 <button
@@ -305,19 +310,32 @@ export default function NanoCashier({ token }: { token: string }) {
                   className={`${actionClass} border-amber-600/70 text-amber-300 hover:bg-amber-950/40`}
                   onClick={simulate}
                 >
-                  🧪 Simular depósito (+10 XNO)
+                  {t.wallet.simulateDeposit}
                 </button>
               )}
             </div>
           </div>
 
-          {/* Formulário de Saque Organizado e Centralizado */}
+          <div className="rounded-xl border border-amber-500/45 bg-amber-950/20 p-3.5 text-left space-y-1">
+            <div className="flex items-center gap-2 text-xs font-bold text-amber-300 uppercase tracking-wider">
+              <ShieldCheck size={15} aria-hidden="true" />
+              <span>{t.wallet.coldBannerTitle}</span>
+            </div>
+            <p className="text-xs text-[#d6e2da] leading-relaxed">{t.wallet.coldBannerBody}</p>
+          </div>
+
+          {pendingAudit && (
+            <div className="rounded-lg border border-cyan-700/60 bg-cyan-950/25 p-3 text-center text-xs text-cyan-200">
+              {t.wallet.pendingAuditNotice}
+            </div>
+          )}
+
           <form
             className="rounded-xl border border-emerald-900 bg-[#071009] p-4 text-center space-y-3.5"
             onSubmit={(e) => {
               e.preventDefault();
               if (!/^\d{1,9}([.,]\d{1,30})?$/.test(amount) || Number(amount.split(/[.,]/)[0]) < 10) {
-                setError('Informe um valor de pelo menos 10 XNO.');
+                setError(t.wallet.minAmountErr);
                 return;
               }
               setError('');
@@ -328,90 +346,83 @@ export default function NanoCashier({ token }: { token: string }) {
             }}
           >
             <div className="space-y-0.5">
-              <h3 className="font-bold text-white text-base">Sacar XNO</h3>
-              <p className="text-xs text-[#abbeb3]">Transferência direta para seu endereço pessoal Nano</p>
+              <h3 className="font-bold text-white text-base">{t.wallet.withdrawHeading}</h3>
+              <p className="text-xs text-[#abbeb3]">{t.wallet.withdrawSub}</p>
             </div>
 
             <div className="max-w-md mx-auto space-y-3 text-left">
               <label className="block text-xs font-semibold uppercase tracking-wider text-[#6b8c7a]">
-                Endereço Nano de destino
+                {t.wallet.destLabel}
                 <input
                   className={fieldClass}
                   value={destination}
-                  placeholder="nano_1... ou nano_3..."
+                  placeholder={t.wallet.destPlaceholder}
                   required
                   pattern="nano_[13][13456789abcdefghijkmnopqrstuwxyz]{59}"
-                  disabled={busy || !!review || !!pending}
+                  disabled={busy || !!review || !!pendingHot}
                   onChange={(e) => setDestination(e.target.value)}
                 />
               </label>
 
               <label className="block text-xs font-semibold uppercase tracking-wider text-[#6b8c7a]">
-                Valor em XNO (mínimo de 10 XNO)
+                {t.wallet.amountLabel}
                 <input
                   className={fieldClass}
                   inputMode="decimal"
                   placeholder="10.0"
                   required
-                  disabled={busy || !!review || !!pending}
+                  disabled={busy || !!review || !!pendingHot}
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                 />
                 {withdrawMxcCost !== null && withdrawMxcCost > 0 && (
                   <span className="mt-1.5 block text-center text-xs font-mono text-[#abbeb3]">
-                    ≈ {(withdrawMxcCost / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} MXC serão
-                    debitados
+                    ≈ {formatNumber(withdrawMxcCost / 100, { minimumFractionDigits: 2 })} {t.wallet.willDebitSuffix}
                     {mxcBalance > 0 && withdrawMxcCost > mxcBalance && (
-                      <span className="ml-1 text-rose-400 font-semibold">· saldo insuficiente</span>
+                      <span className="ml-1 text-rose-400 font-semibold">{t.wallet.insufficientBalance}</span>
                     )}
                   </span>
                 )}
               </label>
             </div>
 
-            {!review && !pending && (
+            {!review && !pendingHot && (
               <div className="pt-1">
                 <button disabled={busy} className={actionClass}>
-                  Revisar saque →
+                  {t.wallet.reviewWithdrawBtn}
                 </button>
               </div>
             )}
           </form>
 
-          {/* Revisão de Saque */}
-          {review && !pending && !codeStep && (
+          {review && !pendingHot && !codeStep && (
             <div className="rounded-xl border border-emerald-700 bg-emerald-950/40 p-4 text-center space-y-2.5">
               <p className="text-sm text-white">
-                Confirmar envio de <strong className="text-[#7afaa1] font-mono text-base">{review.amount} XNO</strong>
+                {t.wallet.confirmSendTitle} <strong className="text-[#7afaa1] font-mono text-base">{review.amount} XNO</strong>
               </p>
               <p className="text-xs font-mono text-[#abbeb3] break-all max-w-md mx-auto">
-                Destino: {review.destination}
+                {t.wallet.destPrefix} {review.destination}
               </p>
               <p className="text-xs text-[#abbeb3]">
-                Equivale a ≈{' '}
-                {((parseFloat(review.amount) || 0) * MXC_PER_XNO).toLocaleString('pt-BR', {
-                  minimumFractionDigits: 2,
-                })}{' '}
-                MXC
+                {t.wallet.equalsPrefix} {formatNumber((parseFloat(review.amount.replace(',', '.')) || 0) * MXC_PER_XNO, { minimumFractionDigits: 2 })} MXC
               </p>
-              <p className="text-xs text-[#abbeb3]">Para autorizar, enviamos um código de 6 números ao e-mail da sua conta.</p>
+              <p className="text-xs text-[#abbeb3]">{t.wallet.authCodeHint}</p>
               <div className="flex flex-wrap justify-center gap-2.5 pt-1">
                 <button disabled={busy || resend.left > 0} className={actionClass} onClick={() => requestCode(review)}>
-                  {busy ? 'Enviando…' : resend.left > 0 ? `Enviar código em ${resend.left} s` : 'Enviar código por e-mail'}
+                  {busy ? t.wallet.sending : resend.left > 0 ? `${t.wallet.resendInPrefix} ${resend.left} s` : t.wallet.sendCodeBtn}
                 </button>
                 <button
                   disabled={busy}
                   className={`${actionClass} border-neutral-700 text-neutral-300 hover:bg-neutral-800/60`}
                   onClick={() => setReview(undefined)}
                 >
-                  Voltar
+                  {t.common.back}
                 </button>
               </div>
             </div>
           )}
 
-          {/* Código de autorização do saque, recebido por e-mail */}
-          {review && !pending && codeStep && (
+          {review && !pendingHot && codeStep && (
             <form
               className="rounded-xl border border-emerald-700 bg-emerald-950/40 p-4 text-center space-y-2.5"
               onSubmit={(e) => {
@@ -420,28 +431,28 @@ export default function NanoCashier({ token }: { token: string }) {
               }}
             >
               <p className="text-sm text-white">
-                Enviamos um código para <strong className="text-[#7afaa1]">{codeStep.sentTo}</strong>
+                {t.wallet.codeSentTo} <strong className="text-[#7afaa1]">{codeStep.sentTo}</strong>
               </p>
               <p className="mx-auto max-w-md text-xs text-[#abbeb3]">
-                Ele autoriza só este saque de <strong className="font-mono text-white">{review.amount} XNO</strong> e vale por{' '}
-                {Math.round(codeStep.expiresInSeconds / 60)} minutos.
+                {t.wallet.codeValidInfo1} <strong className="font-mono text-white">{review.amount} XNO</strong> {t.wallet.codeValidInfo2}{' '}
+                {Math.round(codeStep.expiresInSeconds / 60)} {t.wallet.minutesUnit}.
               </p>
-              <p className="text-xs font-mono text-[#abbeb3] break-all max-w-md mx-auto">Destino: {review.destination}</p>
+              <p className="text-xs font-mono text-[#abbeb3] break-all max-w-md mx-auto">{t.wallet.destPrefix} {review.destination}</p>
               {codeStep.delivery === 'outbox' && (
-                <p className="text-xs text-amber-200">Este ambiente não envia e-mails. O código está na caixa de saída do painel de gestão.</p>
+                <p className="text-xs text-amber-200">{t.wallet.outboxNotice}</p>
               )}
               <div className="flex flex-col items-center gap-1.5 pt-1">
                 <label htmlFor="withdraw-code" className="text-xs font-semibold uppercase tracking-wider text-[#6b8c7a]">
-                  Código recebido por e-mail
+                  {t.wallet.codeReceivedLabel}
                 </label>
                 <CodeInput id="withdraw-code" value={code} onChange={setCode} disabled={busy} autoFocus />
               </div>
               <div className="flex flex-wrap justify-center gap-2.5 pt-1">
                 <button type="submit" disabled={busy || code.length !== 6} className={actionClass}>
-                  {busy ? 'Enviando…' : '✓ Confirmar saque'}
+                  {busy ? t.wallet.sending : t.wallet.confirmWithdrawBtn}
                 </button>
                 <button type="button" disabled={busy || resend.left > 0} className={actionClass} onClick={() => requestCode(review)}>
-                  {resend.left > 0 ? `Reenviar em ${resend.left} s` : 'Reenviar código'}
+                  {resend.left > 0 ? `${t.wallet.resendWaitPrefix} ${resend.left} s` : t.wallet.resendCodeBtn}
                 </button>
                 <button
                   type="button"
@@ -452,49 +463,54 @@ export default function NanoCashier({ token }: { token: string }) {
                     setCode('');
                   }}
                 >
-                  Voltar
+                  {t.common.back}
                 </button>
               </div>
             </form>
           )}
 
-          {pending?.status === 'PENDING' && (
+          {pendingHot?.status === 'PENDING' && (
             <div className="text-center pt-1">
-              <button disabled={busy} className={actionClass} onClick={() => send(pending)}>
-                Retomar saque pendente
+              <button disabled={busy} className={actionClass} onClick={() => send(pendingHot)}>
+                {t.wallet.resumePendingBtn}
               </button>
             </div>
           )}
 
-          {/* Histórico Recente de Saques */}
           {account.withdrawals.length > 0 && (
             <div className="rounded-xl border border-emerald-950 bg-[#071009] p-4 space-y-2.5">
               <p className="text-xs uppercase tracking-wider text-[#6b8c7a] font-semibold text-center">
-                Saques recentes
+                {t.wallet.recentWithdrawalsTitle}
               </p>
-              <ul aria-label="Saques recentes" className="space-y-2 text-xs divide-y divide-emerald-950/60">
+              <ul aria-label={t.wallet.recentWithdrawalsTitle} className="space-y-2.5 text-xs divide-y divide-emerald-950/60">
                 {account.withdrawals.map((item) => (
-                  <li
-                    key={item.requestId}
-                    className="pt-2 first:pt-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1"
-                  >
-                    <span className="font-mono text-[#7afaa1] font-semibold">
-                      {item.amount} XNO
-                      <span className="ml-1 text-[#abbeb3] font-normal">
-                        (≈{' '}
-                        {((parseFloat(item.amount) || 0) * MXC_PER_XNO).toLocaleString('pt-BR', {
-                          minimumFractionDigits: 2,
-                        })}{' '}
-                        MXC)
+                  <li key={item.requestId} className="pt-2.5 first:pt-0 space-y-1">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                      <span className="font-mono text-[#7afaa1] font-semibold">
+                        {item.amount} XNO
+                        <span className="ml-1 text-[#abbeb3] font-normal">
+                          (≈ {formatNumber((parseFloat(item.amount) || 0) * MXC_PER_XNO, { minimumFractionDigits: 2 })} MXC)
+                        </span>
                       </span>
-                    </span>
-                    <span className="text-neutral-400">
-                      {({
-                        CONFIRMED: '✅ Confirmado',
-                        BROADCAST: '📡 Enviado, aguardando',
-                        PENDING: '⏳ Aguardando envio',
-                      } as Record<string, string>)[item.status] || item.status}
-                    </span>
+                      <span className={
+                        item.status === 'CONFIRMED' ? 'text-[#7afaa1]'
+                          : item.status === 'REJECTED' ? 'text-rose-300'
+                          : item.status === 'PENDING_AUDIT' ? 'text-cyan-300'
+                          : 'text-neutral-300'
+                      }>
+                        {statusLabels[item.status] || item.status}
+                      </span>
+                    </div>
+                    {item.rejectedReason && (
+                      <p className="text-[11px] text-rose-300/90">
+                        {t.wallet.reasonPrefix} {item.rejectedReason}
+                      </p>
+                    )}
+                    {item.block && (
+                      <p className="text-[11px] font-mono text-[#8ea69a] break-all">
+                        {t.wallet.txPrefix} {item.block}
+                      </p>
+                    )}
                   </li>
                 ))}
               </ul>

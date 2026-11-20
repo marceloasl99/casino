@@ -8,14 +8,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCasinoStore } from '../../lib/store';
 import apiRequest, { ApiError } from '../../lib/api';
 import { useReducedMotion } from '../../lib/motion';
-import { formatMxc } from '../../lib/format';
+import { useI18n } from '../../lib/i18n/I18nProvider';
 
 interface CrashSession {
   sessionId: string;
   betCents: number;
   startTime: number;
   autoCashoutMultiplier?: number;
-  /** A retirada automática foi fixada pelo limite de prêmios da mesa, não pelo jogador. */
   cashoutCapped?: boolean;
   cashedOutMultiplier?: number;
   payoutCents: number;
@@ -44,11 +43,9 @@ interface Spark {
 }
 
 const GROWTH = 0.0975;
-const multiplierText = (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const multiplierAfter = (seconds: number) => Math.max(1, Math.floor(Math.exp(GROWTH * seconds) * 100) / 100);
 const secondsUntil = (multiplier: number) => Math.log(Math.max(1, multiplier)) / GROWTH;
 
-/** Passo "redondo" para as linhas de referência do gráfico. */
 function niceStep(range: number, lines: number) {
   const rough = range / lines;
   const magnitude = 10 ** Math.floor(Math.log10(rough));
@@ -58,9 +55,10 @@ function niceStep(range: number, lines: number) {
 
 export default function CrashGame({ initialVariant = 'bullet_time' }: { initialVariant?: string }) {
   const { token, demoBalance, realBalance, mode, clientSeed, fetchWallet } = useCasinoStore();
+  const { locale, t, formatMxc, formatNumber } = useI18n();
   const cap = useCasinoStore((state) => state.gameOdds.crash ?? 10000);
   const activeBalance = mode === 'REAL' ? realBalance : demoBalance;
-  const modeLabel = mode === 'REAL' ? 'real' : 'demo';
+  const modeLabel = mode === 'REAL' ? t.common.real.toLowerCase() : t.common.demo.toLowerCase();
   const [session, setSession] = useState<CrashSession | null>(null);
   const [amount, setAmount] = useState('5');
   const [auto, setAuto] = useState('');
@@ -80,11 +78,18 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
   const scale = useRef({ seconds: 8, top: 2 });
   const ended = useRef<{ id: string; at: number } | null>(null);
   const watched = useRef({ id: '', sawActive: false, exploded: false });
+  const queryErrRef = useRef(t.crash.queryErr);
+  queryErrRef.current = t.crash.queryErr;
   const active = session?.status === 'ACTIVE';
   const betCents = /^[0-9]+([,.][0-9]{1,2})?$/.test(amount.trim()) ? Math.round(Number(amount.replace(',', '.')) * 100) : 0;
   const valid = betCents >= 100 && betCents <= Math.min(activeBalance, 100_000_000);
   const sessionId = session?.sessionId;
   const multiplier = active ? estimate : session?.cashedOutMultiplier ?? session?.crashPoint ?? 1;
+
+  const multiplierText = useCallback(
+    (value: number) => formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    [formatNumber]
+  );
 
   const loadRecent = useCallback(() => {
     apiRequest<{ history: PastRound[] }>('/games/crash/history')
@@ -94,7 +99,6 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
 
   useEffect(loadRecent, [loadRecent]);
 
-  // Gráfico: curva do multiplicador no tempo, com escala que acompanha a subida.
   useEffect(() => {
     const element = canvas.current;
     const context = element?.getContext('2d');
@@ -104,8 +108,6 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
     const status = session?.status;
     const finalMultiplier = session?.cashedOutMultiplier ?? session?.crashPoint ?? 1;
     const accent = status === 'CRASHED' ? '#ff8fa3' : status === 'WON' ? '#7afaa1' : '#56e8fa';
-    // Cada rodada começa com a escala padrão. O fim só é animado se a rodada foi vista ativa nesta tela;
-    // uma rodada antiga, carregada já encerrada, aparece parada.
     const id = session?.sessionId ?? '';
     if (watched.current.id !== id) {
       watched.current = { id, sawActive: false, exploded: false };
@@ -134,7 +136,6 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
       const seconds = Math.max(0, elapsed);
       const value = status === 'ACTIVE' ? Math.min(cap, multiplierAfter(seconds)) : session ? finalMultiplier : 1;
 
-      // A escala persegue a curva com suavidade para o gráfico não dar saltos.
       const target = { seconds: Math.max(8, seconds * 1.18), top: Math.max(2, value * 1.22) };
       const ease = reducedMotion || status !== 'ACTIVE' ? 1 : 0.09;
       scale.current.seconds += (target.seconds - scale.current.seconds) * ease;
@@ -145,7 +146,6 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
       const toX = (s: number) => left + (s / spanSeconds) * (right - left);
       const toY = (m: number) => bottom - ((m - 1) / (top - 1)) * (bottom - topEdge);
 
-      // Linhas de referência
       context.font = '500 11px "JetBrains Mono", ui-monospace, monospace';
       context.textBaseline = 'middle';
       const step = niceStep(top - 1, 4);
@@ -159,16 +159,15 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
         context.stroke();
         context.fillStyle = '#9fc4c4';
         context.textAlign = 'right';
-        context.fillText(`${mark.toLocaleString('pt-BR', { maximumFractionDigits: step < 1 ? 1 : 0 })}×`, left - 6, y);
+        context.fillText(`${formatNumber(mark, { maximumFractionDigits: step < 1 ? 1 : 0 })}×`, left - 6, y);
       }
       const timeStep = niceStep(spanSeconds, 5);
       context.textAlign = 'center';
       for (let mark = timeStep; mark < spanSeconds; mark += timeStep) {
         context.fillStyle = '#7f9ea0';
-        context.fillText(`${mark.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s`, toX(mark), bottom + 13);
+        context.fillText(`${formatNumber(mark, { maximumFractionDigits: 1 })} s`, toX(mark), bottom + 13);
       }
 
-      // Linha da retirada automática
       const autoAt = session?.autoCashoutMultiplier;
       if (autoAt && autoAt <= top) {
         context.setLineDash([6, 6]);
@@ -180,10 +179,9 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
         context.setLineDash([]);
         context.fillStyle = '#ffd074';
         context.textAlign = 'right';
-        context.fillText(`retirada automática ${multiplierText(autoAt)}×`, right, toY(autoAt) - 9);
+        context.fillText(`${t.crash.chartAutoLabel} ${multiplierText(autoAt)}×`, right, toY(autoAt) - 9);
       }
 
-      // Curva e área sob ela
       const points = 72;
       const head = { x: toX(seconds), y: toY(value) };
       if (session && seconds > 0) {
@@ -209,7 +207,6 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
         context.fillStyle = fill;
         context.fill();
       } else if (!session) {
-        // Sem rodada: curva de exemplo tracejada
         context.setLineDash([4, 8]);
         context.strokeStyle = '#56e8fa55';
         context.lineWidth = 2;
@@ -223,7 +220,6 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
         context.setLineDash([]);
       }
 
-      // Foguete, rastro e estilhaços
       const slope = Math.atan2(
         -(GROWTH * value) * ((bottom - topEdge) / (top - 1)),
         (right - left) / spanSeconds,
@@ -297,7 +293,6 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
         context.globalAlpha = 1;
       }
 
-      // O número grande e o retorno estimado acompanham cada quadro durante a rodada.
       if (status === 'ACTIVE') {
         if (valueEl.current) valueEl.current.textContent = `${multiplierText(value)}×`;
         if (payoutEl.current) payoutEl.current.textContent = formatMxc(Math.floor(session!.betCents * value));
@@ -318,9 +313,8 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
       if (frame) cancelAnimationFrame(frame);
       if (slowTick) window.clearInterval(slowTick);
     };
-  }, [session, reducedMotion, cap]);
+  }, [session, reducedMotion, cap, formatMxc, formatNumber, multiplierText, t.crash.chartAutoLabel]);
 
-  // Som do motor enquanto a rodada sobe.
   useEffect(() => {
     if (!active || beforeStart) return;
     sounds.startEngine();
@@ -333,7 +327,6 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
     setReady(true);
   }, []);
 
-  /** Som, vibração e lista de rodadas quando a rodada termina. */
   const announce = useCallback((result: CrashResponse) => {
     if (result.session?.status === 'WON') {
       sounds.stopEngine(0.1);
@@ -351,7 +344,7 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
     const controller = new AbortController();
     apiRequest<CrashResponse>(`/games/crash/current?mode=${mode}`, { signal: controller.signal }, token)
       .then(apply)
-      .catch(() => { if (!controller.signal.aborted) setError('Não foi possível consultar a última rodada.'); });
+      .catch(() => { if (!controller.signal.aborted) setError(queryErrRef.current); });
     return () => controller.abort();
   }, [token, mode, apply]);
 
@@ -380,7 +373,7 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
           void fetchWallet();
         }
       } catch {
-        // The settlement is persisted on the server and the next sync can recover it.
+        // Retry next tick
       } finally {
         requesting = false;
       }
@@ -397,7 +390,6 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
       document.removeEventListener('visibilitychange', sync);
       window.removeEventListener('online', sync);
     };
-    // Sync and clock are scoped to the active round rather than individual renders.
   }, [active, session, token, apply, announce, fetchWallet]);
 
   async function act(action: 'start' | 'cashout') {
@@ -407,7 +399,7 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
     setError('');
     const numericAuto = auto.trim() ? Number(auto.replace(',', '.')) : undefined;
     if (action === 'start' && numericAuto !== undefined && (!Number.isFinite(numericAuto) || numericAuto < 1.01 || numericAuto >= cap)) {
-      setError(`Informe um multiplicador de pelo menos 1,01× e inferior a ${cap.toLocaleString('pt-BR')}×.`);
+      setError(`${t.crash.autoRangeErr1} ${formatNumber(cap)}×.`);
       actionInFlight.current = false;
       setPending(null);
       return;
@@ -437,7 +429,7 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
         sounds.playError();
         setError(failure.message);
       } else {
-        setError('A rede falhou durante a confirmação. Atualize a rodada antes de tentar novamente.');
+        setError(t.crash.netErr);
         setReady(false);
       }
     } finally {
@@ -454,24 +446,27 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
       await fetchWallet();
       setError('');
     } catch {
-      setError('Ainda não foi possível consultar a rodada.');
+      setError(t.crash.queryErr);
     }
   }
 
-  const label = pending === 'cashout' ? 'Retirada solicitada' : pending === 'start' ? 'Confirmando aposta…'
-    : session?.status === 'WON' ? `Retirada confirmada a ${multiplierText(session.cashedOutMultiplier ?? multiplier)}×`
-    : session?.status === 'CRASHED' ? `Parou em ${multiplierText(session.crashPoint ?? multiplier)}×`
-    : active ? beforeStart ? 'Rodada prestes a começar' : 'Rodada ativa' : 'Aguardando aposta';
+  const label = pending === 'cashout' ? t.crash.statePendingCashout
+    : pending === 'start' ? t.crash.statePendingStart
+    : session?.status === 'WON' ? `${t.crash.stateWonPrefix} ${multiplierText(session.cashedOutMultiplier ?? multiplier)}×`
+    : session?.status === 'CRASHED' ? `${t.crash.stateCrashedPrefix} ${multiplierText(session.crashPoint ?? multiplier)}×`
+    : active ? (beforeStart ? t.crash.stateCountdown : t.crash.stateActive) : t.crash.stateWaiting;
+
+  const autoPresets = locale === 'pt-BR' ? ['1,5', '2', '5', '10'] : ['1.5', '2', '5', '10'];
 
   return (
     <div className="matrix-game-columns">
       <section className="matrix-stage matrix-crash-display grid content-center justify-items-center gap-3 overflow-hidden px-5 py-12 text-center"
-        aria-label="Gráfico do Crash" data-status={session?.status} data-countdown={active && beforeStart ? true : undefined}>
+        aria-label={t.crash.stageAria} data-status={session?.status} data-countdown={active && beforeStart ? true : undefined}>
         <div className="matrix-stage-label absolute left-4 top-4 flex items-center gap-2">
-          <Activity size={16} aria-hidden="true" /> Multiplicador
+          <Activity size={16} aria-hidden="true" /> {t.crash.multiplierHeading}
         </div>
         {recent.length > 0 && (
-          <ol className="crash-recent" aria-label="Pontos de parada das últimas rodadas">
+          <ol className="crash-recent" aria-label={t.crash.recentAria}>
             {recent.map((round) => (
               <li key={round.id} data-tier={round.crashPoint >= 10 ? 'high' : round.crashPoint >= 2 ? 'mid' : 'low'} className="tabular-nums">
                 {multiplierText(round.crashPoint)}×
@@ -485,62 +480,64 @@ export default function CrashGame({ initialVariant = 'bullet_time' }: { initialV
         <p role="status" className="matrix-round-state">{label}</p>
         {active && (
           <p className="crash-live-payout">
-            Retirando agora: <strong ref={payoutEl} className="tabular-nums">{formatMxc(session.betCents)}</strong>
-            <span>O servidor confirma o multiplicador da retirada.</span>
+            {t.crash.livePayoutLabel} <strong ref={payoutEl} className="tabular-nums">{formatMxc(session.betCents)}</strong>
+            <span>{t.crash.liveServerHint}</span>
           </p>
         )}
       </section>
-      <section aria-label="Controles do Crash" className="matrix-panel matrix-panel--sticky space-y-4 text-sm">
+      <section aria-label={t.crash.controlsAria} className="matrix-panel matrix-panel--sticky space-y-4 text-sm">
         <div className="matrix-control-heading">
-          <Coins size={17} aria-hidden="true" /><h2 className="matrix-panel-title">{active ? 'Sua rodada' : 'Configurar aposta'}</h2>
+          <Coins size={17} aria-hidden="true" /><h2 className="matrix-panel-title">{active ? t.crash.panelActive : t.crash.panelSetup}</h2>
         </div>
-          {error && <p className="text-rose-300" role="alert">{error}</p>}
-          {token && !ready && error && <button type="button" onClick={refresh} className="focus-ring min-h-11 text-[#7afaa1]">Atualizar situação</button>}
-          {session && !active && (
-            <dl className="matrix-summary tabular-nums">
-              <div className="flex flex-wrap justify-between gap-x-3"><dt>Aposta</dt><dd>{formatMxc(session.betCents)}</dd></div>
-              <div className="flex flex-wrap justify-between gap-x-3"><dt>Retorno total</dt><dd>{formatMxc(session.payoutCents)}</dd></div>
-              <div className="flex flex-wrap justify-between gap-x-3 font-bold"><dt>Resultado líquido</dt><dd>{formatMxc(session.payoutCents - session.betCents, true)}</dd></div>
-            </dl>
-          )}
-          {session && !active && <Link className="focus-ring inline-flex min-h-11 items-center text-[#7afaa1]" href="/history?game=CRASH">Ver histórico e conferir a rodada</Link>}
-          {active ? (
-            <>
-              <p>Aposta em {modeLabel} <strong className="block tabular-nums">{formatMxc(session.betCents)}</strong></p>
-              {session.autoCashoutMultiplier && (
-                <p className="text-[#c9d9ce]">
-                  Retirada automática em {multiplierText(session.autoCashoutMultiplier)}×
-                  {session.cashoutCapped && ' (prêmio máximo desta rodada)'}
-                </p>
-              )}
-              <button type="button" disabled={!ready || !!pending || estimate < 1.01 || beforeStart} onClick={() => void act('cashout')}
-                className="matrix-primary focus-ring w-full">Retirar aposta</button>
-            </>
-          ) : (
-            <form onSubmit={(event) => { event.preventDefault(); if (valid && ready) void act('start'); }} className="space-y-3">
-              <label className="block">Valor da aposta em MXC
-                <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" className="matrix-input focus-ring mt-1" />
-              </label>
-              <div className="matrix-inline-options" aria-label="Atalhos de aposta">
-                {[1, 5, 10, 25].map((value) => (
-                  <button key={value} type="button" aria-pressed={betCents === value * 100}
-                    onClick={() => { sounds.playChip(); setAmount(String(value)); }}
-                    className="matrix-choice focus-ring flex-1 whitespace-nowrap">{value} MXC</button>
-                ))}
-              </div>
-              <label className="block">Retirada automática (opcional)
-                <input value={auto} onChange={(e) => setAuto(e.target.value)} inputMode="decimal" placeholder="Ex. 2,00" className="matrix-input focus-ring mt-1" />
-              </label>
-              <div className="matrix-inline-options" aria-label="Atalhos de retirada automática">
-                {['1,5', '2', '5', '10'].map((value) => (
-                  <button key={value} type="button" aria-pressed={auto === value}
-                    onClick={() => { sounds.playClick(); setAuto(auto === value ? '' : value); }}
-                    className="matrix-choice focus-ring flex-1 whitespace-nowrap">{value}×</button>
-                ))}
-              </div>
-              <button type="submit" disabled={!ready || !valid || !!pending} className="matrix-primary focus-ring w-full"><TrendingUp size={16} aria-hidden="true" /> Apostar em {modeLabel}</button>
-            </form>
-          )}
+        {error && <p className="text-rose-300" role="alert">{error}</p>}
+        {token && !ready && error && <button type="button" onClick={refresh} className="focus-ring min-h-11 text-[#7afaa1]">{t.crash.refreshStatus}</button>}
+        {session && !active && (
+          <dl className="matrix-summary tabular-nums">
+            <div className="flex flex-wrap justify-between gap-x-3"><dt>{t.common.bet}</dt><dd>{formatMxc(session.betCents)}</dd></div>
+            <div className="flex flex-wrap justify-between gap-x-3"><dt>{t.common.totalReturn}</dt><dd>{formatMxc(session.payoutCents)}</dd></div>
+            <div className="flex flex-wrap justify-between gap-x-3 font-bold"><dt>{t.common.netResult}</dt><dd>{formatMxc(session.payoutCents - session.betCents, true)}</dd></div>
+          </dl>
+        )}
+        {session && !active && <Link className="focus-ring inline-flex min-h-11 items-center text-[#7afaa1]" href="/history?game=CRASH">{t.crash.viewFairLink}</Link>}
+        {active ? (
+          <>
+            <p>{t.crash.betInPrefix} {modeLabel} <strong className="block tabular-nums">{formatMxc(session.betCents)}</strong></p>
+            {session.autoCashoutMultiplier && (
+              <p className="text-[#c9d9ce]">
+                {t.crash.autoAtPrefix} {multiplierText(session.autoCashoutMultiplier)}×
+                {session.cashoutCapped && t.crash.cappedNote}
+              </p>
+            )}
+            <button type="button" disabled={!ready || !!pending || estimate < 1.01 || beforeStart} onClick={() => void act('cashout')}
+              className="matrix-primary focus-ring w-full">{t.crash.cashoutBtn}</button>
+          </>
+        ) : (
+          <form onSubmit={(event) => { event.preventDefault(); if (valid && ready) void act('start'); }} className="space-y-3">
+            <label className="block">{t.crash.betInputLabel}
+              <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" className="matrix-input focus-ring mt-1" />
+            </label>
+            <div className="matrix-inline-options" aria-label={t.mines.shortcutsAria}>
+              {[1, 5, 10, 25].map((value) => (
+                <button key={value} type="button" aria-pressed={betCents === value * 100}
+                  onClick={() => { sounds.playChip(); setAmount(String(value)); }}
+                  className="matrix-choice focus-ring flex-1 whitespace-nowrap">{value} MXC</button>
+              ))}
+            </div>
+            <label className="block">{t.crash.autoInputLabel}
+              <input value={auto} onChange={(e) => setAuto(e.target.value)} inputMode="decimal" placeholder={t.crash.autoPlaceholder} className="matrix-input focus-ring mt-1" />
+            </label>
+            <div className="matrix-inline-options" aria-label={t.crash.autoAria}>
+              {autoPresets.map((value) => (
+                <button key={value} type="button" aria-pressed={auto === value}
+                  onClick={() => { sounds.playClick(); setAuto(auto === value ? '' : value); }}
+                  className="matrix-choice focus-ring flex-1 whitespace-nowrap">{value}×</button>
+              ))}
+            </div>
+            <button type="submit" disabled={!ready || !valid || !!pending} className="matrix-primary focus-ring w-full">
+              <TrendingUp size={16} aria-hidden="true" /> {t.crash.placeBetPrefix} {modeLabel}
+            </button>
+          </form>
+        )}
       </section>
     </div>
   );

@@ -1,6 +1,6 @@
 # Documentação
 
-Versão 8.1. Cada documento responde a uma pergunta; comece pelo que você precisa fazer.
+Versão 8.2. Cada documento responde a uma pergunta; comece pelo que você precisa fazer.
 
 ## Por onde começar
 

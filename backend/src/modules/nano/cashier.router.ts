@@ -4,7 +4,7 @@ import prisma from '../../utils/db';
 import { requireAuth, requireVerifiedEmail, AuthenticatedRequest } from '../auth/auth.middleware';
 import { CodeError, issueCode, redeemCode } from '../auth/email-code.service';
 import {
-  accountFor, realBettingEnabled, CashierError, configuredNetwork, isLiveAllowedOnRequest, isSimulatorEnabled, receive,
+  accountFor, realBettingEnabled, isColdWalletPayoutMode, CashierError, configuredNetwork, isLiveAllowedOnRequest, isSimulatorEnabled, receive,
   requestWithdrawal, simulateDeposit, snapshot, parseWithdrawal, findWithdrawal, precheckWithdrawal, formatXno,
 } from './cashier';
 
@@ -17,6 +17,8 @@ router.get('/status', (req: AuthenticatedRequest, res) => {
     network: activeNetwork,
     simulator: activeNetwork === 'dev' && isSimulatorEnabled(),
     realBetting: realBettingEnabled(),
+    payoutMode: isColdWalletPayoutMode() ? 'COLD_WALLET' : 'HOT_WALLET',
+    processingWindowHours: 24,
     // O caixa (depósito e saque) só abre para contas com e-mail confirmado.
     emailVerified: req.account?.emailVerified ?? false,
   });

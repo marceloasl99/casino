@@ -6,15 +6,15 @@ Diário do que foi publicado no servidor de testes, com os caminhos, os backups 
 
 | Item | Situação |
 | :--- | :--- |
-| Versão no ar | 8.0 (`/api/health` responde `version: "8.0.0"`, `revision: "v7.0"`) |
-| Publicação | Backend em `/opt/xcyber-matrix-casino-releases/v7.0.20261120T065109Z` (`matrix-backend-v7.0`, porta 13001, sincronizado com `v8.0`) e frontend em `/opt/xcyber-matrix-casino-releases/v7.0.20261120T122357Z` (`matrix-frontend-v7.0b`, porta 13008) |
+| Versão no ar | 8.2 (`/api/health` responde `version: "8.2.0"`, `revision: "v8.2"`) |
+| Publicação | Backend em `/opt/xcyber-matrix-casino-releases/v7.0.20261120T065109Z` (`matrix-backend-v7.0`, porta 13001, sincronizado com `v8.2`) e frontend em `/opt/xcyber-matrix-casino-releases/v7.0.20261120T122357Z` (`matrix-frontend-v7.0b`, porta 13008, sincronizado com `v8.2`) |
 | Proxy | Nginx na porta 80, em HTTP, sem domínio: `/api` e `/socket.io` para `127.0.0.1:13001`, o resto para `127.0.0.1:13008` |
-| Caixa | Modo `live`, com `NANO_ALLOW_HTTP_LIVE=true` e `ALLOW_REAL_BETTING=true` |
-| Nó Nano | Contêiner `matrix-nano-live` (`nanocurrency/nano:V28.2`), P2P na 7075, RPC em `127.0.0.1:7076`, dados em `/var/lib/nano-live/Nano`, ainda sincronizando a rede principal |
-| Painel | `/admin.html` em layout técnico FullHD com menu lateral LIVE, aberto sem login (`TEMP_ADMIN_NO_AUTH=true`) em teste |
+| Caixa | Modo `live`, `NANO_ALLOW_HTTP_LIVE=true`, `ALLOW_REAL_BETTING=true` e custódia Cold Wallet (`PENDING_AUDIT`, liquidação em até 24h) |
+| Nó Nano | Contêiner `matrix-nano-live` (`nanocurrency/nano:V28.2`), P2P na 7075, RPC em `127.0.0.1:7076`, dados em `/var/lib/nano-live/Nano`, sincronizando a rede principal |
+| Painel | `/admin.html` (Console Técnico v8.2), `/admin2.html` (Admin v2 Minimalista v8.2) e `/cold-wallet-reviewer.html` (auditor offline v8.2) |
 | E-mail | Sem SMTP configurado: os códigos aparecem no **Simulador de Códigos** e na caixa de saída do painel |
 | Banca | Base inicial definida em `100 XNO` (`100.000,00 MXC` iniciais; saldo livre atualizado conforme rodadas) e odds configuradas no padrão `60%` acerto / `40%` lucro do cassino |
-| Git | 8.0 em `main` e `release/v8.0`, com a tag `v8.0` |
+| Git | 8.2 em `main` e `release/v8.2`, com a tag `v8.2` |
 | Disco | 40 GB, 82% ocupados. A base do nó Nano tinha 6,8 GB e crescia cerca de 540 MB por hora |
 
 Voltar para a 6.0 (as migrations só acrescentam; a 6.0 roda sobre o banco migrado, sem a banca):
@@ -48,6 +48,14 @@ Em `/var/backups/xcyber-matrix-casino/`:
 | `nginx.pre-*.conf`, `pm2.pre-*.dump` | Configurações anteriores do Nginx e do PM2 |
 
 ## Linha do tempo
+
+### 20/11/2026, 20:15 UTC: versão 8.2 (Admin v2 Minimalista, Custódia Cold Wallet 24h, LGPD/Suporte e Bilíngue EN/PT-BR)
+
+- Lançamento do console compacto `/admin2.html` (`ADMIN v2 · v8.2`) com temas Claro/Escuro, tabelas densas e aba **Caixa Nano / Cold Wallet**.
+- Implementado fluxo offline Cold Wallet com `NanoWithdrawal.status = 'PENDING_AUDIT'`, exportação diária `.json` (`matrix-cold-cashout-v1`, SHA-256, Cash-In, reconciliação e histórico jogada a jogada), ferramenta offline [`tools/cold-wallet-reviewer.html`](../../tools/cold-wallet-reviewer.html) (QR SVG Nano nativo) e importação de `settlement.json` com estorno atômico `WITHDRAW_REFUND`.
+- Regras explícitas de saque auditado em até 24 horas (`/disclaimer`, caixa Nano e e-mails), atualização completa de `/lgpd` (LGPD + GDPR + inventário de cookies) e `/suporte`.
+- Internacionalização completa (`EN` padrão global + `PT-BR` somente via GeoIP offline `geoip-lite` de países lusófonos ou cookie `xcm_lang`, sem uso de `Accept-Language`).
+- Versão padronizada para `v8.2` (`8.2.0`) em toda a aplicação, releases PM2, tag git `v8.2`, branch `release/v8.2` e arquivo `v8.2.zip`.
 
 ### 20/11/2026, 13:55 UTC: versão 8.0 (Console Técnico FullHD, Monitor LIVE, Base XNO e Odds por Jogo)
 

@@ -160,19 +160,28 @@ model NanoAccount {
 }
 
 model NanoWithdrawal {
-  id          String   @id @default(uuid())
-  userId      String
-  network     String
-  requestId   String
-  source      String
-  destination String
-  amountRaw   String
-  block       String?
-  confirmed   Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  account     NanoAccount @relation(fields: [userId, network], references: [userId, network], onDelete: NoAction, onUpdate: NoAction)
+  id             String    @id @default(uuid())
+  userId         String
+  network        String
+  requestId      String
+  source         String
+  destination    String
+  amountRaw      String
+  debitedCents   BigInt    @default(0)
+  status         String    @default("PENDING_AUDIT") // PENDING_AUDIT, BROADCAST, CONFIRMED, REJECTED
+  payoutMode     String    @default("COLD_WALLET")   // COLD_WALLET, HOT_WALLET
+  block          String?
+  confirmed      Boolean   @default(false)
+  auditedBy      String?
+  auditedAt      DateTime?
+  auditNote      String?
+  rejectedReason String?
+  batchId        String?
+  createdAt      DateTime  @default(now())
+  account        NanoAccount @relation(fields: [userId, network], references: [userId, network], onDelete: NoAction, onUpdate: NoAction)
   @@unique([userId, network, requestId])
   @@unique([network, block])
+  @@index([status, createdAt])
 }
 
 model NanoDeposit {

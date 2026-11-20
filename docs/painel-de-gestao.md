@@ -1,6 +1,6 @@
 # Painel de gestão
 
-Guia de uso de `/admin.html`, o **Console Técnico (v8.0)** em tela cheia (FullHD) de quem opera o cassino: telemetria da banca, monitor lateral **LIVE CLIENTS**, ajuste de odds por jogo/escolha, simulador de códigos, caixa Nano, contas, e-mails e registro de ações. Existe também a página `/admin` do site, mais simples, descrita no fim.
+Guia de uso de `/admin.html` (Console Técnico FullHD) e `/admin2.html` (Admin v2 Minimalista com tema Claro/Escuro, tabelas compactas e fila Cold Wallet) na **v8.2**: telemetria da banca, monitor lateral **LIVE CLIENTS**, ajuste de odds por jogo/escolha, simulador de códigos, caixa Nano + auditoria Cold Wallet (exportação `.json` diária e importação de `settlement.json` gerado em `tools/cold-wallet-reviewer.html`), contas, e-mails e registro de ações. Existe também a página `/admin` do site, mais simples, descrita no fim.
 
 ## Como entrar
 
