@@ -217,12 +217,49 @@ export async function snapshot(a: Account) {
   };
 }
 
-export async function requestWithdrawal(a: Account, input: Record<string, unknown>) {
+export interface WithdrawalDraft { destination: string; requestId: string; amount: string }
+
+/** Lê e valida o formato do pedido de saque (endereço, identificador e valor em raw). */
+export function parseWithdrawal(a: Account, input: Record<string, unknown>): WithdrawalDraft {
   const { destination, requestId } = input;
   const amount = amountRaw(input.amount);
   if (typeof requestId !== 'string' || !/^[a-f\d]{32}$/i.test(requestId) || typeof destination !== 'string' ||
       !address.test(destination) || destination === a.account || destination === 'nano_1111111111111111111111111111111111111111111111111111hifc8npp')
     throw new CashierError(400, 'Confira o endereço de destino e a identificação do saque.');
+  return { destination, requestId, amount };
+}
+
+export function findWithdrawal(a: Account, requestId: string) {
+  return prisma.nanoWithdrawal.findUnique({ where: { userId_network_requestId: { userId: a.userId, network: a.network, requestId } } });
+}
+
+/** Valor em XNO, como aparece para o jogador. */
+export function formatXno(raw: string) {
+  return display(raw);
+}
+
+/**
+ * Confere, sem debitar nada, se o saque passaria agora: endereço aceito pelo nó, mínimo, nenhum saque pendente
+ * e saldo suficiente no nó e na carteira. Evita mandar código por e-mail para um saque que seria recusado.
+ * A conferência definitiva continua em `requestWithdrawal`, dentro da transação.
+ */
+export async function precheckWithdrawal(a: Account, draft: WithdrawalDraft) {
+  if ((await rpc(a.rpcUrl, 'validate_account_number', { account: draft.destination })).valid !== '1')
+    throw new CashierError(400, 'Endereço Nano inválido.');
+  if (BigInt(draft.amount) < 10n * units) throw new CashierError(400, 'O saque mínimo é de 10 XNO.');
+  if (await prisma.nanoWithdrawal.findFirst({ where: { userId: a.userId, network: a.network, confirmed: false } }))
+    throw new CashierError(409, 'Aguarde a confirmação do saque anterior.');
+  const current = await balances(a);
+  if (BigInt(draft.amount) > (current.balance === '0' ? 0n : BigInt(amountRaw(current.balance))))
+    throw new CashierError(400, 'Saldo confirmado insuficiente.');
+  const wallet = await prisma.wallet.findUnique({ where: { userId: a.userId } });
+  const balanceKey = a.network === 'dev' ? 'demoBalance' : 'realBalance';
+  if (!wallet || wallet[balanceKey] < centsFor(draft.amount, 'ceil'))
+    throw new CashierError(400, a.network === 'dev' ? 'Saldo de teste insuficiente para este saque.' : 'Saldo real insuficiente para este saque.');
+}
+
+export async function requestWithdrawal(a: Account, input: Record<string, unknown>) {
+  const { destination, requestId, amount } = parseWithdrawal(a, input);
   if ((await rpc(a.rpcUrl, 'validate_account_number', { account: destination })).valid !== '1')
     throw new CashierError(400, 'Endereço Nano inválido.');
   const row = await prisma.$transaction(async tx => {

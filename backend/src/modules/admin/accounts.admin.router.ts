@@ -1,0 +1,292 @@
+import { Router, Request, Response } from 'express';
+import type { Prisma } from '@prisma/client';
+import prisma from '../../utils/db';
+import type { AuthenticatedRequest } from '../auth/auth.middleware';
+import { AuthError, AuthService, normalizeEmail } from '../auth/auth.service';
+import { CodeError, issueCode } from '../auth/email-code.service';
+import { forgetAccountState } from '../auth/account-state';
+import { emailStatus, sendEmail } from '../email/mailer';
+import { noticeEmail } from '../email/templates';
+import { configuredNetwork } from '../nano/cashier';
+
+/**
+ * Gestão de contas para o painel (`admin.html`): lista e busca, e-mail e confirmação, bloqueio,
+ * sessões, redefinição de senha, caixa de saída de e-mails e trilha das ações.
+ * É montado dentro de `/api/crypto-admin`, depois da exigência de sessão ADMIN.
+ */
+const router = Router();
+
+const formatMxc = (cents: bigint) => `${cents / 100n}.${(cents % 100n).toString().padStart(2, '0')}`;
+const actorOf = (req: Request) => (req as AuthenticatedRequest).user?.username ?? 'painel sem login';
+
+function fail(res: Response, error: unknown) {
+  if (error instanceof CodeError) return res.status(error.status).json({ error: error.message, code: error.code, ...error.extra });
+  if (error instanceof AuthError) return res.status(error.status).json({ error: error.message, code: error.code });
+  console.error('[ADMIN] Erro na gestão de contas:', error);
+  return res.status(500).json({ error: 'Não foi possível concluir a operação.' });
+}
+
+async function record(req: Request, action: string, targetUserId: string | null, details?: Prisma.InputJsonValue) {
+  await prisma.adminAction.create({ data: { actor: actorOf(req), action, targetUserId, details } });
+}
+
+async function target(id: string) {
+  const user = await prisma.user.findUnique({ where: { id } });
+  if (!user) throw new AuthError(404, 'Conta não encontrada.', 'NOT_FOUND');
+  return user;
+}
+
+const FILTERS: Record<string, Prisma.UserWhereInput> = {
+  verified: { emailVerifiedAt: { not: null } },
+  unverified: { email: { not: null }, emailVerifiedAt: null },
+  noemail: { email: null },
+  blocked: { status: 'BLOCKED' },
+  admins: { role: 'ADMIN' },
+};
+
+// ── Contas ───────────────────────────────────────────────────────────────────
+
+router.get('/users', async (req: Request, res: Response) => {
+  try {
+    const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase().slice(0, 80) : '';
+    const filter = typeof req.query.filter === 'string' && Object.hasOwn(FILTERS, req.query.filter) ? req.query.filter : 'all';
+    const pageSize = Math.min(100, Math.max(5, Number.parseInt(String(req.query.pageSize), 10) || 25));
+    const page = Math.max(1, Number.parseInt(String(req.query.page), 10) || 1);
+    const where: Prisma.UserWhereInput = {
+      ...(filter === 'all' ? {} : FILTERS[filter]),
+      ...(search ? { OR: [{ username: { contains: search, mode: 'insensitive' } }, { email: { contains: search, mode: 'insensitive' } }] } : {}),
+    };
+    const network = configuredNetwork() ?? 'live';
+
+    const [total, users, all, verified, unverified, noEmail, blocked] = await Promise.all([
+      prisma.user.count({ where }),
+      prisma.user.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: {
+          wallets: { select: { demoBalance: true, realBalance: true } },
+          nanoAccounts: { where: { network }, select: { address: true, network: true } },
+        },
+      }),
+      prisma.user.count(),
+      prisma.user.count({ where: FILTERS.verified }),
+      prisma.user.count({ where: FILTERS.unverified }),
+      prisma.user.count({ where: FILTERS.noemail }),
+      prisma.user.count({ where: FILTERS.blocked }),
+    ]);
+
+    return res.json({
+      total,
+      page,
+      pageSize,
+      filter,
+      search,
+      summary: { all, verified, unverified, noEmail, blocked },
+      users: users.map((user) => ({
+        id: user.id,
+        username: user.username,
+        role: user.role,
+        email: user.email,
+        emailVerified: user.emailVerifiedAt !== null,
+        emailVerifiedAt: user.emailVerifiedAt,
+        pendingEmail: user.pendingEmail,
+        status: user.status,
+        blockedReason: user.blockedReason,
+        web3: Boolean(user.ethAddress),
+        createdAt: user.createdAt,
+        lastLoginAt: user.lastLoginAt,
+        realBalanceMxc: formatMxc(user.wallets?.realBalance ?? 0n),
+        demoBalanceMxc: formatMxc(user.wallets?.demoBalance ?? 0n),
+        nanoAddress: user.nanoAccounts[0]?.address ?? null,
+        nanoNetwork: user.nanoAccounts[0]?.network ?? null,
+      })),
+    });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+/** Ficha da conta: e-mails enviados, código pendente (sem o código) e ações de gestão. */
+router.get('/users/:id', async (req: Request, res: Response) => {
+  try {
+    const user = await target(req.params.id);
+    const [emails, actions, pending, rounds] = await Promise.all([
+      prisma.emailMessage.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, take: 10 }),
+      prisma.adminAction.findMany({ where: { targetUserId: user.id }, orderBy: { createdAt: 'desc' }, take: 10 }),
+      prisma.emailToken.findMany({
+        where: { userId: user.id, consumedAt: null, expiresAt: { gt: new Date() } },
+        orderBy: { createdAt: 'desc' },
+        select: { purpose: true, email: true, attempts: true, expiresAt: true, createdAt: true },
+      }),
+      prisma.gameRound.count({ where: { session: { userId: user.id } } }),
+    ]);
+    return res.json({
+      user: {
+        id: user.id, username: user.username, role: user.role, email: user.email, emailVerifiedAt: user.emailVerifiedAt,
+        pendingEmail: user.pendingEmail, status: user.status, blockedReason: user.blockedReason, blockedAt: user.blockedAt,
+        web3: Boolean(user.ethAddress), createdAt: user.createdAt, lastLoginAt: user.lastLoginAt, rounds,
+      },
+      pendingCodes: pending,
+      emails,
+      actions,
+    });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+/** Marca o e-mail cadastrado como confirmado ou não confirmado. */
+router.post('/users/:id/verify-email', async (req: Request, res: Response) => {
+  try {
+    const user = await target(req.params.id);
+    const verified = req.body?.verified !== false;
+    if (verified && !user.email) throw new AuthError(400, 'Esta conta não tem e-mail cadastrado.', 'NO_EMAIL');
+    await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: verified ? user.emailVerifiedAt ?? new Date() : null } });
+    forgetAccountState(user.id);
+    await record(req, verified ? 'EMAIL_MARKED_VERIFIED' : 'EMAIL_MARKED_UNVERIFIED', user.id, { email: user.email });
+    return res.json({ ok: true });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+router.post('/users/:id/resend-verification', async (req: Request, res: Response) => {
+  try {
+    const user = await target(req.params.id);
+    if (!user.email) throw new AuthError(400, 'Esta conta não tem e-mail cadastrado.', 'NO_EMAIL');
+    if (user.emailVerifiedAt) throw new AuthError(409, 'O e-mail desta conta já está confirmado.', 'ALREADY_VERIFIED');
+    const issued = await issueCode({ user, purpose: 'VERIFY_EMAIL', email: user.email });
+    await record(req, 'VERIFICATION_RESENT', user.id, { email: user.email });
+    return res.json(issued);
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+/** Corrige o e-mail da conta. `verified: true` já o deixa confirmado; sem isso a pessoa confirma pelo código. */
+router.post('/users/:id/email', async (req: Request, res: Response) => {
+  try {
+    const user = await target(req.params.id);
+    const email = normalizeEmail(req.body?.email);
+    if (!email) throw new AuthError(400, 'Informe um e-mail válido.', 'INVALID_EMAIL');
+    const owner = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+    if (owner && owner.id !== user.id) throw new AuthError(409, 'Este e-mail já está em uso por outra conta.', 'EMAIL_TAKEN');
+    const verified = req.body?.verified === true;
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { email, emailVerifiedAt: verified ? new Date() : null, pendingEmail: null },
+    });
+    await AuthService.discardPendingCodes(user.id);
+    forgetAccountState(user.id);
+    await record(req, 'EMAIL_SET', user.id, { from: user.email, to: email, verified });
+    return res.json({ ok: true });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+/** Bloqueia a conta: as sessões abertas param de funcionar e novos logins são recusados. */
+router.post('/users/:id/block', async (req: Request, res: Response) => {
+  try {
+    const user = await target(req.params.id);
+    if (user.role === 'ADMIN') throw new AuthError(400, 'Contas administradoras não podem ser bloqueadas pelo painel.', 'ADMIN_TARGET');
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 300) : '';
+    if (!reason) throw new AuthError(400, 'Informe o motivo do bloqueio.', 'REASON_REQUIRED');
+    await prisma.user.update({ where: { id: user.id }, data: { status: 'BLOCKED', blockedReason: reason, blockedAt: new Date() } });
+    await AuthService.discardPendingCodes(user.id);
+    forgetAccountState(user.id);
+    await record(req, 'ACCOUNT_BLOCKED', user.id, { reason });
+    return res.json({ ok: true });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+router.post('/users/:id/unblock', async (req: Request, res: Response) => {
+  try {
+    const user = await target(req.params.id);
+    await prisma.user.update({ where: { id: user.id }, data: { status: 'ACTIVE', blockedReason: null, blockedAt: null } });
+    forgetAccountState(user.id);
+    await record(req, 'ACCOUNT_UNBLOCKED', user.id, { previousReason: user.blockedReason });
+    return res.json({ ok: true });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+/** Encerra todas as sessões abertas da conta: a pessoa precisa entrar de novo. */
+router.post('/users/:id/revoke-sessions', async (req: Request, res: Response) => {
+  try {
+    const user = await target(req.params.id);
+    await prisma.user.update({ where: { id: user.id }, data: { tokenVersion: { increment: 1 } } });
+    forgetAccountState(user.id);
+    await record(req, 'SESSIONS_REVOKED', user.id);
+    return res.json({ ok: true });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+/** Envia ao e-mail da conta o código de redefinição de senha (a pessoa conclui em /recuperar). */
+router.post('/users/:id/send-password-reset', async (req: Request, res: Response) => {
+  try {
+    const user = await target(req.params.id);
+    if (!user.email) throw new AuthError(400, 'Esta conta não tem e-mail cadastrado.', 'NO_EMAIL');
+    if (user.ethAddress) throw new AuthError(400, 'Esta conta entra por carteira e não tem senha.', 'NO_PASSWORD');
+    const issued = await issueCode({ user, purpose: 'RESET_PASSWORD', email: user.email });
+    await record(req, 'PASSWORD_RESET_SENT', user.id, { email: user.email });
+    return res.json(issued);
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+// ── E-mails ──────────────────────────────────────────────────────────────────
+
+router.get('/email-config', (_req: Request, res: Response) => res.json(emailStatus()));
+
+/** Caixa de saída: o que o sistema tentou enviar. O texto só aparece quando EMAIL_KEEP_BODY está ativo. */
+router.get('/emails', async (req: Request, res: Response) => {
+  try {
+    const limit = Math.min(100, Math.max(1, Number.parseInt(String(req.query.limit), 10) || 30));
+    const messages = await prisma.emailMessage.findMany({ orderBy: { createdAt: 'desc' }, take: limit });
+    const ids = Array.from(new Set(messages.map((message) => message.userId).filter((id): id is string => !!id)));
+    const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, username: true } });
+    const names = new Map(users.map((user) => [user.id, user.username]));
+    return res.json({
+      config: emailStatus(),
+      messages: messages.map((message) => ({ ...message, username: message.userId ? names.get(message.userId) ?? null : null })),
+    });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+router.post('/email-test', async (req: Request, res: Response) => {
+  try {
+    const to = normalizeEmail(req.body?.to);
+    if (!to) throw new AuthError(400, 'Informe um e-mail válido para o teste.', 'INVALID_EMAIL');
+    const result = await sendEmail({ to, purpose: 'TEST', ...noticeEmail('TEST', '') });
+    await record(req, 'EMAIL_TEST', null, { to, status: result.status });
+    return res.json(result);
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+router.get('/actions', async (req: Request, res: Response) => {
+  try {
+    const limit = Math.min(100, Math.max(1, Number.parseInt(String(req.query.limit), 10) || 30));
+    const actions = await prisma.adminAction.findMany({ orderBy: { createdAt: 'desc' }, take: limit });
+    const ids = Array.from(new Set(actions.map((action) => action.targetUserId).filter((id): id is string => !!id)));
+    const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, username: true } });
+    const names = new Map(users.map((user) => [user.id, user.username]));
+    return res.json({ actions: actions.map((action) => ({ ...action, targetUsername: action.targetUserId ? names.get(action.targetUserId) ?? null : null })) });
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+export default router;

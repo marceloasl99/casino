@@ -9,6 +9,7 @@ import { emitWalletUpdate } from '../../utils/liveFeed';
 import { AdminService } from '../admin/admin.service';
 import { AuthService } from '../auth/auth.service';
 import { requireAuth, requireAdmin } from '../auth/auth.middleware';
+import accountsAdminRouter from '../admin/accounts.admin.router';
 import { WalletService } from '../wallet/wallet.service';
 import {
   accountFor, CENTS_PER_XNO, realBettingEnabled,
@@ -333,6 +334,9 @@ if (process.env.TEMP_ADMIN_NO_AUTH === 'true') {
   router.use(requireAuth, requireAdmin);
 }
 
+// Gestão de contas, e-mails e trilha de ações (seção "Usuários" do painel).
+router.use(accountsAdminRouter);
+
 router.get('/state', async (_req: Request, res: Response) => {
   try {
     return res.json(await buildFullState());
@@ -487,10 +491,14 @@ router.post('/create-test-user', async (req: Request, res: Response) => {
     const rawUsername = typeof req.body?.username === 'string' && req.body.username.trim()
       ? req.body.username.trim()
       : `tester_${Date.now()}`;
-    const result = await AuthService.register(rawUsername, 'Test1234!');
+    // Senha aleatória por conta, mostrada uma única vez no painel. O e-mail fictício já nasce confirmado,
+    // então a conta pode usar o caixa; os códigos de saque dela aparecem na caixa de saída do painel.
+    const password = randomBytes(9).toString('base64url');
+    const result = await AuthService.createOperatorAccount(rawUsername, password, `${rawUsername.toLowerCase()}@teste.local`);
     return res.status(201).json({
       username: result.user.username,
-      password: 'Test1234!',
+      email: result.user.email,
+      password,
       token: result.token,
       user: result.user,
     });

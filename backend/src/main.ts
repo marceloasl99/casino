@@ -16,6 +16,7 @@ import gamesRouter from './modules/games/games.router';
 import adminRouter from './modules/admin/admin.router';
 import { rateLimit, redis } from './utils/redis';
 import { TokenPayload } from './modules/auth/auth.service';
+import { accountState } from './modules/auth/account-state';
 import { setIO } from './utils/socket';
 import { warmLiveFeedFromDb } from './utils/liveFeed';
 import prisma from './utils/db';
@@ -36,14 +37,16 @@ export const io = new SocketIOServer(server, {
 });
 setIO(io);
 
-io.use((socket, next) => {
+io.use(async (socket, next) => {
   const token = socket.handshake.auth?.token || socket.handshake.headers?.authorization?.replace('Bearer ', '');
   if (!token) {
     return next(); // Allow anonymous connection for public tickers, but no private rooms
   }
   try {
     const decoded = jwt.verify(token, JWT_SECRET) as TokenPayload;
-    socket.data.user = decoded;
+    // Conta bloqueada ou com sessões encerradas conecta só como visitante.
+    const state = await accountState(decoded.userId);
+    if (state && state.status !== 'BLOCKED' && (decoded.tv ?? 0) === state.tokenVersion) socket.data.user = decoded;
     next();
   } catch {
     next();

@@ -13,17 +13,73 @@ enum Role {
 }
 
 model User {
-  id            String        @id @default(uuid())
-  username      String        @unique
-  password_hash String
-  ethAddress    String?       @unique
-  role          Role          @default(USER)
-  preferences   Json?         // { theme: "matrix", volume: 0.5, soundMuted: false, reducedMotion: false }
-  nanoAccounts  NanoAccount[]
-  nanoDeposits  NanoDeposit[]
-  wallets       Wallet?
-  sessions      GameSession[]
-  createdAt     DateTime      @default(now())
+  id              String        @id @default(uuid())
+  username        String        @unique
+  password_hash   String
+  email           String?       @unique   // Sempre em minúsculas. Nulo em contas antigas e nas criadas por carteira Web3.
+  emailVerifiedAt DateTime?
+  pendingEmail    String?       // Novo endereço à espera de confirmação (troca de e-mail)
+  status          String        @default("ACTIVE") // ACTIVE, BLOCKED
+  blockedReason   String?
+  blockedAt       DateTime?
+  tokenVersion    Int           @default(0) // Aumenta para encerrar todas as sessões abertas
+  lastLoginAt     DateTime?
+  ethAddress      String?       @unique
+  role            Role          @default(USER)
+  preferences     Json?         // { theme: "matrix", volume: 0.5, soundMuted: false, reducedMotion: false }
+  nanoAccounts    NanoAccount[]
+  nanoDeposits    NanoDeposit[]
+  wallets         Wallet?
+  sessions        GameSession[]
+  emailTokens     EmailToken[]
+  createdAt       DateTime      @default(now())
+}
+
+// Código de uso único enviado por e-mail. Só o hash fica gravado.
+model EmailToken {
+  id         String    @id @default(uuid())
+  userId     String
+  purpose    String    // VERIFY_EMAIL, CHANGE_EMAIL, RESET_PASSWORD, WITHDRAW
+  email      String    // Endereço para o qual o código foi enviado
+  codeHash   String
+  payload    Json?     // O que o código autoriza (ex.: destino e valor do saque)
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, createdAt])
+  @@index([expiresAt])
+}
+
+// Registro de cada e-mail que o sistema tentou enviar (caixa de saída do painel).
+model EmailMessage {
+  id        String   @id @default(uuid())
+  userId    String?
+  to        String
+  purpose   String
+  subject   String
+  status    String   // SENT (entregue ao servidor de e-mail), STORED (sem SMTP: só registrado), FAILED
+  error     String?
+  body      String?  // Texto do e-mail. Só é guardado com EMAIL_KEEP_BODY=true (homologação).
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+}
+
+// Trilha das ações de gestão de contas feitas no painel.
+model AdminAction {
+  id           String   @id @default(uuid())
+  actor        String   // Usuário administrador, ou "painel sem login" quando TEMP_ADMIN_NO_AUTH=true
+  action       String
+  targetUserId String?
+  details      Json?
+  createdAt    DateTime @default(now())
+
+  @@index([targetUserId, createdAt])
+  @@index([createdAt])
 }
 
 model Wallet {
