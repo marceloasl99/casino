@@ -8,11 +8,12 @@ O caixa recebe e envia XNO por um nó Nano controlado pela própria casa. Não h
 | --- | --- |
 | Código do backend (`backend/src/modules/nano/`) | Implementado (inclui `cashier.ts`, `cashier.router.ts` e `temp-admin.router.ts`) |
 | Migrations `20261119000200_nano_cashier` e `20261119000300_nano_deposits` | **Aplicadas em produção** e em banco de teste (`matrix_nano_test`) |
-| Backend em homologação | **Em execução** na versão 6.0, release `/opt/xcyber-matrix-casino-releases/v6.0.20261120T023324Z/backend`, processo PM2 `matrix-backend-v6` (porta `13001`). `/api/health` 200 retorna `version: "6.0.0"`, `realBetting: true` e `cryptoNetwork: "live"`. Os processos da 5.0 (`matrix-backend-v5`, `matrix-frontend-v5`) ficaram parados no PM2 para permitir a volta. |
+| Migration `20261120000000_user_accounts` (contas, e-mail e registro de ações) | **Aplicada em produção** em 20/11/2026, com backup anterior em `/var/backups/xcyber-matrix-casino/pre-contas-20261120T033306Z.dump` |
+| Backend em homologação | **Em execução** na versão 6.0, release `/opt/xcyber-matrix-casino-releases/v6.0.20261120T033306Z/backend`, processo PM2 `matrix-backend-v6-contas` (porta `13001`). `/api/health` 200 retorna `version: "6.0.0"`, `realBetting: true` e `cryptoNetwork: "live"`. Os processos da 5.0 (`matrix-backend-v5`, `matrix-frontend-v5`) ficaram parados no PM2 para permitir a volta. |
 | Taxa | Fixa no caixa: 1 XNO = 1.000 MXC. |
 | Nó Nano | **Em execução (`live`)**: container Docker `matrix-nano-live` (`nanocurrency/nano:V28.2`), P2P na porta `7075`, RPC em `127.0.0.1:7076`, dados em `/var/lib/nano-live/Nano`. |
 | Caixa em produção | **Ativo em `LIVE`** (`NANO_ALLOW_HTTP_LIVE=true`, `ALLOW_REAL_BETTING=true`). Contas Nano `live` derivadas para os usuários. |
-| Frontend (`NanoCashier.tsx`, `wallet/page.tsx`, `admin.html`) | Publicado no processo PM2 `matrix-frontend-v6` (porta `13008`). |
+| Frontend (`NanoCashier.tsx`, `wallet/page.tsx`, `admin.html`) | Publicado no processo PM2 `matrix-frontend-v6-contas` (porta `13008`). A publicação anterior da 6.0 (`matrix-backend-v6` e `matrix-frontend-v6`) ficou parada, para voltar atrás. |
 | Painel de gestão | Disponível em `/admin.html` e `/api/crypto-admin`. Exige sessão ADMIN desde a 5.0; **nesta homologação está com `TEMP_ADMIN_NO_AUTH=true` (sem login)**, a pedido, enquanto o ambiente é de teste. Desativável com `DISABLE_TEMP_ADMIN=true`. |
 | Testes de integração (`scripts/nano-cashier/e2e.mjs`) | 17 cenários passando em `dist/main.js`, já com a confirmação de e-mail e o código de saque. |
 | Backup do banco de produção | `/var/backups/xcyber-matrix-casino/pre-nano-cashier-20261119T181317Z.dump`, restaurado em banco separado com as mesmas contagens (6 usuários, 6 carteiras, 2.467 lançamentos, 1.381 rodadas, 3 migrations) |
