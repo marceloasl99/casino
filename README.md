@@ -1,5 +1,17 @@
 # xCyber MatriX Casino — v8.2
 
+[![Version](https://img.shields.io/badge/version-8.2-238636?style=flat-square)](CHANGELOG.md)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)](frontend)
+[![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white)](backend)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)](docker-compose.yml)
+[![Redis](https://img.shields.io/badge/Redis-DC382D?style=flat-square&logo=redis&logoColor=white)](docker-compose.yml)
+[![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)](docker-compose.yml)
+[![Self-hosted](https://img.shields.io/badge/self--hosted-6e7681?style=flat-square)](docs/manual-de-instalacao-e-seguranca.md)
+[![i18n](https://img.shields.io/badge/i18n-EN%20%2B%20PT--BR-8250df?style=flat-square)](frontend)
+
+> **English:** Self-hosted online casino — 6 games (16 tables), demo and real balances in Nano (XNO), house-bank reserves, built-in crypto cashier, bilingual admin panels and forensic cold-wallet audit. Backend-authoritative: every bet, draw and payout is decided server-side. See [docs/README.md](docs/README.md) for the full documentation index.
+
+
 Cassino autohospedado com seis jogos, saldo de demonstração e saldo real em Nano (XNO). **Versão 8.2.**
 
 O backend decide tudo o que envolve dinheiro: aposta, sorteio, prêmio e saldo. O site só envia a jogada e mostra a resposta. Com saldo real, uma aposta só é aceita quando a banca do cassino tem saldo reservado para o maior prêmio que ela pode pagar.
