@@ -1,35 +1,123 @@
-# xCyber MatriX Casino — v8.2
+<a name="top"></a>
 
-[![Version](https://img.shields.io/badge/version-8.2-238636?style=flat-square)](CHANGELOG.md)
-[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)](frontend)
-[![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white)](backend)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)](docker-compose.yml)
-[![Redis](https://img.shields.io/badge/Redis-DC382D?style=flat-square&logo=redis&logoColor=white)](docker-compose.yml)
-[![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)](docker-compose.yml)
-[![Self-hosted](https://img.shields.io/badge/self--hosted-6e7681?style=flat-square)](docs/manual-de-instalacao-e-seguranca.md)
-[![i18n](https://img.shields.io/badge/i18n-EN%20%2B%20PT--BR-8250df?style=flat-square)](frontend)
+<p align="center">
+  <b>Português</b> · <a href="#english-version">English</a>
+</p>
 
-> **English:** Self-hosted online casino — 6 games (16 tables), demo and real balances in Nano (XNO), house-bank reserves, built-in crypto cashier, bilingual admin panels and forensic cold-wallet audit. Backend-authoritative: every bet, draw and payout is decided server-side. See [docs/README.md](docs/README.md) for the full documentation index.
+<p align="center">
+  <strong>🎰 xCyber MatriX Casino — Cassino autohospedado com 6 jogos e caixa crypto próprio</strong><br/>
+  Seis jogos em 16 mesas, saldo de demonstração e saldo real em Nano (XNO),<br/>
+  banca do cassino com reservas, painéis admin FullHD e auditoria forense de cold wallet.
+</p>
 
+<p align="center">
+  <a href="docs/manual-de-instalacao-e-seguranca.md"><img src="https://img.shields.io/badge/🚀%20Instalação-Manual%20completo-238636?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Manual de instalação" /></a>
+  &nbsp;
+  <a href="docs/README.md"><img src="https://img.shields.io/badge/📚%20Documentação-Índice%20completo-2563eb?style=for-the-badge&logo=gitbook&logoColor=white" alt="Documentação" /></a>
+  &nbsp;
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/🗂%20Versões-v8.2-181717?style=for-the-badge&logo=github&logoColor=white" alt="Changelog" /></a>
+</p>
 
-Cassino autohospedado com seis jogos, saldo de demonstração e saldo real em Nano (XNO). **Versão 8.2.**
+<p align="center">
+  <img src="https://img.shields.io/badge/version-8.2-238636?style=flat-square" alt="v8.2" />
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js" />
+  <img src="https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js" />
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/Redis-DC382D?style=flat-square&logo=redis&logoColor=white" alt="Redis" />
+  <img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
+  <img src="https://img.shields.io/badge/Nano-XNO-2b8fd6?style=flat-square" alt="Nano" />
+  <img src="https://img.shields.io/badge/i18n-EN%20%2B%20PT--BR-8250df?style=flat-square" alt="i18n" />
+  <img src="https://img.shields.io/badge/self--hosted-6e7681?style=flat-square" alt="self-hosted" />
+</p>
 
-O backend decide tudo o que envolve dinheiro: aposta, sorteio, prêmio e saldo. O site só envia a jogada e mostra a resposta. Com saldo real, uma aposta só é aceita quando a banca do cassino tem saldo reservado para o maior prêmio que ela pode pagar.
+> **O que é:** plataforma de cassino completa e autohospedada — frontend em Next.js 14, backend em Node.js 22 + Express, PostgreSQL 16 como fonte da verdade de saldos e livro-razão, Redis 7 para limites e cache, e um nó Nano próprio para depósitos e saques. O backend decide **tudo** que envolve dinheiro: aposta, sorteio, prêmio e saldo. O site só envia a jogada e mostra a resposta.
 
-## O que tem
+---
 
-- **Seis jogos, 16 mesas:** Mines, Crash, Plinko, roleta (europeia, americana e rápida), blackjack (três mesas) e seis máquinas de caça-níqueis com jackpot progressivo.
-- **Dois saldos:** demonstração (10.000,00 MXC no cadastro) e real, creditado por depósitos em XNO a 1 XNO = 1.000 MXC.
-- **Caixa Nano:** depósito e saque por um nó Nano da própria casa, sem intermediário de pagamento.
-- **Contas:** cadastro com e-mail confirmado, código por e-mail em cada saque, recuperação de senha, sessões revogáveis.
-- **Banca do cassino:** base inicial configurável em XNO (`100 XNO = 100.000 MXC`), controle em três pilares (banca total + passivo de jogadores, saldo de prêmios & livre para apostas, lucro retido & jackpot), teto automático por mesa e retenção configurável do lucro.
-- **Odds selecionáveis por jogo e escolha:** ajuste fino de `0` a `100` (padrão `60%` acerto / `40%` lucro do cassino) para Roleta (por tipo de aposta), Blackjack, Mines, Crash, Plinko e Caça-níqueis em `backend/src/config/winRates.ts` e no painel.
-- **Console Técnico FullHD (`/admin.html`) e Admin v2 Minimalista (`/admin2.html`):** telemetria fixa no topo, menu lateral esquerdo **LIVE CLIENTS** com filtros/expansão e **Inspector LIVE** por jogador, temas Claro/Escuro, tabelas densas, simulador de códigos por e-mail e fila dedicada para auditoria Cold Wallet.
-- **Custódia Offline Cold Wallet + Auditoria Forense 24h (`tools/cold-wallet-reviewer.html`):** reservas em XNO fora da rede; saques entram em `PENDING_AUDIT` (prazo de até 24h, sem disparo automático), exportam lote `.json` diário (`SHA-256`) com Cash-In, reconciliação contábil e todas as jogadas/ledger para conferência offline com QR Code Nano nativo e importação de `settlement.json` com estorno atômico automático em recusas.
-- **Bilíngue (`EN` padrão + `PT-BR`) e Conformidade:** interface integralmente traduzida (padrão inglês; português carregado automaticamente apenas para IPs geolocalizáveis em países lusófonos via `geoip-lite` ou quando o usuário seleciona português com persistência em cookie `xcm_lang`), regras claras de auditoria 24h (`/disclaimer`), LGPD/GDPR + tabela de cookies (`/lgpd`) e central de suporte categorizada (`/suporte`).
-- **Site:** lobby em galeria, cockpit **FullHD sem rolagem vertical** em todos os jogos, roda de roleta vetorial em alta definição com bola 3D, ranking, histórico com resumo, busca rápida, instalação como aplicativo, animações e som sintetizado.
+## 📑 Sumário
 
-## Documentação
+- [O que é](#-o-que-é)
+- [Telas e mesas](#-telas-e-mesas)
+- [O que tem](#-o-que-tem)
+- [Como o sistema decide](#-como-o-sistema-decide)
+- [Documentação](#-documentação)
+- [Arquitetura](#-arquitetura)
+- [Estrutura de arquivos](#-estrutura-de-arquivos)
+- [Testes](#-testes)
+- [Antes de operar com dinheiro real](#-antes-de-operar-com-dinheiro-real)
+- [Versões](#-versões)
+
+---
+
+## 🎰 O que é
+
+Um cassino online completo que roda na sua própria infraestrutura, com dois saldos por conta — **demonstração** (10.000,00 MXC no cadastro) e **real** (crédito por depósitos em XNO a **1 XNO = 1.000 MXC**). Não há intermediário de pagamento: o caixa é um nó Nano da própria casa.
+
+| Área | O que entrega |
+| :--- | :--- |
+| **Jogos** | 6 jogos em 16 mesas: Mines, Crash, Plinko, roleta (europeia, americana e rápida), blackjack (3 mesas) e 6 caça-níqueis com jackpot progressivo |
+| **Saldos** | Demo + real por conta, com livro-razão contábil imutável por transação |
+| **Caixa Nano** | Depósito e saque direto no nó XNO da casa, sem gateway de pagamento |
+| **Banca do cassino** | Base inicial configurável em XNO, controle em 3 pilares (banca total + passivo, saldo de prêmios & livre, lucro retido & jackpot), teto automático por mesa e retenção configurável |
+| **Odds por jogo** | Ajuste fino de `0` a `100` (padrão `60%` acerto / `40%` lucro da casa) em `backend/src/config/winRates.ts` e no painel |
+| **Contas** | Cadastro com e-mail confirmado, código por e-mail em cada saque, recuperação de senha, sessões revogáveis |
+| **Admin** | Console técnico FullHD (`/admin.html`) e Admin v2 minimalista (`/admin2.html`): telemetria fixa, LIVE CLIENTS com filtros, Inspector LIVE por jogador, temas claro/escuro |
+| **Cold wallet** | Reservas em XNO fora da rede; saques entram em `PENDING_AUDIT` (até 24h), lote `.json` diário com SHA-256, reconciliação contábil e estorno atômico em recusas (`tools/cold-wallet-reviewer.html`) |
+| **Site** | Lobby em galeria, cockpit FullHD sem rolagem vertical, roda de roleta vetorial com bola 3D, ranking, histórico com resumo, busca rápida, PWA instalável, sons sintetizados |
+| **i18n** | Interface em inglês (padrão) e português — PT-BR carregado automaticamente para IPs lusófonos via `geoip-lite` ou seleção manual com cookie `xcm_lang` |
+| **Conformidade** | Regras de auditoria 24h (`/disclaimer`), LGPD/GDPR + tabela de cookies (`/lgpd`), central de suporte categorizada (`/suporte`) |
+
+## 🖼 Telas e mesas
+
+A arte de cada mesa é gerada pelo design system do projeto (`design-system/xcyber-matrix-casino/tables/`) e servida pelo frontend em `frontend/public/matrix/tables/`.
+
+### Lobby
+
+<img src="https://raw.githubusercontent.com/marceloasl99/casino/main/frontend/src/app/opengraph-image.jpg" alt="xCyber MatriX Casino — lobby" width="100%" />
+
+### As 16 mesas
+
+<table>
+<tr>
+<td width="25%" valign="top"><img src="https://raw.githubusercontent.com/marceloasl99/casino/main/frontend/public/matrix/tables/roulette-european.webp" alt="Roleta europeia" /><br/><sub><b>Roleta europeia</b></sub></td>
+<td width="25%" valign="top"><img src="https://raw.githubusercontent.com/marceloasl99/casino/main/frontend/public/matrix/tables/roulette-american.webp" alt="Roleta americana" /><br/><sub><b>Roleta americana</b></sub></td>
+<td width="25%" valign="top"><img src="https://raw.githubusercontent.com/marceloasl99/casino/main/frontend/public/matrix/tables/roulette-speed.webp" alt="Roleta rápida" /><br/><sub><b>Roleta rápida</b></sub></td>
+<td width="25%" valign="top"><img src="https://raw.githubusercontent.com/marceloasl99/casino/main/frontend/public/matrix/tables/blackjack-classic.webp" alt="Blackjack clássico" /><br/><sub><b>Blackjack clássico</b></sub></td>
+</tr>
+<tr>
+<td width="25%" valign="top"><img src="https://raw.githubusercontent.com/marceloasl99/casino/main/frontend/public/matrix/tables/blackjack-multihand.webp" alt="Blackjack multi-mão" /><br/><sub><b>Blackjack multi-mão</b></sub></td>
+<td width="25%" valign="top"><img src="https://raw.githubusercontent.com/marceloasl99/casino/main/frontend/public/matrix/tables/blackjack-surrender.webp" alt="Blackjack surrender" /><br/><sub><b>Blackjack surrender</b></sub></td>
+<td width="25%" valign="top"><img src="https://raw.githubusercontent.com/marceloasl99/casino/main/frontend/public/matrix/tables/mines-sentinel.webp" alt="Mines Sentinel" /><br/><sub><b>Mines Sentinel</b></sub></td>
+<td width="25%" valign="top"><img src="https://raw.githubusercontent.com/marceloasl99/casino/main/frontend/public/matrix/tables/mines-highrisk.webp" alt="Mines High Risk" /><br/><sub><b>Mines High Risk</b></sub></td>
+</tr>
+<tr>
+<td width="25%" valign="top"><img src="https://raw.githubusercontent.com/marceloasl99/casino/main/frontend/public/matrix/tables/crash-bullet_time.webp" alt="Crash Bullet Time" /><br/><sub><b>Crash Bullet Time</b></sub></td>
+<td width="25%" valign="top"><img src="https://raw.githubusercontent.com/marceloasl99/casino/main/frontend/public/matrix/tables/plinko-12_medium.webp" alt="Plinko" /><br/><sub><b>Plinko</b></sub></td>
+<td width="25%" valign="top"><img src="https://raw.githubusercontent.com/marceloasl99/casino/main/frontend/public/matrix/tables/slots-oracle.webp" alt="Slots Oracle" /><br/><sub><b>Slots Oracle</b></sub></td>
+<td width="25%" valign="top"><img src="https://raw.githubusercontent.com/marceloasl99/casino/main/frontend/public/matrix/tables/slots-red_pill.webp" alt="Slots Red Pill" /><br/><sub><b>Slots Red Pill</b></sub></td>
+</tr>
+<tr>
+<td width="25%" valign="top"><img src="https://raw.githubusercontent.com/marceloasl99/casino/main/frontend/public/matrix/tables/slots-morpheus.webp" alt="Slots Morpheus" /><br/><sub><b>Slots Morpheus</b></sub></td>
+<td width="25%" valign="top"><img src="https://raw.githubusercontent.com/marceloasl99/casino/main/frontend/public/matrix/tables/slots-neon_vault.webp" alt="Slots Neon Vault" /><br/><sub><b>Slots Neon Vault</b></sub></td>
+<td width="25%" valign="top"><img src="https://raw.githubusercontent.com/marceloasl99/casino/main/frontend/public/matrix/tables/slots-cyber_fruits.webp" alt="Slots Cyber Fruits" /><br/><sub><b>Slots Cyber Fruits</b></sub></td>
+<td width="25%" valign="top"><img src="https://raw.githubusercontent.com/marceloasl99/casino/main/frontend/public/matrix/tables/slots-matrix_code.webp" alt="Slots Matrix Code" /><br/><sub><b>Slots Matrix Code</b></sub></td>
+</tr>
+</table>
+
+> Capturas de tela do lobby e dos cockpits em gameplay serão adicionadas em `docs/img/` conforme as sessões de demonstração forem geradas.
+
+## 🛡 Como o sistema decide
+
+Cinco regras valem em todo o código:
+
+1. O backend decide resultado e saldo; o navegador não.
+2. Todo sorteio vem de `node:crypto`. `Math.random()` não é usado nos jogos.
+3. Dinheiro é sempre um inteiro em centavos, nunca ponto flutuante.
+4. Nenhum saldo muda sem uma linha no livro-razão, na mesma transação.
+5. Com saldo real, nenhum prêmio sai sem saldo reservado na banca.
+
+## 📚 Documentação
 
 O índice completo está em [docs/README.md](docs/README.md).
 
@@ -48,7 +136,7 @@ O índice completo está em [docs/README.md](docs/README.md).
 | O que falta fazer | [Roteiro](docs/roteiro.md) |
 | O que mudou em cada versão | [CHANGELOG](CHANGELOG.md) |
 
-## Arquitetura em uma figura
+## 🏗 Arquitetura
 
 ```mermaid
 flowchart LR
@@ -60,86 +148,21 @@ flowchart LR
     Back --> Nano["Nó Nano<br/>(XNO)"]
 ```
 
-Cinco regras valem em todo o código:
-
-1. O backend decide resultado e saldo; o navegador não.
-2. Todo sorteio vem de `node:crypto`. `Math.random()` não é usado nos jogos.
-3. Dinheiro é sempre um inteiro em centavos, nunca ponto flutuante.
-4. Nenhum saldo muda sem uma linha no livro-razão, na mesma transação.
-5. Com saldo real, nenhum prêmio sai sem saldo reservado na banca.
-
-Detalhes em [docs/arquitetura.md](docs/arquitetura.md).
-
-## Jogos e retorno
-
-| Jogo | Retorno ao jogador | Observação |
-| :--- | :--- | :--- |
-| Plinko | 98,9% a 99,1% | Nove tabelas: 8, 12 ou 16 fileiras, três riscos |
-| Roleta europeia e rápida | 97,30% | Um zero |
-| Mines | 96,25% a 97,00% | 1 a 24 minas |
-| Crash | 96,05% a 97,00% | Teto de 10.000× |
-| Roleta americana | 94,74% | Zero e duplo zero |
-| Morpheus, Cyber Fruits, Neon Vault | cerca de 94% | Caça-níqueis |
-| The Oracle | cerca de 89% | Caça-níqueis com rodadas grátis |
-| Matrix Code | 50,6% | Caça-níqueis |
-| Red Pill / Blue Pill | 46,2% | Caça-níqueis |
-| Blackjack | depende das decisões | Natural paga 3 para 2 |
-
-Os valores foram calculados ou medidos com `scripts/measure_returns.ts`. Só Mines e Crash têm o resultado recalculável pelas sementes da rodada; nos outros, a verificação confere apenas o hash. Regras completas em [docs/jogos.md](docs/jogos.md).
-
-## Rodar na sua máquina
-
-Requisitos: Node.js 22, PostgreSQL 16 e Redis 7.
-
-```bash
-# 1. Banco
-psql -U postgres -c 'CREATE DATABASE matrix_casino'
-
-# 2. Backend (porta 3001)
-cd backend
-npm ci
-# Edite backend/.env: DATABASE_URL, REDIS_URL, FRONTEND_URL=http://localhost:3000
-# e JWT_SECRET com 32 caracteres ou mais (openssl rand -hex 32)
-./node_modules/.bin/prisma migrate deploy
-npm run dev
-
-# 3. Frontend (porta 3000), em outro terminal
-cd frontend
-npm ci
-npm run dev
-```
-
-Abra `http://localhost:3000`, cadastre-se e jogue em demonstração. Sem servidor de e-mail configurado, os códigos de confirmação aparecem direto no painel de gestão (`/admin.html` → **Simulador de Códigos por E-mail** e **E-mails enviados**), onde também é possível simular códigos na hora com 1 clique.
-
-Para abrir o painel, promova a sua conta a administradora ([como fazer](docs/painel-de-gestao.md#a-primeira-conta-administradora)) ou, em ambiente de teste com `TEMP_ADMIN_NO_AUTH=true`, clique em **Criar Conta ADMIN e Entrar Agora** no topo de `/admin.html`.
-
-Para testar depósito e saque sem um nó Nano, ligue o simulador: `./scripts/crypto-mode.sh sim` e reinicie o backend.
-
-> `backend/.env` está versionado com valores de exemplo. Não faça commit dele com segredos de verdade.
-
-Outras formas de subir:
-
-- **Servidor com HTTPS:** [manual de instalação](docs/manual-de-instalacao-e-seguranca.md).
-- **Docker Compose**, para demonstração: `cp .env.example .env`, defina `JWT_SECRET` e rode `docker compose up -d --build`. Os limites desse modo estão em [docs/configuracao.md](docs/configuracao.md#docker-compose).
-
-## Estrutura do repositório
+## 📁 Estrutura de arquivos
 
 ```
-backend/                 API, regras dos jogos, carteira, banca, caixa e contas (Node.js, Express, Prisma)
-  src/modules/           um módulo por assunto: auth, wallet, games, bank, nano, admin, email
-  prisma/                esquema do banco e migrations
-frontend/                site (Next.js 14, React 18, Tailwind)
-  src/app/               páginas
-  src/components/casino/ os seis jogos
-  public/admin.html      cópia do painel de gestão
-admin.html               painel de gestão (arquivo estático; as duas cópias são idênticas)
-docs/                    documentação
-scripts/                 testes de integração, medição de retorno, troca de modo do caixa, backup
-nginx/, docker-compose.yml   instalação em contêiner, para demonstração
-design-system/           cores, tipografia e os mestres das capas das mesas
+frontend/    Next.js 14 — lobby, cockpits dos jogos, painéis admin, PWA
+backend/     Node.js 22 + Express — API, jogos, banca, livro-razão, caixa Nano
+nginx/       Proxy reverso e TLS para produção
+docker-compose.yml   Stack de demonstração (Postgres + Redis + app)
+docs/        Documentação completa (índice em docs/README.md)
+scripts/     Testes de integração, medição de retorno, backup, troca de modo do caixa
+tools/       Cold wallet reviewer (auditoria forense de saques)
+design-system/  Cores, tipografia e mestres das capas das 16 mesas
+admin.html / admin2.html   Painéis de gestão (o admin2 é o minimalista v2)
 ```
 
-## Testes
+## 🧪 Testes
 
 ```bash
 export MATRIX_TEST_DATABASE_URL="postgresql://postgres:SENHA@127.0.0.1:5432/matrix_test"
@@ -155,7 +178,7 @@ backend/node_modules/.bin/tsx scripts/measure_returns.ts   # retorno de cada jog
 
 O banco de teste precisa ter `test` no nome e as migrations aplicadas. **Nunca aponte um teste para o banco em operação.** Preparação, a suíte geral e a de navegador estão em [docs/testes.md](docs/testes.md).
 
-## Antes de operar com dinheiro real
+## ⚠️ Antes de operar com dinheiro real
 
 O sistema roda apostas com saldo real, mas ainda não está pronto para abrir ao público. Os pontos principais:
 
@@ -167,6 +190,90 @@ O sistema roda apostas com saldo real, mas ainda não está pronto para abrir ao
 
 A arquitetura completa de transição (tesouraria Hot/Cold, hardening de segurança, SMTP transacional, dimensionamento de hardware, análise jurídica, plano de negócio e Waves 0–5) está em [plano.md](plano.md). A lista resumida de pendências técnicas fica em [docs/roteiro.md](docs/roteiro.md), e a conferência de instalação, no [manual](docs/manual-de-instalacao-e-seguranca.md#11-antes-de-abrir-ao-público).
 
-## Versões
+## 🗂 Versões
 
 Cada versão publicada tem uma tag no git (`v3.0`, `v5.0`, `v6.0`, `v7.0`, `v8.0`, `v8.1`, `v8.2`) e pacote compactado ([`v8.2.zip`](v8.2.zip)). O que mudou em cada uma está no [CHANGELOG](CHANGELOG.md).
+
+---
+---
+
+<a name="english-version"></a>
+
+<p align="center">
+  <a href="#top">← Português</a> · <b>English</b>
+</p>
+
+<p align="center">
+  <strong>🎰 xCyber MatriX Casino — Self-hosted casino with 6 games and its own crypto cashier</strong><br/>
+  Six games across 16 tables, demo and real balances in Nano (XNO),<br/>
+  house-bank reserves, FullHD admin panels and forensic cold-wallet audit.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/version-8.2-238636?style=flat-square" alt="v8.2" />
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js" />
+  <img src="https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js" />
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/Redis-DC382D?style=flat-square&logo=redis&logoColor=white" alt="Redis" />
+  <img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
+  <img src="https://img.shields.io/badge/Nano-XNO-2b8fd6?style=flat-square" alt="Nano" />
+  <img src="https://img.shields.io/badge/i18n-EN%20%2B%20PT--BR-8250df?style=flat-square" alt="i18n" />
+  <img src="https://img.shields.io/badge/self--hosted-6e7681?style=flat-square" alt="self-hosted" />
+</p>
+
+> **What it is:** a complete, self-hosted online casino — Next.js 14 frontend, Node.js 22 + Express backend, PostgreSQL 16 as the source of truth for balances and the ledger, Redis 7 for limits and cache, and a house-run Nano node for deposits and withdrawals. The backend decides **everything** involving money: bet, draw, payout and balance. The site only sends the play and renders the response.
+
+## What it does
+
+| Area | What it delivers |
+| :--- | :--- |
+| **Games** | 6 games on 16 tables: Mines, Crash, Plinko, roulette (European, American, Speed), blackjack (3 tables) and 6 slots with progressive jackpot |
+| **Balances** | Demo + real per account, with an immutable per-transaction accounting ledger |
+| **Nano cashier** | Deposit and withdrawal straight to the house's own XNO node — no payment gateway |
+| **House bank** | Configurable XNO float, 3-pillar control (total bank + player liability, prizes & free-for-bets balance, retained profit & jackpot), per-table auto cap, configurable hold |
+| **Per-game odds** | Fine `0`–`100` tuning (default `60%` hit / `40%` house edge) in `backend/src/config/winRates.ts` and the panel |
+| **Accounts** | Email-verified signup, per-withdrawal email codes, password recovery, revocable sessions |
+| **Admin** | FullHD technical console (`/admin.html`) and minimalist Admin v2 (`/admin2.html`): fixed telemetry, LIVE CLIENTS filters, per-player LIVE Inspector, light/dark themes |
+| **Cold wallet** | XNO reserves kept off-network; withdrawals enter `PENDING_AUDIT` (up to 24h), daily `.json` batch with SHA-256, accounting reconciliation and atomic refund on rejection (`tools/cold-wallet-reviewer.html`) |
+| **Site** | Gallery lobby, FullHD no-scroll game cockpits, vector roulette wheel with 3D ball, leaderboard, searchable history, installable PWA, synthesized sounds |
+| **i18n** | English (default) and Portuguese UI — PT-BR auto-loads for Lusophone IPs via `geoip-lite` or manual selection persisted in `xcm_lang` cookie |
+| **Compliance** | 24h audit rules page (`/disclaimer`), LGPD/GDPR + cookie table (`/lgpd`), categorized support center (`/suporte`) |
+
+## How the system decides
+
+Five rules hold across the whole codebase:
+
+1. The backend decides outcome and balance; the browser does not.
+2. Every draw comes from `node:crypto`. `Math.random()` is never used in games.
+3. Money is always an integer in cents, never floating point.
+4. No balance changes without a ledger line, in the same transaction.
+5. With real balance, no payout leaves without reserved house-bank funds.
+
+## Documentation
+
+The full index lives in [docs/README.md](docs/README.md) — production plan ([plano.md](plano.md)), install & security manual, bank operations, per-game rules, Nano cashier, accounts & email, architecture, API, configuration, tests and roadmap.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser --> Nginx
+    Nginx -->|pages| Front["Frontend<br/>Next.js 14"]
+    Nginx -->|/api and /socket.io| Back["Backend<br/>Node.js 22 + Express"]
+    Back --> PG[("PostgreSQL 16<br/>balances, ledger, bank")]
+    Back --> Redis[("Redis 7<br/>limits and cache")]
+    Back --> Nano["Nano node<br/>(XNO)"]
+```
+
+## Before operating with real money
+
+The system runs real-money bets, but is **not yet ready for public launch**. Key gaps:
+
+- **Winnings withdrawal.** Payouts leave from the account's own Nano address — winnings above deposits can't be cashed out until the house funds that address. A central treasury wallet is missing.
+- **Responsible gambling.** No deposit/loss limits, self-exclusion or age verification.
+- **Round verification.** Only Mines and Crash are seed-recomputable.
+- **Two machines pay near 50%.** Red Pill and Matrix Code.
+- **Authorization.** Each country's rules for receiving crypto from players must be checked.
+
+The full transition architecture (Hot/Cold treasury, security hardening, transactional SMTP, hardware sizing, legal analysis, business plan and Waves 0–5) is in [plano.md](plano.md). The condensed technical backlog is in [docs/roteiro.md](docs/roteiro.md) and the install checklist in the [manual](docs/manual-de-instalacao-e-seguranca.md#11-antes-de-abrir-ao-público).
